@@ -1,0 +1,22 @@
+
+# Python virtual environment
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets and local environment
+.env
+.env.*
+!.env.example
+
+# Private screenshots
+SS/
+
+# Logs
+*.log
+
+# Editor settings
+.vscode/
