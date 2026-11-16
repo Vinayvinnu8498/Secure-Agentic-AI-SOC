@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
-
+from triage import triage_alert
 
 app = FastAPI(
     title="Secure Agentic AI SOC Platform",
@@ -37,4 +37,16 @@ def validate_alert(alert: SecurityAlert):
         "status": "validated",
         "severity": alert.severity,
         "action_executed": False
+    }
+
+@app.post("/alerts/triage")
+def process_alert_triage(alert: SecurityAlert):
+    result = triage_alert(alert.severity)
+
+    return {
+        "alert_id": alert.alert_id,
+        "severity": alert.severity,
+        "priority": result["priority"],
+        "requires_human_review": result["requires_human_review"],
+        "action_executed": result["action_executed"]
     }
