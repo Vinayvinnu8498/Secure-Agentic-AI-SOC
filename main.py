@@ -1,31 +1,91 @@
 
+from pathlib import Path
+from threading import Lock
 from typing import Literal
+from urllib.error import URLError
+from uuid import UUID, uuid4
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
-from triage import triage_alert
-from llm_client import analyze_alert_with_ollama
-from guardrails import check_mitre_references
 
+from auth import get_authenticated_reviewer
+from authz import require_investigator
+from audit_log import write_audit_event
+from llm_client import analyze_alert_with_ollama
+from llm_client import answer_approved_report_with_ollama
+from review_service import (
+    AUTHORIZED_REVIEWER_ROLES,
+    ReviewerContext,
+    resume_review,
+)
+from soc_graph import soc_graph
+from tool_gateway import SIMULATED_ALERTS
+from triage import triage_alert
+
+
+# --------------------------------------------------
+# FastAPI Application and Local State
+# --------------------------------------------------
 
 app = FastAPI(
     title="Secure Agentic AI SOC Platform",
     description="AI Security Engineering and SOC Automation Lab",
-    version="0.1.0"
+    version="0.1.0",
 )
 
+DASHBOARD_FILE = Path(__file__).resolve().parent / "dashboard.html"
+
+INVESTIGATION_OWNERS: dict[str, str] = {}
+INVESTIGATION_OWNER_LOCK = Lock()
+
+
+# --------------------------------------------------
+# API Schemas
+# --------------------------------------------------
 
 class SecurityAlert(BaseModel):
     model_config = ConfigDict(extra="forbid")
-
     alert_id: str = Field(min_length=3, max_length=50)
     source: Literal[
         "sentinel-sim",
         "identity-sim",
-        "endpoint-sim"
+        "endpoint-sim",
     ]
-    severity: Literal["low", "medium", "high", "critical"]
+    severity: Literal[
+        "low",
+        "medium",
+        "high",
+        "critical",
+    ]
     description: str = Field(min_length=10, max_length=500)
+
+
+class AgentReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "reject"]
+
+
+class CopilotQuestionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    question: str = Field(min_length=1, max_length=300)
+
+
+# --------------------------------------------------
+# Dashboard and Health
+# --------------------------------------------------
+
+@app.get("/dashboard", include_in_schema=False)
+def serve_dashboard():
+    if not DASHBOARD_FILE.is_file():
+        raise HTTPException(
+            status_code=404,
+            detail="Dashboard file not found",
+        )
+    return FileResponse(
+        DASHBOARD_FILE,
+        media_type="text/html",
+    )
 
 
 @app.get("/health")
@@ -33,9 +93,13 @@ def health_check():
     return {
         "status": "healthy",
         "service": "Secure Agentic AI SOC Platform",
-        "version": "0.1.0"
+        "version": "0.1.0",
     }
 
+
+# --------------------------------------------------
+# Alert Validation and Triage
+# --------------------------------------------------
 
 @app.post("/alerts/validate")
 def validate_alert(alert: SecurityAlert):
@@ -43,52 +107,542 @@ def validate_alert(alert: SecurityAlert):
         "alert_id": alert.alert_id,
         "status": "validated",
         "severity": alert.severity,
-        "action_executed": False
+        "action_executed": False,
     }
 
 
 @app.post("/alerts/triage")
 def process_alert_triage(alert: SecurityAlert):
     result = triage_alert(alert.severity)
-
     return {
         "alert_id": alert.alert_id,
         "severity": alert.severity,
         "priority": result["priority"],
         "requires_human_review": result["requires_human_review"],
-        "action_executed": result["action_executed"]
+        "action_executed": result["action_executed"],
     }
 
 
 @app.post("/alerts/investigate")
 def investigate_alert(alert: SecurityAlert):
-    triage_result = triage_alert(alert.severity)
-
-    ai_analysis = analyze_alert_with_ollama(
-        alert.model_dump()
+    raise HTTPException(
+        status_code=410,
+        detail=(
+            "Legacy investigation endpoint retired. "
+            "Use /alerts/agent/investigate with authentication."
+        ),
     )
 
-    guardrail_result = check_mitre_references(ai_analysis)
 
-    # Step 74: Quarantine AI output when unreviewed
-    # ATT&CK IDs exist or no reviewed IDs were found.
-    quarantine_output = (
-        bool(guardrail_result["unverified_references"])
-        or not bool(guardrail_result["candidate_references"])
+# --------------------------------------------------
+# Safe Quarantine Diagnostics
+# --------------------------------------------------
+
+def build_safe_diagnostics(state: dict) -> dict | None:
+    """
+    Return fixed diagnostic reason codes and counts.
+
+    Never expose:
+    - Unapproved AI analysis
+    - Raw investigation evidence
+    - Internal prompts
+    - JWT secrets
+    - Tool credentials
+    """
+
+    if state.get("analysis_status") != "quarantined":
+        return None
+
+    reasons = []
+
+    def count_items(value):
+        return len(value) if isinstance(value, list) else 0
+
+    input_check = state.get("input_security_check")
+
+    if (
+        isinstance(input_check, dict)
+        and input_check.get("blocked") is True
+    ):
+        reasons.append("ALERT_PROMPT_INJECTION")
+
+    evidence_check = state.get("evidence_security_check")
+
+    if (
+        isinstance(evidence_check, dict)
+        and evidence_check.get("blocked") is True
+    ):
+        reasons.append("EVIDENCE_SECURITY_BLOCK")
+
+    integrity = state.get("evidence_integrity_check")
+    counts = None
+
+    if isinstance(integrity, dict):
+        counts = {
+            "unknown_evidence_ids": count_items(
+                integrity.get("unknown_evidence_ids")
+            ),
+            "mismatched_citations": count_items(
+                integrity.get("mismatched_citations")
+            ),
+            "unverified_facts": count_items(
+                integrity.get("unverified_facts")
+            ),
+            "invalid_mitre_candidates": count_items(
+                integrity.get("invalid_mitre_candidates")
+            ),
+        }
+
+        if counts["unknown_evidence_ids"] > 0:
+            reasons.append("UNKNOWN_EVIDENCE_IDS")
+
+        if counts["mismatched_citations"] > 0:
+            reasons.append("MISMATCHED_CITATIONS")
+
+        if counts["unverified_facts"] > 0:
+            reasons.append("UNVERIFIED_OBSERVED_FACTS")
+
+        if counts["invalid_mitre_candidates"] > 0:
+            reasons.append("INVALID_MITRE_CANDIDATES")
+
+        if (
+            integrity.get("passed_automatic_checks") is False
+            and not any(counts.values())
+        ):
+            reasons.append("EVIDENCE_INTEGRITY_FAILED")
+
+    mitre = state.get("mitre_reference_check")
+
+    if isinstance(mitre, dict):
+        if count_items(mitre.get("unverified_references")) > 0:
+            reasons.append("UNVERIFIED_MITRE_REFERENCE")
+
+        if count_items(mitre.get("mismatched_labels")) > 0:
+            reasons.append("MITRE_LABEL_MISMATCH")
+
+    if not reasons:
+        reasons.append("GUARDRAIL_REJECTED")
+
+    return {
+        "reason_codes": list(dict.fromkeys(reasons)),
+        "evidence_issue_counts": counts,
+    }
+
+
+# --------------------------------------------------
+# Authenticated LangGraph Investigation
+# --------------------------------------------------
+
+@app.post("/alerts/agent/investigate")
+def investigate_with_agent(
+    alert: SecurityAlert,
+    investigator: ReviewerContext = Depends(require_investigator),
+    request_tool_lookup: bool = False,
+    evidence_mode: bool = False,
+):
+    if evidence_mode:
+        registered = SIMULATED_ALERTS.get(alert.alert_id)
+
+        if (
+            alert.alert_id != "SOC-001"
+            or registered is None
+            or registered["source"] != alert.source
+            or registered["severity"] != alert.severity
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="No approved evidence mapping for this alert",
+            )
+
+    thread_id = str(uuid4())
+    config = {"configurable": {"thread_id": thread_id}}
+
+    write_audit_event(
+        event_type="investigation_started",
+        outcome="pending",
+        alert_id=alert.alert_id,
+        thread_id=thread_id,
+    )
+
+    graph_input = {
+        "alert": alert.model_dump(),
+        "request_tool_lookup": request_tool_lookup,
+    }
+
+    if evidence_mode:
+        graph_input["request_tool_lookup"] = True
+        graph_input["use_evidence_case"] = True
+
+    soc_graph.invoke(
+        graph_input,
+        config=config,
+        context={
+            "actor": investigator,
+            "thread_id": thread_id,
+        },
+    )
+
+    with INVESTIGATION_OWNER_LOCK:
+        INVESTIGATION_OWNERS[thread_id] = investigator.user_id
+
+    snapshot = soc_graph.get_state(config)
+    state = snapshot.values
+
+    if snapshot.next == ("review_pending",):
+        workflow_status = "awaiting_human_review"
+
+        write_audit_event(
+            event_type="human_review_requested",
+            outcome="pending",
+            alert_id=alert.alert_id,
+            thread_id=thread_id,
+        )
+
+    else:
+        workflow_status = "completed"
+
+        if state["analysis_status"] == "quarantined":
+            write_audit_event(
+                event_type="investigation_quarantined",
+                outcome="success",
+                alert_id=alert.alert_id,
+                thread_id=thread_id,
+            )
+
+    response_payload = {
+        "alert_id": alert.alert_id,
+        "thread_id": thread_id,
+        "priority": state["priority"],
+        "analysis_status": state["analysis_status"],
+        "workflow_status": workflow_status,
+        "guardrail_blocked": state["guardrail_blocked"],
+        "requires_human_review": state["requires_human_review"],
+        "action_executed": state["action_executed"],
+    }
+
+    if (
+        evidence_mode
+        and state.get("analysis_status") == "quarantined"
+    ):
+        response_payload["diagnostics"] = (
+            build_safe_diagnostics(state)
+        )
+
+    return response_payload
+
+
+# --------------------------------------------------
+# Approved Investigation Report Access
+# --------------------------------------------------
+
+@app.get("/copilot/investigations/{thread_id}")
+def get_copilot_investigation(
+    thread_id: str,
+    response: Response,
+    investigator: ReviewerContext = Depends(require_investigator),
+):
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+        parsed_id = UUID(thread_id)
+
+        if (
+            str(parsed_id) != thread_id
+            or parsed_id.version != 4
+        ):
+            raise ValueError("Invalid investigation identifier")
+
+    except ValueError:
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation not found",
+        )
+
+    with INVESTIGATION_OWNER_LOCK:
+        owner_id = INVESTIGATION_OWNERS.get(thread_id)
+
+    if owner_id is None or owner_id != investigator.user_id:
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation not found",
+        )
+
+    config = {"configurable": {"thread_id": thread_id}}
+    snapshot = soc_graph.get_state(config)
+    state = snapshot.values or {}
+
+    if not state:
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation not found",
+        )
+
+    approved = (
+        not snapshot.next
+        and state.get("analysis_status") == "human_approved"
+        and state.get("guardrail_blocked") is False
+        and state.get("requires_human_review") is False
+        and state.get("action_executed") is False
+        and isinstance(state.get("ai_analysis"), str)
+        and bool(state.get("ai_analysis", "").strip())
+    )
+
+    if not approved:
+        raise HTTPException(
+            status_code=409,
+            detail="Investigation report is not approved",
+        )
+
+    return {
+        "thread_id": thread_id,
+        "alert_id": state["alert"]["alert_id"],
+        "analysis_status": "human_approved",
+        "priority": state["priority"],
+        "ai_analysis": state["ai_analysis"],
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Authenticated AI SOC Copilot Chat
+# --------------------------------------------------
+
+@app.post("/copilot/investigations/{thread_id}/ask")
+def ask_copilot_question(
+    thread_id: str,
+    request: CopilotQuestionRequest,
+    response: Response,
+    investigator: ReviewerContext = Depends(require_investigator),
+):
+    response.headers["Cache-Control"] = "no-store"
+
+    question = request.question.strip()
+
+    if not question:
+        raise HTTPException(
+            status_code=422,
+            detail="Question must not be empty",
+        )
+
+    approved_data = get_copilot_investigation(
+        thread_id=thread_id,
+        response=response,
+        investigator=investigator,
+    )
+
+    try:
+        answer = answer_approved_report_with_ollama(
+            approved_report=approved_data["ai_analysis"],
+            question=question,
+        )
+
+    except (URLError, TimeoutError, ValueError) as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Local SOC Copilot unavailable",
+        ) from exc
+
+    return {
+        "thread_id": thread_id,
+        "alert_id": approved_data["alert_id"],
+        "analysis_status": "human_approved",
+        "answer": answer,
+        "action_executed": False,
+        "model_output_verified": False,
+    }
+
+
+# --------------------------------------------------
+# Step 198C - Reviewer Authorization
+# --------------------------------------------------
+
+def require_owned_review(
+    thread_id: str,
+    reviewer: ReviewerContext,
+) -> None:
+    """
+    Local-lab reviewer policy.
+
+    Only an authorized reviewer who owns the
+    investigation can preview or decide its review.
+
+    Production requires persistent reviewer
+    assignments and separation of duties.
+    """
+
+    if (
+        not isinstance(reviewer, ReviewerContext)
+        or reviewer.role not in AUTHORIZED_REVIEWER_ROLES
+        or not isinstance(reviewer.user_id, str)
+        or not reviewer.user_id.strip()
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Reviewer is not authorized",
+        )
+
+    try:
+        parsed_id = UUID(thread_id)
+
+        if (
+            str(parsed_id) != thread_id
+            or parsed_id.version != 4
+        ):
+            raise ValueError("Invalid investigation identifier")
+
+    except (ValueError, TypeError, AttributeError):
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation not found",
+        )
+
+    with INVESTIGATION_OWNER_LOCK:
+        owner_id = INVESTIGATION_OWNERS.get(thread_id)
+
+    if owner_id is None or owner_id != reviewer.user_id:
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation not found",
+        )
+
+
+# --------------------------------------------------
+# Step 198C - Protected Review Preview
+# --------------------------------------------------
+
+@app.get("/alerts/agent/review/{thread_id}/preview")
+def preview_pending_review(
+    thread_id: str,
+    response: Response,
+    reviewer: ReviewerContext = Depends(
+        get_authenticated_reviewer
+    ),
+):
+    """
+    Show the pending AI investigation report
+    only to its authorized reviewer.
+
+    Never send an unapproved report to Copilot.
+    """
+
+    response.headers["Cache-Control"] = "no-store, private"
+
+    require_owned_review(thread_id, reviewer)
+
+    config = {"configurable": {"thread_id": thread_id}}
+    snapshot = soc_graph.get_state(config)
+    state = snapshot.values or {}
+
+    if (
+        snapshot.next != ("review_pending",)
+        or state.get("analysis_status") != "unverified"
+        or state.get("guardrail_blocked") is not False
+        or state.get("requires_human_review") is not True
+        or state.get("action_executed") is not False
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="Report is not awaiting review",
+        )
+
+    analysis = state.get("ai_analysis")
+
+    if (
+        not isinstance(analysis, str)
+        or not analysis.strip()
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="No reviewable report available",
+        )
+
+    return {
+        "thread_id": thread_id,
+        "alert_id": state["alert"]["alert_id"],
+        "analysis_status": "unverified",
+        "ai_analysis": analysis,
+        "allowed_decisions": ["approve", "reject"],
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Step 198D - Human Review with Denial Audit Logging
+# --------------------------------------------------
+
+@app.post("/alerts/agent/review/{thread_id}")
+def review_agent_investigation(
+    thread_id: str,
+    request: AgentReviewRequest,
+    reviewer: ReviewerContext = Depends(
+        get_authenticated_reviewer
+    ),
+):
+    # Check review authorization before resuming
+    # the graph and log any denied access.
+
+    try:
+        require_owned_review(
+            thread_id,
+            reviewer,
+        )
+
+    except HTTPException as exc:
+        if exc.status_code in (403, 404):
+            write_audit_event(
+                event_type="review_access_denied",
+                outcome="denied",
+                thread_id=thread_id,
+                actor_id=reviewer.user_id,
+            )
+        raise
+
+    # Only authorized case owners reach this step.
+
+    try:
+        result = resume_review(
+            thread_id=thread_id,
+            decision=request.decision,
+            reviewer=reviewer,
+        )
+
+    except PermissionError as exc:
+        write_audit_event(
+            event_type="review_access_denied",
+            outcome="denied",
+            thread_id=thread_id,
+            actor_id=reviewer.user_id,
+        )
+        raise HTTPException(
+            status_code=403,
+            detail="Reviewer is not authorized",
+        ) from exc
+
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="No pending review available",
+        ) from exc
+
+    event_type = (
+        "human_review_approved"
+        if request.decision == "approve"
+        else "human_review_rejected"
+    )
+
+    write_audit_event(
+        event_type=event_type,
+        outcome="success",
+        alert_id=result["alert"]["alert_id"],
+        thread_id=thread_id,
+        actor_id=reviewer.user_id,
     )
 
     return {
-        "alert_id": alert.alert_id,
-        "severity": alert.severity,
-        "priority": triage_result["priority"],
-        "analysis_status": (
-            "quarantined" if quarantine_output else "unverified"
-        ),
-        "requires_human_review": True,
-        "guardrail_blocked": quarantine_output,
-        "ai_analysis": (
-            None if quarantine_output else ai_analysis
-        ),
-        "mitre_reference_check": guardrail_result,
-        "action_executed": False
+        "thread_id": thread_id,
+        "alert_id": result["alert"]["alert_id"],
+        "analysis_status": result["analysis_status"],
+        "workflow_status": "completed",
+        "requires_human_review": result["requires_human_review"],
+        "action_executed": result["action_executed"],
     }

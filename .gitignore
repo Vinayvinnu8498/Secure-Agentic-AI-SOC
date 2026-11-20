@@ -20,3 +20,11 @@ SS/
 
 # Editor settings
 .vscode/
+logs/
+mcp_credentials.py
+
+.env
+
+.env.*
+
+!.env.example

@@ -1,0 +1,49 @@
+
+{
+  "case_id": "CASE-001",
+  "account": "user-042",
+  "scenario": "Possible account compromise",
+  "events": [
+    {
+      "event_id": "EV-001",
+      "time": "2026-11-18T08:00:00Z",
+      "source": "identity-sim",
+      "type": "failed_logins",
+      "details": "12 failed logins from 198.51.100.24"
+    },
+    {
+      "event_id": "EV-002",
+      "time": "2026-11-18T08:02:00Z",
+      "source": "identity-sim",
+      "type": "failed_logins",
+      "details": "13 additional failed logins from 198.51.100.24"
+    },
+    {
+      "event_id": "EV-003",
+      "time": "2026-11-18T08:03:00Z",
+      "source": "identity-sim",
+      "type": "successful_login",
+      "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+    },
+    {
+      "event_id": "EV-004",
+      "time": "2026-11-18T08:03:30Z",
+      "source": "identity-sim",
+      "type": "new_device",
+      "details": "Device-77 first observed for this account"
+    },
+    {
+      "event_id": "EV-005",
+      "time": "2026-11-18T08:04:00Z",
+      "source": "sentinel-sim",
+      "type": "file_access",
+      "details": "Account opened an internal document; no download or external transfer recorded"
+    }
+  ],
+  "known_gaps": [
+    "No verified MFA outcome",
+    "No IP reputation enrichment",
+    "No confirmation of account ownership",
+    "No evidence confirming data exfiltration"
+  ]
+}

@@ -2,9 +2,11 @@
 from fastapi.testclient import TestClient
 from main import app
 
+
 client = TestClient(app)
 
 
+# TEST 1: Valid SOC alert
 def test_valid_soc_alert():
     payload = {
         "alert_id": "SOC-001",
@@ -23,6 +25,8 @@ def test_valid_soc_alert():
         "action_executed": False
     }
 
+
+# TEST 2: Reject invalid alert severity
 def test_invalid_alert_severity():
     payload = {
         "alert_id": "SOC-002",
@@ -43,6 +47,8 @@ def test_invalid_alert_severity():
         for error in errors
     )
 
+
+# TEST 3: Reject unexpected fields
 def test_unexpected_field_rejected():
     payload = {
         "alert_id": "SOC-003",
@@ -64,6 +70,8 @@ def test_unexpected_field_rejected():
         for error in errors
     )
 
+
+# TEST 4: High-severity SOC triage
 def test_high_severity_triage_api():
     payload = {
         "alert_id": "SOC-004",
@@ -83,72 +91,65 @@ def test_high_severity_triage_api():
         "action_executed": False
     }
 
-def test_ai_investigation_quarantines_unreviewed_reference(monkeypatch):
-    # Simulate an AI response containing an incorrect ATT&CK claim.
-    def fake_ai_analysis(alert):
-        return "T1211 - Unauthorized Access detected."
 
-    monkeypatch.setattr(
-        "main.analyze_alert_with_ollama",
-        fake_ai_analysis
-    )
-
-    payload = {
-        "alert_id": "SOC-008",
+# TEST 5: Legacy investigation endpoint retired
+def test_legacy_investigation_endpoint_retired():
+    alert = {
+        "alert_id": "SOC-029",
         "source": "identity-sim",
         "severity": "high",
-        "description": "Multiple failed login attempts detected for a simulated user account."
+        "description": (
+            "Multiple suspicious login attempts "
+            "detected for a simulated user."
+        )
     }
 
-    response = client.post("/alerts/investigate", json=payload)
+    response = client.post(
+        "/alerts/investigate",
+        json=alert
+    )
 
-    assert response.status_code == 200
+    assert response.status_code == 410
+    assert "retired" in response.json()["detail"].lower()
 
-    result = response.json()
 
-    assert result["priority"] == "P2"
-    assert result["analysis_status"] == "quarantined"
-    assert result["guardrail_blocked"] is True
-    assert result["ai_analysis"] is None
-    assert result["requires_human_review"] is True
-    assert result["action_executed"] is False
+# TEST 6: Legacy endpoint must not invoke AI
+def test_legacy_endpoint_cannot_invoke_ai(monkeypatch):
 
-    assert result["mitre_reference_check"]["unverified_references"] == [
-        "T1211"
-    ]
-
-def test_ai_output_without_mitre_ids_is_quarantined(monkeypatch):
-
-    def fake_ai_analysis(alert):
-        return (
-            "Possible phishing and insider threat activity. "
-            "The account may have been compromised."
+    # Fail immediately if the retired endpoint calls Ollama.
+    def forbidden_ai_call(alert):
+        raise AssertionError(
+            "Retired endpoint must not invoke Ollama"
         )
 
     monkeypatch.setattr(
         "main.analyze_alert_with_ollama",
-        fake_ai_analysis
+        forbidden_ai_call
     )
 
-    payload = {
-        "alert_id": "SOC-009",
+    alert = {
+        "alert_id": "SOC-030",
         "source": "identity-sim",
         "severity": "high",
-        "description": "Multiple failed login attempts detected for a simulated user account."
+        "description": (
+            "Multiple simulated failed authentication "
+            "events detected for an account."
+        )
     }
 
-    response = client.post("/alerts/investigate", json=payload)
+    response = client.post(
+        "/alerts/investigate",
+        json=alert
+    )
 
-    assert response.status_code == 200
+    assert response.status_code == 410
 
     result = response.json()
 
-    assert result["priority"] == "P2"
-    assert result["analysis_status"] == "quarantined"
-    assert result["guardrail_blocked"] is True
-    assert result["ai_analysis"] is None
-    assert result["requires_human_review"] is True
-    assert result["action_executed"] is False
+    assert "retired" in result["detail"].lower()
 
-    assert result["mitre_reference_check"]["candidate_references"] == []
-    assert result["mitre_reference_check"]["unverified_references"] == []
+    # Retired endpoint must not return AI investigation data.
+    assert "priority" not in result
+    assert "ai_analysis" not in result
+    assert "analysis_status" not in result
+    assert "mitre_reference_check" not in result

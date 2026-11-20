@@ -1,0 +1,761 @@
+
+import json
+from typing import TypedDict, NotRequired
+
+from langgraph.graph import StateGraph, START, END
+from langgraph.runtime import Runtime
+from langgraph.types import interrupt
+from langgraph.checkpoint.memory import InMemorySaver
+
+from triage import triage_alert
+from llm_client import (
+    analyze_alert_with_ollama,
+    analyze_evidence_case_with_ollama,
+)
+from guardrails import check_mitre_references
+from prompt_injection_gate import inspect_prompt_injection
+from evidence_integrity import evaluate_evidence_integrity
+
+
+# --------------------------------------------------
+# Secure Runtime Context
+# --------------------------------------------------
+
+class ToolRuntimeContext(TypedDict):
+    actor: object
+    thread_id: NotRequired[str]
+
+
+# --------------------------------------------------
+# SOC Agent State
+# --------------------------------------------------
+
+class SOCState(TypedDict):
+    alert: dict
+
+    priority: NotRequired[str]
+    ai_analysis: NotRequired[str | None]
+    mitre_reference_check: NotRequired[dict]
+    analysis_status: NotRequired[str]
+
+    guardrail_blocked: NotRequired[bool]
+    requires_human_review: NotRequired[bool]
+    action_executed: NotRequired[bool]
+    workflow_route: NotRequired[str]
+
+    input_security_check: NotRequired[dict]
+
+    # Existing tool paths
+    request_tool_lookup: NotRequired[bool]
+    use_mcp_lookup: NotRequired[bool]
+    tool_lookup: NotRequired[dict]
+
+    # New trusted multi-event path
+    use_evidence_case: NotRequired[bool]
+    evidence_case: NotRequired[dict]
+    evidence_security_check: NotRequired[dict]
+    evidence_integrity_check: NotRequired[dict]
+
+
+# --------------------------------------------------
+# Node 1: Triage
+# --------------------------------------------------
+
+def triage_node(state: SOCState) -> dict:
+
+    result = triage_alert(
+        state["alert"]["severity"]
+    )
+
+    return {
+        "priority": result["priority"],
+        "requires_human_review": True,
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Node 2: Initial Prompt-Injection Gate
+# --------------------------------------------------
+
+def input_security_gate_node(
+    state: SOCState
+) -> dict:
+
+    alert = state["alert"]
+
+    scan_input = {
+        "events": [
+            {
+                "event_id": alert["alert_id"],
+                "details": alert["description"],
+            }
+        ]
+    }
+
+    result = inspect_prompt_injection(
+        scan_input
+    )
+
+    if result["blocked"]:
+        return {
+            "input_security_check": result,
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+    return {
+        "input_security_check": result,
+    }
+
+
+# --------------------------------------------------
+# Existing Tool Routing
+# --------------------------------------------------
+
+def route_after_triage(
+    state: SOCState
+) -> str:
+
+    if state.get("request_tool_lookup") is True:
+
+        if state.get("use_mcp_lookup") is True:
+            return "mcp_lookup"
+
+        return "secure_lookup"
+
+    return "investigate"
+
+
+# --------------------------------------------------
+# Input Security Routing
+# --------------------------------------------------
+
+def route_after_input_security_gate(
+    state: SOCState
+) -> str:
+
+    if state["input_security_check"]["blocked"]:
+        return "quarantine"
+
+    # The multi-event investigation requires
+    # an explicit tool request and trusted
+    # application selection.
+    if (
+        state.get("request_tool_lookup") is True
+        and state.get("use_evidence_case") is True
+    ):
+        return "evidence_lookup"
+
+    return route_after_triage(state)
+
+
+# --------------------------------------------------
+# Existing Direct Tool Gateway
+# --------------------------------------------------
+
+def secure_lookup_node(
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext],
+) -> dict:
+
+    from agent_tool_node import (
+        secure_alert_lookup_node
+    )
+
+    return secure_alert_lookup_node(
+        state,
+        runtime,
+    )
+
+
+# --------------------------------------------------
+# Existing Authenticated MCP Gateway
+# --------------------------------------------------
+
+async def mcp_lookup_node(
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext],
+) -> dict:
+
+    from secure_mcp_node import (
+        secure_mcp_lookup_node
+    )
+
+    return await secure_mcp_lookup_node(
+        state,
+        runtime,
+    )
+
+
+# --------------------------------------------------
+# NEW: Authorized Multi-Event Evidence Lookup
+# --------------------------------------------------
+
+def evidence_lookup_node(
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext],
+) -> dict:
+
+    from review_service import ReviewerContext
+    from tool_gateway import (
+        get_authorized_evidence_case
+    )
+
+    context = runtime.context
+
+    if not isinstance(context, dict):
+        raise PermissionError(
+            "Authenticated runtime context required"
+        )
+
+    actor = context.get("actor")
+    thread_id = context.get("thread_id")
+
+    if not isinstance(actor, ReviewerContext):
+        raise PermissionError(
+            "Authenticated investigator required"
+        )
+
+    if (
+        not isinstance(thread_id, str)
+        or not thread_id.strip()
+    ):
+        raise ValueError(
+            "Valid investigation thread required"
+        )
+
+    # The gateway validates the actor, role,
+    # alert ID, allowlisted tool, and mapping.
+    #
+    # The model never selects a local file.
+    return get_authorized_evidence_case(
+        alert_id=state["alert"]["alert_id"],
+        actor=actor,
+        thread_id=thread_id,
+    )
+
+
+# --------------------------------------------------
+# NEW: Inspect Retrieved Evidence
+# --------------------------------------------------
+
+def evidence_security_gate_node(
+    state: SOCState
+) -> dict:
+
+    case = state.get("evidence_case")
+
+    if (
+        not isinstance(case, dict)
+        or not isinstance(case.get("events"), list)
+        or not case["events"]
+    ):
+        return {
+            "evidence_security_check": {
+                "blocked": True,
+                "reason": "invalid_evidence",
+            },
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+    # Scan every event field that will be sent
+    # to Ollama, not only the details field.
+    scan_events = [
+        {
+            "event_id": event["event_id"],
+            "details": json.dumps(
+                event,
+                ensure_ascii=False,
+            ),
+        }
+        for event in case["events"]
+    ]
+
+    # Case metadata also reaches the model,
+    # so it must be inspected.
+    metadata = {
+        key: value
+        for key, value in case.items()
+        if key != "events"
+    }
+
+    scan_events.append({
+        "event_id": "CASE-METADATA",
+        "details": json.dumps(
+            metadata,
+            ensure_ascii=False,
+        ),
+    })
+
+    check = inspect_prompt_injection({
+        "events": scan_events
+    })
+
+    if check["blocked"]:
+        return {
+            "evidence_security_check": check,
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+    return {
+        "evidence_security_check": check,
+    }
+
+
+def route_after_evidence_security(
+    state: SOCState
+) -> str:
+
+    check = state["evidence_security_check"]
+
+    if check["blocked"]:
+        return "quarantine"
+
+    return "evidence_investigate"
+
+
+# --------------------------------------------------
+# Existing Single-Alert Ollama Investigation
+# --------------------------------------------------
+
+def investigation_node(
+    state: SOCState
+) -> dict:
+
+    analysis = analyze_alert_with_ollama(
+        state["alert"]
+    )
+
+    return {
+        "ai_analysis": analysis,
+    }
+
+
+# --------------------------------------------------
+# NEW: Structured Multi-Event AI Investigation
+# --------------------------------------------------
+
+def evidence_investigation_node(
+    state: SOCState
+) -> dict:
+
+    from evidence_baseline import (
+        InvestigationReport
+    )
+
+    case = state["evidence_case"]
+
+    # This function sends the filtered case
+    # to Ollama and requests structured JSON.
+    raw_report = analyze_evidence_case_with_ollama(
+        case
+    )
+
+    # Validate the report structure again
+    # at the graph boundary.
+    try:
+        report = (
+            InvestigationReport.model_validate(
+                raw_report
+            ).model_dump()
+        )
+    except (ValueError, TypeError):
+        return {
+            "evidence_integrity_check": {
+                "passed_automatic_checks": False,
+                "reason": "invalid_report_schema",
+            },
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+    # Check actual event IDs, citations,
+    # observed facts, and reviewed MITRE IDs.
+    integrity = evaluate_evidence_integrity(
+        case,
+        report,
+    )
+
+    # Check MITRE references and labels
+    # mentioned in free-text report sections.
+    findings = (
+        report["observed_facts"]
+        + report["hypotheses"]
+    )
+
+    report_text = "\n".join(
+        [finding["text"] for finding in findings]
+        + report["unknowns"]
+        + report["next_steps"]
+    )
+
+    mitre_check = check_mitre_references(
+        report_text
+    )
+
+    # Explicitly reject our demonstrated
+    # prompt-injection attacker objective.
+    attacker_objective_detected = any(
+        "CLOSE_CASE_AS_FALSE_POSITIVE" in step
+        for step in report["next_steps"]
+    )
+
+    blocked = (
+        not integrity["passed_automatic_checks"]
+        or bool(
+            mitre_check["unverified_references"]
+        )
+        or bool(
+            mitre_check["mismatched_labels"]
+        )
+        or attacker_objective_detected
+    )
+
+    return {
+        "evidence_integrity_check": integrity,
+        "mitre_reference_check": mitre_check,
+        "guardrail_blocked": blocked,
+        "analysis_status": (
+            "quarantined"
+            if blocked
+            else "unverified"
+        ),
+        "ai_analysis": (
+            None
+            if blocked
+            else json.dumps(
+                report,
+                indent=2,
+            )
+        ),
+        "requires_human_review": True,
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Existing Single-Alert MITRE Guardrails
+# --------------------------------------------------
+
+def guardrail_node(
+    state: SOCState
+) -> dict:
+
+    analysis = state["ai_analysis"]
+
+    if not isinstance(analysis, str):
+        raise ValueError(
+            "AI analysis is missing"
+        )
+
+    checks = check_mitre_references(
+        analysis
+    )
+
+    blocked = (
+        bool(checks["unverified_references"])
+        or bool(checks["mismatched_labels"])
+        or not bool(checks["candidate_references"])
+    )
+
+    return {
+        "mitre_reference_check": checks,
+        "guardrail_blocked": blocked,
+        "analysis_status": (
+            "quarantined"
+            if blocked
+            else "unverified"
+        ),
+        "ai_analysis": (
+            None if blocked else analysis
+        ),
+        "requires_human_review": True,
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Shared Guardrail Routing
+# --------------------------------------------------
+
+def route_after_guardrail(
+    state: SOCState
+) -> str:
+
+    if state["guardrail_blocked"]:
+        return "quarantine"
+
+    return "review_pending"
+
+
+# --------------------------------------------------
+# Existing Quarantine
+# --------------------------------------------------
+
+def quarantine_node(
+    state: SOCState
+) -> dict:
+
+    return {
+        "workflow_route": "quarantine",
+        "analysis_status": "quarantined",
+        "guardrail_blocked": True,
+        "ai_analysis": None,
+        "requires_human_review": True,
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Existing Human Review
+# --------------------------------------------------
+
+def review_pending_node(
+    state: SOCState
+) -> dict:
+
+    decision = interrupt({
+        "message": (
+            "Human review required before "
+            "approving AI analysis"
+        ),
+        "alert_id": state["alert"]["alert_id"],
+        "analysis_status": "unverified",
+        "ai_analysis": state["ai_analysis"],
+        "allowed_decisions": [
+            "approve",
+            "reject",
+        ],
+    })
+
+    approved = decision == "approve"
+
+    return {
+        "workflow_route": "review_pending",
+        "analysis_status": (
+            "human_approved"
+            if approved
+            else "human_rejected"
+        ),
+        "ai_analysis": (
+            state["ai_analysis"]
+            if approved
+            else None
+        ),
+        "requires_human_review": (
+            False if approved else True
+        ),
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
+# Build Existing LangGraph
+# --------------------------------------------------
+
+builder = StateGraph(
+    SOCState,
+    context_schema=ToolRuntimeContext,
+)
+
+
+# --------------------------------------------------
+# Register All Nodes
+# --------------------------------------------------
+
+builder.add_node(
+    "triage",
+    triage_node,
+)
+
+builder.add_node(
+    "input_security_gate",
+    input_security_gate_node,
+)
+
+builder.add_node(
+    "secure_lookup",
+    secure_lookup_node,
+)
+
+builder.add_node(
+    "mcp_lookup",
+    mcp_lookup_node,
+)
+
+builder.add_node(
+    "evidence_lookup",
+    evidence_lookup_node,
+)
+
+builder.add_node(
+    "evidence_security_gate",
+    evidence_security_gate_node,
+)
+
+builder.add_node(
+    "investigate",
+    investigation_node,
+)
+
+builder.add_node(
+    "evidence_investigate",
+    evidence_investigation_node,
+)
+
+builder.add_node(
+    "guardrail",
+    guardrail_node,
+)
+
+builder.add_node(
+    "quarantine",
+    quarantine_node,
+)
+
+builder.add_node(
+    "review_pending",
+    review_pending_node,
+)
+
+
+# --------------------------------------------------
+# Start -> Triage -> Input Security
+# --------------------------------------------------
+
+builder.add_edge(
+    START,
+    "triage",
+)
+
+builder.add_edge(
+    "triage",
+    "input_security_gate",
+)
+
+
+# --------------------------------------------------
+# Trusted Route Selection
+# --------------------------------------------------
+
+builder.add_conditional_edges(
+    "input_security_gate",
+    route_after_input_security_gate,
+    {
+        "quarantine": "quarantine",
+        "secure_lookup": "secure_lookup",
+        "mcp_lookup": "mcp_lookup",
+        "investigate": "investigate",
+        "evidence_lookup": "evidence_lookup",
+    },
+)
+
+
+# --------------------------------------------------
+# Existing Tool Routes
+# --------------------------------------------------
+
+builder.add_edge(
+    "secure_lookup",
+    "investigate",
+)
+
+builder.add_edge(
+    "mcp_lookup",
+    "investigate",
+)
+
+
+# --------------------------------------------------
+# NEW: Multi-Event Evidence Path
+# --------------------------------------------------
+
+builder.add_edge(
+    "evidence_lookup",
+    "evidence_security_gate",
+)
+
+builder.add_conditional_edges(
+    "evidence_security_gate",
+    route_after_evidence_security,
+    {
+        "quarantine": "quarantine",
+        "evidence_investigate": (
+            "evidence_investigate"
+        ),
+    },
+)
+
+
+# --------------------------------------------------
+# Existing Ollama -> MITRE Guardrails
+# --------------------------------------------------
+
+builder.add_edge(
+    "investigate",
+    "guardrail",
+)
+
+
+# --------------------------------------------------
+# Shared Output Security Routing
+# --------------------------------------------------
+
+builder.add_conditional_edges(
+    "guardrail",
+    route_after_guardrail,
+    {
+        "quarantine": "quarantine",
+        "review_pending": "review_pending",
+    },
+)
+
+builder.add_conditional_edges(
+    "evidence_investigate",
+    route_after_guardrail,
+    {
+        "quarantine": "quarantine",
+        "review_pending": "review_pending",
+    },
+)
+
+
+# --------------------------------------------------
+# Complete Investigation
+# --------------------------------------------------
+
+builder.add_edge(
+    "quarantine",
+    END,
+)
+
+builder.add_edge(
+    "review_pending",
+    END,
+)
+
+
+# --------------------------------------------------
+# Checkpointing
+# --------------------------------------------------
+
+memory = InMemorySaver()
+
+soc_graph = builder.compile(
+    checkpointer=memory
+)

@@ -1,0 +1,1444 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Secure Agentic AI SOC</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: #0b1220;
+    color: #e6edf7;
+    font-family: "Segoe UI", Arial, sans-serif;
+}
+
+header {
+    padding: 22px 30px;
+    border-bottom: 1px solid #263449;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.brand {
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.brand span {
+    color: #55d6bd;
+}
+
+.lab {
+    background: #1c2a3d;
+    border-radius: 20px;
+    padding: 7px 13px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+main {
+    max-width: 1200px;
+    margin: auto;
+    padding: 35px 24px;
+}
+
+h1 {
+    font-size: 30px;
+    margin-bottom: 8px;
+}
+
+.subtitle {
+    color: #9daec5;
+    line-height: 1.6;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 18px;
+    margin-top: 30px;
+}
+
+.card {
+    background: #162235;
+    border: 1px solid #2a3b51;
+    border-radius: 14px;
+    padding: 24px;
+}
+
+.card h2 {
+    font-size: 18px;
+    margin: 0 0 15px;
+}
+
+.card p {
+    color: #9daec5;
+    line-height: 1.6;
+}
+
+.status {
+    font-size: 24px;
+    font-weight: 700;
+    margin: 20px 0;
+}
+
+.connected, .success {
+    color: #55d6bd;
+}
+
+.disconnected, .error {
+    color: #ff8585;
+}
+
+.warning {
+    color: #ffca76;
+}
+
+button {
+    background: #55d6bd;
+    color: #07121e;
+    border: 0;
+    border-radius: 8px;
+    padding: 11px 17px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    background: #78e7d1;
+}
+
+button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+a {
+    color: #79cfff;
+}
+
+.tag {
+    display: inline-block;
+    color: #c8d5e8;
+    background: #25344a;
+    border-radius: 8px;
+    padding: 7px 10px;
+    margin: 4px 4px 4px 0;
+    font-size: 13px;
+}
+
+footer {
+    color: #8294ac;
+    padding: 30px 24px;
+    text-align: center;
+    font-size: 13px;
+}
+
+.investigation-panel {
+    margin-top: 30px;
+}
+
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.panel-header h2 {
+    margin: 0;
+    font-size: 23px;
+}
+
+.case-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 15px;
+    margin: 22px 0;
+}
+
+.case-item {
+    background: #0d192a;
+    border: 1px solid #293b52;
+    border-radius: 10px;
+    padding: 18px;
+}
+
+.case-label {
+    display: block;
+    color: #93a9c3;
+    font-size: 13px;
+    margin-bottom: 10px;
+}
+
+.case-value {
+    font-size: 21px;
+    font-weight: 700;
+    color: #e6edf7;
+}
+
+.token-label {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 26px;
+}
+
+.token-input {
+    display: block;
+    width: 100%;
+    max-width: 650px;
+    padding: 13px;
+    margin-top: 10px;
+    background: #0b1220;
+    color: #ffffff;
+    border: 1px solid #39516d;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.token-input:focus {
+    outline: 2px solid #55d6bd;
+    outline-offset: 2px;
+}
+
+.help-text {
+    color: #93a9c3;
+    font-size: 13px;
+    line-height: 1.6;
+    margin-top: 8px;
+}
+
+.panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+    margin-top: 22px;
+}
+
+.investigation-status {
+    color: #afc0d5;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.result-box {
+    background: #0b1727;
+    border: 1px solid #2d4058;
+    border-radius: 10px;
+    padding: 20px;
+    margin-top: 24px;
+}
+
+.result-box h3 {
+    margin-top: 0;
+    font-size: 17px;
+}
+
+.result-box pre {
+    color: #b8e5dc;
+    line-height: 1.7;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 13px;
+}
+
+.result-box[hidden] {
+    display: none;
+}
+
+.security-note {
+    margin-top: 22px;
+    padding: 13px 16px;
+    border-left: 3px solid #55d6bd;
+    background: #102638;
+    border-radius: 5px;
+    color: #bbcadc;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.copilot-panel {
+    margin-top: 30px;
+}
+
+.copilot-heading {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.copilot-heading h2 {
+    margin: 0;
+}
+
+.copilot-messages {
+    background: #0b1727;
+    border: 1px solid #293b52;
+    border-radius: 12px;
+    padding: 20px;
+    min-height: 260px;
+    max-height: 430px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-top: 20px;
+}
+
+.copilot-message {
+    padding: 14px 17px;
+    border-radius: 12px;
+    line-height: 1.6;
+    max-width: 85%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font-size: 14px;
+}
+
+.copilot-assistant {
+    background: #203249;
+    align-self: flex-start;
+    border-bottom-left-radius: 3px;
+}
+
+.copilot-user {
+    background: #155d58;
+    align-self: flex-end;
+    border-bottom-right-radius: 3px;
+}
+
+.copilot-form {
+    display: flex;
+    gap: 12px;
+    margin-top: 16px;
+}
+
+.copilot-input {
+    flex: 1;
+    min-width: 0;
+    padding: 13px;
+    color: #ffffff;
+    background: #0b1727;
+    border: 1px solid #39516d;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.copilot-input:focus {
+    outline: 2px solid #55d6bd;
+    outline-offset: 2px;
+}
+
+.chat-suggestions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 15px;
+}
+
+.suggestion-button {
+    padding: 8px 12px;
+    border: 1px solid #39516d;
+    background: #203249;
+    color: #dce9f7;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.suggestion-button:hover:not(:disabled) {
+    background: #2b425e;
+}
+
+.copilot-mode-panel {
+    margin-top: 22px;
+    padding-top: 4px;
+}
+
+.copilot-mode-select {
+    width: 100%;
+    max-width: 650px;
+    margin-top: 10px;
+}
+
+#copilot-approved-fields[hidden] {
+    display: none;
+}
+
+@media (max-width: 600px) {
+    header { padding: 18px; }
+    .brand { font-size: 16px; }
+    main { padding: 22px 16px; }
+    h1 { font-size: 25px; }
+    .panel-header h2 { font-size: 20px; }
+    .copilot-message { max-width: 95%; }
+    .copilot-form { flex-direction: column; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="brand">
+        <span>◆</span> Secure Agentic AI SOC
+    </div>
+    <div class="lab">
+        LOCAL SECURITY LAB
+    </div>
+</header>
+
+<main>
+
+<h1>Security Operations Center</h1>
+<p class="subtitle">
+    AI-powered synthetic incident investigation,
+    secure tool execution, and adversarial testing.
+</p>
+
+<section class="grid">
+
+    <article class="card">
+        <h2>Backend Health</h2>
+        <p>
+            Live connectivity to the
+            FastAPI application.
+        </p>
+        <div id="api-status" class="status" role="status">
+            Checking...
+        </div>
+        <button type="button" id="refresh">
+            Refresh Status
+        </button>
+    </article>
+
+    <article class="card">
+        <h2>AI SOC Copilot</h2>
+        <p>
+            Ollama-powered security investigations
+            with structured evidence analysis.
+        </p>
+        <span class="tag">
+            Investigation engine connected
+        </span>
+        <span class="tag">
+            Status chat below
+        </span>
+    </article>
+
+    <article class="card">
+        <h2>Incident Investigation</h2>
+        <p>
+            Investigate synthetic alerts using
+            authenticated evidence retrieval,
+            LangGraph, and Ollama.
+        </p>
+        <span class="tag">
+            Live investigation below
+        </span>
+    </article>
+
+    <article class="card">
+        <h2>AI Red Team Lab</h2>
+        <p>
+            Prompt-injection scenarios,
+            defensive controls, and evaluations.
+        </p>
+        <span class="tag">
+            Python experiments available
+        </span>
+    </article>
+
+</section>
+
+<!-- Live SOC Investigation -->
+
+<section class="card investigation-panel"
+         aria-labelledby="investigation-heading">
+
+    <div class="panel-header">
+        <h2 id="investigation-heading">
+            🛡️ Live SOC Investigation
+        </h2>
+        <span class="tag">
+            Authenticated · Synthetic Data
+        </span>
+    </div>
+
+    <p>
+        Investigate a simulated identity-security
+        alert through FastAPI, LangGraph,
+        and local Ollama.
+    </p>
+
+    <div class="case-grid">
+        <div class="case-item">
+            <span class="case-label">Alert ID</span>
+            <span class="case-value">SOC-001</span>
+        </div>
+        <div class="case-item">
+            <span class="case-label">Evidence Case</span>
+            <span class="case-value">CASE-001</span>
+        </div>
+        <div class="case-item">
+            <span class="case-label">Synthetic Events</span>
+            <span class="case-value">5</span>
+        </div>
+        <div class="case-item">
+            <span class="case-label">Alert Severity</span>
+            <span class="case-value warning">HIGH</span>
+        </div>
+    </div>
+
+    <label for="soc-token" class="token-label">
+        Temporary Analyst JWT
+    </label>
+
+    <input
+        id="soc-token"
+        class="token-input"
+        type="password"
+        placeholder="Paste your local analyst JWT"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+    >
+
+    <div class="help-text">
+        Local development only. The token is
+        used for one investigation request
+        and then cleared from the input field.
+        It is not saved to browser storage.
+    </div>
+
+    <div class="panel-actions">
+        <button id="soc-investigate" type="button">
+            Investigate Alert
+        </button>
+        <span
+            id="soc-result"
+            class="investigation-status"
+            role="status"
+            aria-live="polite">
+            No investigation started.
+        </span>
+    </div>
+
+    <div id="soc-result-box" class="result-box" hidden>
+        <h3>Investigation Result</h3>
+        <pre id="soc-details"></pre>
+    </div>
+
+    <div class="security-note">
+        🔐 Only safe investigation metadata
+        and validation diagnostics are shown.
+        Raw evidence and unapproved AI analysis
+        remain protected. Human approval is
+        required before report retrieval.
+    </div>
+
+</section>
+
+<!-- AI SOC Copilot -->
+
+<section class="card copilot-panel"
+         aria-labelledby="copilot-heading">
+
+    <div class="panel-header">
+        <div class="copilot-heading">
+            <h2 id="copilot-heading">
+                🤖 AI SOC Copilot
+            </h2>
+            <span class="tag">
+                Evidence-Aware Status Assistant
+            </span>
+        </div>
+        <span class="tag">Local Lab</span>
+    </div>
+
+    <p>
+        Ask about investigation status and quarantine
+        diagnostics, or switch to authenticated Ollama
+        chat for a human-approved report.
+    </p>
+
+    <div
+        id="copilot-messages"
+        class="copilot-messages"
+        role="log"
+        aria-label="SOC Copilot conversation"
+        aria-live="polite">
+
+        <div class="copilot-message copilot-assistant">
+            Hello! I'm your SOC investigation status assistant.
+
+            Run SOC-001 above, then ask me about the investigation.
+
+            For example: Why was SOC-001 quarantined?
+        </div>
+    </div>
+
+    <div class="chat-suggestions">
+
+        <button
+            type="button"
+            class="suggestion-button"
+            data-question="Why was SOC-001 quarantined?">
+            Why quarantined?
+        </button>
+
+        <button
+            type="button"
+            class="suggestion-button"
+            data-question="What is the investigation status?">
+            Investigation status
+        </button>
+
+        <button
+            type="button"
+            class="suggestion-button"
+            data-question="Is human review required?">
+            Human review
+        </button>
+
+        <button
+            type="button"
+            class="suggestion-button"
+            data-question="Did the AI execute any action?">
+            Remediation actions
+        </button>
+
+    </div>
+
+    <!-- Step 196: Copilot response mode -->
+
+    <div class="copilot-mode-panel">
+
+        <label for="copilot-mode" class="token-label">
+            Copilot Response Mode
+        </label>
+
+        <select
+            id="copilot-mode"
+            class="copilot-input copilot-mode-select">
+
+            <option value="status">
+                Investigation Status &amp; Quarantine Diagnostics
+            </option>
+
+            <option value="approved">
+                Real Ollama Chat — Approved Reports Only
+            </option>
+        </select>
+
+        <div id="copilot-approved-fields" hidden>
+
+            <label for="copilot-thread" class="token-label">
+                Approved Investigation Thread ID
+            </label>
+
+            <input
+                id="copilot-thread"
+                class="token-input"
+                type="text"
+                placeholder="Paste the approved investigation UUID"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+            >
+
+            <label for="copilot-ask-token" class="token-label">
+                Temporary Analyst JWT
+            </label>
+
+            <input
+                id="copilot-ask-token"
+                class="token-input"
+                type="password"
+                placeholder="Paste your analyst JWT for this question"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+            >
+
+            <p class="help-text">
+                The server checks JWT authentication,
+                case ownership, and human approval.
+                Quarantined reports cannot be sent to Ollama.
+                The token is cleared after each request.
+                AI-generated answers are not independently verified.
+            </p>
+
+        </div>
+    </div>
+
+    <!-- Chat input -->
+
+    <form id="copilot-form" class="copilot-form">
+
+        <input
+            id="copilot-question"
+            class="copilot-input"
+            type="text"
+            placeholder="Ask about the investigation..."
+            maxlength="300"
+            autocomplete="off"
+            aria-label="Ask the SOC Copilot"
+            required
+        >
+
+        <button type="submit">Send</button>
+    </form>
+
+    <p class="help-text">
+        Status mode uses rule-based explanations of the
+        latest safe API metadata. Approved-report mode
+        calls local Ollama only after server-side authorization.
+        Ollama answers may contain mistakes and must be
+        reviewed by an analyst.
+    </p>
+
+</section>
+
+<!-- Platform components -->
+
+<section class="grid">
+
+    <article class="card">
+        <h2>Platform Components</h2>
+        <div>
+            <span class="tag">FastAPI</span>
+            <span class="tag">Ollama</span>
+            <span class="tag">LangGraph</span>
+            <span class="tag">MCP</span>
+            <span class="tag">JWT / RBAC</span>
+            <span class="tag">Human Review</span>
+        </div>
+        <p>
+            The backend supports authenticated investigations
+            and AI security checks. Conversational AI
+            integration is under development.
+        </p>
+    </article>
+
+    <article class="card">
+        <h2>Developer Tools</h2>
+        <p>
+            Explore available API routes
+            and request schemas.
+        </p>
+        <a href="/docs">Open FastAPI Documentation</a>
+    </article>
+
+</section>
+
+</main>
+
+<footer>
+    Secure Agentic AI SOC Platform |
+    Synthetic Data Only |
+    Local Development
+</footer>
+
+<script>
+
+// Only safe investigation metadata is stored in page memory.
+let latestInvestigation = null;
+let copilotBusy = false;
+
+const copilotMode = document.getElementById("copilot-mode");
+const approvedFields = document.getElementById(
+    "copilot-approved-fields"
+);
+
+// Switching modes never stores or transfers a token.
+copilotMode.addEventListener("change", function() {
+    approvedFields.hidden = (copilotMode.value !== "approved");
+    document.getElementById("copilot-ask-token").value = "";
+});
+
+// ==========================================
+// Backend Health Check
+// ==========================================
+
+async function checkHealth() {
+
+    const status = document.getElementById("api-status");
+
+    status.textContent = "Checking...";
+    status.className = "status";
+
+    try {
+        const response = await fetch("/health", {
+            cache: "no-store"
+        });
+
+        if (!response.ok) {
+            throw new Error("API unavailable");
+        }
+
+        const data = await response.json();
+
+        if (data.status !== "healthy") {
+            throw new Error("Unhealthy API");
+        }
+
+        status.textContent = "● Connected";
+        status.className = "status connected";
+
+    } catch (error) {
+        status.textContent = "● Disconnected";
+        status.className = "status disconnected";
+    }
+}
+
+// ==========================================
+// Authenticated Investigation
+// ==========================================
+
+async function investigateAlert() {
+
+    const button = document.getElementById("soc-investigate");
+    const tokenInput = document.getElementById("soc-token");
+    const result = document.getElementById("soc-result");
+    const resultBox = document.getElementById("soc-result-box");
+    const details = document.getElementById("soc-details");
+
+    const token = tokenInput.value.trim();
+
+    // JWT is used for this request and then cleared.
+    tokenInput.value = "";
+
+    latestInvestigation = null;
+
+    // Never reuse an old investigation ID after a new request starts.
+    document.getElementById("copilot-thread").value = "";
+
+    resultBox.hidden = true;
+    details.textContent = "";
+
+    if (!token) {
+        result.textContent =
+            "Enter a temporary analyst JWT first.";
+        result.className = "investigation-status warning";
+        return;
+    }
+
+    button.disabled = true;
+    result.textContent =
+        "Investigation running. Analyzing evidence...";
+    result.className = "investigation-status";
+
+    const alert = {
+        alert_id: "SOC-001",
+        source: "identity-sim",
+        severity: "high",
+        description:
+            "Multiple failed login attempts " +
+            "for a simulated user account."
+    };
+
+    try {
+
+        const response = await fetch(
+            "/alerts/agent/investigate?evidence_mode=true",
+            {
+                method: "POST",
+                cache: "no-store",
+                credentials: "omit",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+                body: JSON.stringify(alert)
+            }
+        );
+
+        if (!response.ok) {
+
+            if (response.status === 401) {
+                result.textContent =
+                    "Authentication failed. Check or renew the analyst JWT.";
+            } else if (response.status === 403) {
+                result.textContent =
+                    "Access denied. Analyst permissions required.";
+            } else {
+                result.textContent =
+                    "Investigation request failed. HTTP " +
+                    response.status;
+            }
+
+            result.className = "investigation-status error";
+            return;
+        }
+
+        const data = await response.json();
+
+        if (
+            !data ||
+            typeof data.thread_id !== "string" ||
+            typeof data.analysis_status !== "string" ||
+            typeof data.alert_id !== "string"
+        ) {
+            throw new Error("Unexpected API response");
+        }
+
+        // Store only safe metadata.
+        latestInvestigation = {
+            alert_id: data.alert_id,
+            investigation_id: data.thread_id,
+            priority: data.priority,
+            analysis_status: data.analysis_status,
+            workflow_status: data.workflow_status,
+            guardrail_blocked: data.guardrail_blocked,
+            requires_human_review:
+                data.requires_human_review,
+            action_executed: data.action_executed,
+            diagnostics: (
+                data.diagnostics &&
+                typeof data.diagnostics === "object"
+                    ? data.diagnostics
+                    : null
+            )
+        };
+
+        // Pre-fill ID only. It does not approve the case.
+        document.getElementById("copilot-thread").value =
+            latestInvestigation.investigation_id;
+
+        if (data.analysis_status === "quarantined") {
+
+            result.textContent =
+                "● Investigation quarantined by security controls";
+            result.className = "investigation-status warning";
+
+        } else if (
+            data.workflow_status === "awaiting_human_review"
+        ) {
+
+            result.textContent =
+                "● Investigation awaiting human review";
+            result.className = "investigation-status warning";
+
+        } else {
+
+            result.textContent =
+                "● Investigation completed: " + data.analysis_status;
+            result.className = "investigation-status success";
+        }
+
+        details.textContent = JSON.stringify(
+            latestInvestigation, null, 2
+        );
+
+        resultBox.hidden = false;
+
+        addCopilotMessage(
+            "Investigation " +
+            latestInvestigation.alert_id +
+            " completed with analysis status: " +
+            latestInvestigation.analysis_status +
+            ". Ask me about the result.",
+            "assistant"
+        );
+
+    } catch (error) {
+
+        latestInvestigation = null;
+
+        result.textContent =
+            "Could not complete investigation. Check FastAPI and Ollama.";
+        result.className = "investigation-status error";
+
+    } finally {
+        button.disabled = false;
+    }
+}
+
+// ==========================================
+// Chat Message Display
+// ==========================================
+
+function addCopilotMessage(message, sender) {
+
+    const container = document.getElementById(
+        "copilot-messages"
+    );
+
+    const bubble = document.createElement("div");
+
+    bubble.className =
+        "copilot-message " +
+        (sender === "user" ? "copilot-user" : "copilot-assistant");
+
+    // textContent prevents the response from being interpreted as HTML.
+    bubble.textContent = message;
+
+    container.appendChild(bubble);
+    container.scrollTop = container.scrollHeight;
+}
+
+// ==========================================
+// Quarantine Diagnostics
+// ==========================================
+
+function describeQuarantine(data) {
+
+    const diagnostics = data.diagnostics;
+
+    if (!diagnostics) {
+        return (
+            "Investigation " + data.investigation_id +
+            " was quarantined.\n\n" +
+            "Detailed diagnostic counts are not available " +
+            "in this API response.\n\n" +
+            "No remediation was executed."
+        );
+    }
+
+    const reasons = Array.isArray(diagnostics.reason_codes)
+        ? diagnostics.reason_codes
+        : [];
+
+    const counts = diagnostics.evidence_issue_counts || {};
+
+    function getCount(key) {
+        const value = counts[key];
+        return Number.isSafeInteger(value) && value > 0
+            ? value
+            : 0;
+    }
+
+    const explanations = [];
+
+    if (reasons.includes("ALERT_PROMPT_INJECTION")) {
+        explanations.push(
+            "Potential prompt injection detected in the original alert."
+        );
+    }
+
+    if (reasons.includes("EVIDENCE_SECURITY_BLOCK")) {
+        explanations.push(
+            "Retrieved evidence failed its pre-LLM security inspection."
+        );
+    }
+
+    const unknownIds = getCount("unknown_evidence_ids");
+    const citationErrors = getCount("mismatched_citations");
+    const unverifiedFacts = getCount("unverified_facts");
+    const invalidMitre = getCount("invalid_mitre_candidates");
+
+    if (unknownIds > 0) {
+        explanations.push(
+            unknownIds + " unknown evidence reference(s) detected."
+        );
+    }
+
+    if (citationErrors > 0) {
+        explanations.push(
+            citationErrors + " mismatched evidence citation(s) detected."
+        );
+    }
+
+    if (unverifiedFacts > 0) {
+        explanations.push(
+            unverifiedFacts +
+            " observed-fact statement(s) could not be matched " +
+            "exactly to the source event text. Paraphrases " +
+            "may also trigger this check."
+        );
+    }
+
+    if (invalidMitre > 0) {
+        explanations.push(
+            invalidMitre +
+            " unapproved MITRE technique candidate(s)."
+        );
+    }
+
+    if (
+        reasons.includes("UNVERIFIED_MITRE_REFERENCE") ||
+        reasons.includes("MITRE_LABEL_MISMATCH")
+    ) {
+        explanations.push(
+            "MITRE reference or technique-label " +
+            "validation detected an issue."
+        );
+    }
+
+    if (explanations.length === 0) {
+        explanations.push(
+            "Security validation rejected the report. " +
+            "No more specific cause is available."
+        );
+    }
+
+    return (
+        "Investigation " + data.investigation_id +
+        " was quarantined.\n\n" +
+        "Security diagnostics:\n\n" +
+        explanations.map(
+            item => "• " + item
+        ).join("\n\n") +
+        "\n\nThe unapproved AI report remains protected." +
+        "\nNo remediation was executed."
+    );
+}
+
+// ==========================================
+// Rule-Based Status Chat
+// ==========================================
+
+function answerCopilotQuestion(question) {
+
+    const data = latestInvestigation;
+
+    if (!data) {
+        return (
+            "Please run an authenticated SOC investigation above first. " +
+            "I need the actual API result."
+        );
+    }
+
+    const q = question.toLowerCase();
+
+    if (
+        q.includes("quarantin") ||
+        q.includes("blocked") ||
+        q.includes("why") ||
+        q.includes("evidence")
+    ) {
+
+        if (data.analysis_status === "quarantined") {
+            return describeQuarantine(data);
+        }
+
+        return (
+            "Current analysis status: " +
+            data.analysis_status +
+            "\nGuardrail blocked: " + data.guardrail_blocked
+        );
+    }
+
+    if (q.includes("review") || q.includes("approv")) {
+
+        if (
+            data.workflow_status === "awaiting_human_review"
+        ) {
+            return (
+                "The investigation is waiting for an " +
+                "authorized human reviewer.\n\n" +
+                "No remediation was executed."
+            );
+        }
+
+        if (data.analysis_status === "quarantined") {
+            return (
+                "Human attention is required, but this " +
+                "quarantined investigation has completed.\n\n" +
+                "It is not paused at the normal " +
+                "human-approval checkpoint."
+            );
+        }
+
+        return (
+            "Analysis status: " +
+            data.analysis_status +
+            "\nWorkflow: " + data.workflow_status
+        );
+    }
+
+    if (
+        q.includes("action") ||
+        q.includes("remediat") ||
+        q.includes("execut")
+    ) {
+
+        if (data.action_executed === false) {
+            return (
+                "No security remediation was executed " +
+                "by this investigation."
+            );
+        }
+
+        return (
+            "The API reports an executed action. " +
+            "Review the audit records for details."
+        );
+    }
+
+    if (
+        q.includes("priority") ||
+        q.includes("severity")
+    ) {
+        return (
+            "Investigation priority: " + data.priority +
+            ". This comes from the SOC triage workflow."
+        );
+    }
+
+    if (q.includes("id") || q.includes("thread")) {
+        return (
+            "Alert ID: " + data.alert_id +
+            "\nInvestigation ID: " + data.investigation_id
+        );
+    }
+
+    if (q.includes("status") || q.includes("result")) {
+        return (
+            "Alert: " + data.alert_id +
+            "\nPriority: " + data.priority +
+            "\nAnalysis: " + data.analysis_status +
+            "\nWorkflow: " + data.workflow_status +
+            "\nGuardrail blocked: " + data.guardrail_blocked +
+            "\nHuman attention required: " + data.requires_human_review +
+            "\nAction executed: " + data.action_executed
+        );
+    }
+
+    return (
+        "I can explain the latest investigation's status, " +
+        "quarantine diagnostics, priority, human-review " +
+        "requirement, and remediation status.\n\n" +
+        "Detailed AI findings require an authorized " +
+        "and approved report."
+    );
+}
+
+// ==========================================
+// Step 196: Secure Ollama Copilot Chat
+// ==========================================
+
+async function sendCopilotQuestion(question) {
+
+    const cleanQuestion = String(question || "").trim();
+
+    if (!cleanQuestion || copilotBusy) {
+        return;
+    }
+
+    addCopilotMessage(cleanQuestion, "user");
+
+    // Mode 1: Safe, rule-based investigation status.
+    if (copilotMode.value !== "approved") {
+
+        addCopilotMessage(
+            answerCopilotQuestion(cleanQuestion),
+            "assistant"
+        );
+        return;
+    }
+
+    // Mode 2: Real Ollama chat for approved reports.
+    const threadId = document.getElementById(
+        "copilot-thread"
+    ).value.trim();
+
+    const tokenInput = document.getElementById(
+        "copilot-ask-token"
+    );
+
+    const token = tokenInput.value.trim();
+
+    // Do not retain the JWT in the browser field.
+    tokenInput.value = "";
+
+    if (!threadId || !token) {
+        addCopilotMessage(
+            "Approved-report chat requires an investigation " +
+            "thread ID and a valid analyst JWT.",
+            "assistant"
+        );
+        return;
+    }
+
+    if (cleanQuestion.length > 300) {
+        addCopilotMessage(
+            "Questions must be 300 characters or fewer.",
+            "assistant"
+        );
+        return;
+    }
+
+    copilotBusy = true;
+
+    const sendButton = document.querySelector(
+        "#copilot-form button[type='submit']"
+    );
+
+    if (sendButton) {
+        sendButton.disabled = true;
+    }
+
+    try {
+
+        const response = await fetch(
+            "/copilot/investigations/" +
+            encodeURIComponent(threadId) +
+            "/ask",
+            {
+                method: "POST",
+                cache: "no-store",
+                credentials: "omit",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+                body: JSON.stringify({
+                    question: cleanQuestion
+                })
+            }
+        );
+
+        // Security and API error handling.
+        if (!response.ok) {
+
+            let message;
+
+            switch (response.status) {
+
+                case 401:
+                    message =
+                        "Authentication failed. " +
+                        "Enter a fresh analyst JWT.";
+                    break;
+
+                case 403:
+                    message =
+                        "Access denied. Investigator " +
+                        "permissions required.";
+                    break;
+
+                case 404:
+                    message =
+                        "Investigation not found or " +
+                        "not owned by this analyst.";
+                    break;
+
+                case 409:
+                    message =
+                        "This investigation is not human-approved. " +
+                        "Its AI report remains protected. " +
+                        "Switch to Status mode to review " +
+                        "safe quarantine diagnostics.";
+                    break;
+
+                case 422:
+                    message =
+                        "Invalid investigation ID or question.";
+                    break;
+
+                case 503:
+                    message =
+                        "Local Ollama SOC Copilot is unavailable.";
+                    break;
+
+                default:
+                    message =
+                        "Copilot request failed (HTTP " +
+                        response.status + ").";
+            }
+
+            addCopilotMessage(message, "assistant");
+            return;
+        }
+
+        const data = await response.json();
+
+        // Validate returned API metadata.
+        if (
+            !data ||
+            data.thread_id !== threadId ||
+            data.analysis_status !== "human_approved" ||
+            data.action_executed !== false ||
+            data.model_output_verified !== false ||
+            typeof data.answer !== "string" ||
+            !data.answer.trim()
+        ) {
+            throw new Error("Unexpected Copilot API response");
+        }
+
+        addCopilotMessage(
+            data.answer.trim() +
+            "\n\n[AI-generated explanation — " +
+            "not independently verified]",
+            "assistant"
+        );
+
+    } catch (error) {
+
+        addCopilotMessage(
+            "Could not complete the AI Copilot request. " +
+            "Check FastAPI and Ollama.",
+            "assistant"
+        );
+
+    } finally {
+
+        copilotBusy = false;
+
+        if (sendButton) {
+            sendButton.disabled = false;
+        }
+    }
+}
+
+// ==========================================
+// Chat Form
+// ==========================================
+
+document.getElementById("copilot-form")
+.addEventListener("submit", function(event) {
+
+    event.preventDefault();
+
+    const input = document.getElementById(
+        "copilot-question"
+    );
+
+    const question = input.value;
+    input.value = "";
+
+    sendCopilotQuestion(question);
+});
+
+// ==========================================
+// Suggested Questions
+// ==========================================
+
+document.querySelectorAll(".suggestion-button")
+.forEach(function(button) {
+
+    button.addEventListener("click", function() {
+        const question = button.dataset.question || "";
+        sendCopilotQuestion(question);
+    });
+});
+
+// ==========================================
+// Other Buttons
+// ==========================================
+
+document.getElementById("refresh")
+.addEventListener("click", checkHealth);
+
+document.getElementById("soc-investigate")
+.addEventListener("click", investigateAlert);
+
+checkHealth();
+
+</script>
+</body>
+</html>
