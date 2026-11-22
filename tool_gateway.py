@@ -1,5 +1,7 @@
 
+import json
 import re
+from pathlib import Path
 
 from pydantic import (
     BaseModel,
@@ -10,6 +12,11 @@ from pydantic import (
 
 from audit_log import write_audit_event
 from review_service import ReviewerContext
+from safe_evidence import (
+    EvidenceBatch,
+    EvidenceRecord,
+    prepare_safe_evidence,
+)
 
 
 # --------------------------------------------------
@@ -33,12 +40,12 @@ ALLOWED_TOOL_ROLES = frozenset({
 class AlertLookupArgs(BaseModel):
     model_config = ConfigDict(
         extra="forbid",
-        strict=True
+        strict=True,
     )
 
     alert_id: str = Field(
         pattern=r"^SOC-\d{3,6}$",
-        max_length=10
+        max_length=10,
     )
 
 
@@ -54,8 +61,24 @@ SIMULATED_ALERTS = {
         "summary": (
             "Multiple failed login attempts "
             "for a simulated user account."
-        )
+        ),
     }
+}
+
+
+# --------------------------------------------------
+# Approved Synthetic Evidence Mapping
+# --------------------------------------------------
+
+# Controlled by application code.
+# Never accept arbitrary evidence file paths
+# supplied by users, alerts, or the LLM.
+
+APPROVED_CASE_MAPPING = {
+    "SOC-001": (
+        "CASE-001",
+        "synthetic_case_001.json",
+    ),
 }
 
 
@@ -68,7 +91,7 @@ def execute_agent_tool(
     arguments: dict,
     actor: ReviewerContext,
     *,
-    thread_id: str | None = None
+    thread_id: str | None = None,
 ) -> dict:
 
     # Extract actor identity for audit records.
@@ -85,7 +108,7 @@ def execute_agent_tool(
         if isinstance(tool_name, str)
         and re.fullmatch(
             r"[a-z][a-z0-9_]{0,79}",
-            tool_name
+            tool_name,
         )
         else "[invalid_tool_name]"
     )
@@ -101,7 +124,7 @@ def execute_agent_tool(
         if isinstance(requested_alert_id, str)
         and re.fullmatch(
             r"SOC-\d{3,6}",
-            requested_alert_id
+            requested_alert_id,
         )
         else None
     )
@@ -112,7 +135,7 @@ def execute_agent_tool(
 
     def record_event(
         event_type: str,
-        outcome: str
+        outcome: str,
     ) -> None:
 
         write_audit_event(
@@ -121,7 +144,7 @@ def execute_agent_tool(
             alert_id=safe_alert_id,
             thread_id=thread_id,
             actor_id=actor_id,
-            tool_name=safe_tool_name
+            tool_name=safe_tool_name,
         )
 
     # --------------------------------------------------
@@ -136,7 +159,7 @@ def execute_agent_tool(
     ):
         record_event(
             "tool_access_denied",
-            "denied"
+            "denied",
         )
 
         raise PermissionError(
@@ -153,7 +176,7 @@ def execute_agent_tool(
     ):
         record_event(
             "tool_access_denied",
-            "denied"
+            "denied",
         )
 
         raise PermissionError(
@@ -172,7 +195,7 @@ def execute_agent_tool(
     except ValidationError:
         record_event(
             "tool_access_denied",
-            "denied"
+            "denied",
         )
         raise
 
@@ -187,7 +210,7 @@ def execute_agent_tool(
     if alert is None:
         record_event(
             "tool_execution_failed",
-            "failed"
+            "failed",
         )
 
         raise LookupError(
@@ -201,15 +224,16 @@ def execute_agent_tool(
     # Deny completion if the audit write fails.
     record_event(
         "tool_access_allowed",
-        "success"
+        "success",
     )
 
     return {
         "tool": "lookup_simulated_alert",
         "status": "success",
         "data": dict(alert),
-        "action_executed": False
+        "action_executed": False,
     }
+
 
 # --------------------------------------------------
 # Authorized Synthetic Evidence Retrieval
@@ -222,33 +246,22 @@ def get_authorized_evidence_case(
     thread_id: str | None = None,
 ) -> dict:
     """
-    Authorize a synthetic alert lookup, then
-    retrieve its explicitly mapped evidence case.
+    Retrieve an application-approved synthetic
+    evidence case through the authorized gateway.
 
-    No user-supplied path or AI-selected file
-    is accepted.
+    The retrieved events are filtered and then
+    validated using the unified evidence contract.
 
-    The evidence is filtered but remains
-    untrusted until inspected by the graph.
+    Replay mode is assigned by the gateway.
+    Evidence content remains untrusted and must
+    pass the graph's security checks before
+    being supplied to the LLM.
     """
 
-    import json
-    from pathlib import Path
+    # --------------------------------------------------
+    # 1. Authorize Tool Execution
+    # --------------------------------------------------
 
-    from safe_evidence import prepare_safe_evidence
-
-    # This mapping is controlled by application
-    # code, not by alert descriptions or Ollama.
-    APPROVED_CASE_MAPPING = {
-        "SOC-001": (
-            "CASE-001",
-            "synthetic_case_001.json",
-        ),
-    }
-
-    # Reuse the existing authenticated gateway.
-    # It validates actor, role, tool name,
-    # alert ID, and writes audit events.
     lookup = execute_agent_tool(
         tool_name="lookup_simulated_alert",
         arguments={"alert_id": alert_id},
@@ -267,6 +280,10 @@ def get_authorized_evidence_case(
             "Invalid authorized lookup result"
         )
 
+    # --------------------------------------------------
+    # 2. Resolve Approved Evidence Case
+    # --------------------------------------------------
+
     mapping = APPROVED_CASE_MAPPING.get(
         alert_id
     )
@@ -278,13 +295,15 @@ def get_authorized_evidence_case(
 
     expected_case_id, filename = mapping
 
-    # Fixed application-controlled directory.
-    # Never accept file paths from the alert.
     case_path = (
         Path(__file__).resolve().parent
         / "Data"
         / filename
     )
+
+    # --------------------------------------------------
+    # 3. Load and Validate Case Identity
+    # --------------------------------------------------
 
     case = json.loads(
         case_path.read_text(encoding="utf-8")
@@ -300,8 +319,10 @@ def get_authorized_evidence_case(
             "Evidence case identity mismatch"
         )
 
-    # Remove unexpected fields before the
-    # evidence enters the investigation graph.
+    # --------------------------------------------------
+    # 4. Filter Unexpected Fields
+    # --------------------------------------------------
+
     safe_case = prepare_safe_evidence(
         case
     )
@@ -312,6 +333,10 @@ def get_authorized_evidence_case(
         raise ValueError(
             "Evidence case has no events"
         )
+
+    # --------------------------------------------------
+    # 5. Validate Event Identity and Content
+    # --------------------------------------------------
 
     event_ids = []
 
@@ -336,12 +361,42 @@ def get_authorized_evidence_case(
             "Duplicate evidence event IDs"
         )
 
-    # Return both the authorized lookup and
-    # the filtered evidence case.
+    # --------------------------------------------------
+    # 6. Build Validated Evidence Records
+    # --------------------------------------------------
+
+    records = [
+        EvidenceRecord(
+            source_system=event["source"],
+            mode="replay",
+            source_event_id=event["event_id"],
+            event_time=event["time"],
+            case_id=expected_case_id,
+            details=event["details"],
+        )
+        for event in events
+    ]
+
+    evidence_batch = EvidenceBatch(
+        case_id=expected_case_id,
+        mode="replay",
+        records=records,
+    )
+
+    # --------------------------------------------------
+    # 7. Return Backward-Compatible Result
+    # --------------------------------------------------
+
+    # Preserve the existing graph contract.
     #
-    # The graph must inspect the evidence for
-    # prompt injection before calling Ollama.
+    # The graph must still perform its
+    # prompt-injection and evidence-integrity
+    # checks before accepting model output.
+
     return {
         "tool_lookup": lookup,
         "evidence_case": safe_case,
+        "validated_evidence": evidence_batch.model_dump(
+            mode="json"
+        ),
     }

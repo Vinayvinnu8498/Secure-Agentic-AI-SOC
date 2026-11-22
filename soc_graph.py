@@ -1,5 +1,7 @@
 
+import copy
 import json
+from datetime import datetime
 from typing import TypedDict, NotRequired
 
 from langgraph.graph import StateGraph, START, END
@@ -53,6 +55,8 @@ class SOCState(TypedDict):
     # New trusted multi-event path
     use_evidence_case: NotRequired[bool]
     evidence_case: NotRequired[dict]
+    validated_evidence: NotRequired[dict]
+    validated_evidence_case: NotRequired[dict]
     evidence_security_check: NotRequired[dict]
     evidence_integrity_check: NotRequired[dict]
 
@@ -240,77 +244,177 @@ def evidence_lookup_node(
 
 
 # --------------------------------------------------
+# Milestone 207B: Validated Evidence to LLM Contract
+# --------------------------------------------------
+
+def _build_validated_ollama_case(state: SOCState) -> dict:
+    """Reconcile trusted-gateway records against the filtered case.
+
+    Never let an unchecked evidence_case become LLM input. The
+    gateway's replay batch is the source for event identity, time,
+    source, and details; the filtered case supplies case metadata
+    and the optional event type. Both representations must agree.
+    """
+    from safe_evidence import EvidenceBatch, ALLOWED_CASE_FIELDS
+
+    case = state.get("evidence_case")
+    raw_batch = state.get("validated_evidence")
+
+    if not isinstance(case, dict) or not isinstance(raw_batch, dict):
+        raise ValueError("Missing evidence or validated batch")
+
+    if set(case) - set(ALLOWED_CASE_FIELDS) - {"events"}:
+        raise ValueError("Unexpected evidence case fields")
+
+    events = case.get("events")
+    records = raw_batch.get("records")
+    if (
+        not isinstance(events, list) or not events
+        or not isinstance(records, list) or not records
+    ):
+        raise ValueError("Empty or malformed evidence records")
+
+    # The gateway serializes these fields explicitly. Do not allow
+    # Pydantic defaults to silently reconstruct missing transport data.
+    required = {
+        "source_system", "mode", "source_event_id", "event_time",
+        "ingested_at", "case_id", "details",
+    }
+    if any(not isinstance(record, dict) or not required <= record.keys()
+           for record in records):
+        raise ValueError("Incomplete validated evidence record")
+    if any(
+        not isinstance(record["event_time"], str)
+        or not isinstance(record["ingested_at"], str)
+        for record in records
+    ):
+        raise ValueError("Serialized evidence timestamps must be strings")
+
+    batch = EvidenceBatch.model_validate(raw_batch)
+    if batch.mode != "replay" or batch.case_id != case.get("case_id"):
+        raise ValueError("Case or evidence mode mismatch")
+    if len(batch.records) != len(events):
+        raise ValueError("Evidence record count mismatch")
+
+    # event_id is the key used by downstream evidence-reference
+    # verification, so it must be unique even across source systems.
+    by_id = {record.source_event_id: record for record in batch.records}
+    if len(by_id) != len(batch.records):
+        raise ValueError("Ambiguous source event IDs")
+
+    normalized_events = []
+    seen = set()
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("Malformed source event")
+        if set(event) - {"event_id", "time", "source", "type", "details"}:
+            raise ValueError("Unexpected source event fields")
+
+        event_id = event.get("event_id")
+        if not isinstance(event_id, str) or not event_id.strip():
+            raise ValueError("Invalid source event ID")
+        if event_id in seen or event_id not in by_id:
+            raise ValueError("Missing or duplicate source event")
+        seen.add(event_id)
+
+        record = by_id[event_id]
+        event_time = event.get("time")
+        if not isinstance(event_time, str):
+            raise ValueError("Missing source timestamp")
+        try:
+            parsed_time = datetime.fromisoformat(
+                event_time.replace("Z", "+00:00")
+            )
+        except ValueError as exc:
+            raise ValueError("Invalid source timestamp") from exc
+
+        if (
+            parsed_time.utcoffset() is None
+            or parsed_time != record.event_time
+            or event.get("source") != record.source_system
+            or event.get("details") != record.details
+            or record.case_id != batch.case_id
+        ):
+            raise ValueError("Source event differs from validated record")
+
+        event_type = event.get("type")
+        if event_type is not None and not isinstance(event_type, str):
+            raise ValueError("Invalid event type")
+
+        # Ollama and evidence_integrity.py expect this legacy event
+        # structure. Populate security-relevant fields from Pydantic.
+        normalized = {
+            "event_id": record.source_event_id,
+            "time": record.event_time.isoformat().replace("+00:00", "Z"),
+            "source": record.source_system,
+            "details": record.details,
+        }
+        if event_type is not None:
+            normalized["type"] = event_type
+        normalized_events.append(normalized)
+
+    canonical_case = {
+        key: copy.deepcopy(case[key])
+        for key in ALLOWED_CASE_FIELDS if key in case
+    }
+    canonical_case["events"] = normalized_events
+    try:
+        json.dumps(canonical_case, allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Non-serializable evidence metadata") from exc
+
+    return canonical_case
+
+
+# --------------------------------------------------
 # NEW: Inspect Retrieved Evidence
 # --------------------------------------------------
 
-def evidence_security_gate_node(
-    state: SOCState
-) -> dict:
+def evidence_security_gate_node(state: SOCState) -> dict:
+    """Fail closed on invalid validated evidence, before model use."""
+    blocked_state = {
+        "evidence_security_check": {
+            "blocked": True,
+            "reason": "invalid_validated_evidence",
+        },
+        "guardrail_blocked": True,
+        "analysis_status": "quarantined",
+        "ai_analysis": None,
+        "requires_human_review": True,
+        "action_executed": False,
+    }
 
-    case = state.get("evidence_case")
+    try:
+        case = _build_validated_ollama_case(state)
+    except (ValueError, TypeError):
+        return blocked_state
 
-    if (
-        not isinstance(case, dict)
-        or not isinstance(case.get("events"), list)
-        or not case["events"]
-    ):
-        return {
-            "evidence_security_check": {
-                "blocked": True,
-                "reason": "invalid_evidence",
-            },
-            "guardrail_blocked": True,
-            "analysis_status": "quarantined",
-            "ai_analysis": None,
-            "requires_human_review": True,
-            "action_executed": False,
-        }
-
-    # Scan every event field that will be sent
-    # to Ollama, not only the details field.
+    # Scan all event fields and case metadata that will reach Ollama.
     scan_events = [
         {
             "event_id": event["event_id"],
-            "details": json.dumps(
-                event,
-                ensure_ascii=False,
-            ),
+            "details": json.dumps(event, ensure_ascii=False),
         }
         for event in case["events"]
     ]
-
-    # Case metadata also reaches the model,
-    # so it must be inspected.
-    metadata = {
-        key: value
-        for key, value in case.items()
-        if key != "events"
-    }
-
     scan_events.append({
         "event_id": "CASE-METADATA",
         "details": json.dumps(
-            metadata,
+            {key: value for key, value in case.items() if key != "events"},
             ensure_ascii=False,
         ),
     })
-
-    check = inspect_prompt_injection({
-        "events": scan_events
-    })
+    check = inspect_prompt_injection({"events": scan_events})
 
     if check["blocked"]:
         return {
+            **blocked_state,
             "evidence_security_check": check,
-            "guardrail_blocked": True,
-            "analysis_status": "quarantined",
-            "ai_analysis": None,
-            "requires_human_review": True,
-            "action_executed": False,
         }
 
     return {
         "evidence_security_check": check,
+        "validated_evidence_case": case,
     }
 
 
@@ -355,10 +459,36 @@ def evidence_investigation_node(
         InvestigationReport
     )
 
-    case = state["evidence_case"]
+    # Never fall back to the pre-validation evidence_case. Require
+    # the case produced by the security gate and verify that state
+    # has not changed between the gate and Ollama invocation.
+    case = state.get("validated_evidence_case")
+    security_check = state.get("evidence_security_check")
+    try:
+        expected_case = _build_validated_ollama_case(state)
+    except (ValueError, TypeError):
+        expected_case = None
 
-    # This function sends the filtered case
-    # to Ollama and requests structured JSON.
+    if (
+        not isinstance(case, dict)
+        or case != expected_case
+        or not isinstance(security_check, dict)
+        or security_check.get("blocked") is not False
+        or state.get("guardrail_blocked") is True
+    ):
+        return {
+            "evidence_security_check": {
+                "blocked": True,
+                "reason": "invalid_validated_evidence",
+            },
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+    # This function sends only the validated case to Ollama.
     raw_report = analyze_evidence_case_with_ollama(
         case
     )
