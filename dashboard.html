@@ -1,1444 +1,614 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Secure Agentic AI SOC</title>
-
+<meta name="color-scheme" content="dark">
+<title>SOC Analyst Workbench | Secure Agentic AI SOC</title>
 <style>
-* {
-    box-sizing: border-box;
+:root {
+  --bg: #09111c; --sidebar: #0c1522; --surface: #111e2d; --surface-raised: #152538;
+  --surface-soft: #0e1a2a; --border: #27384d; --border-strong: #344b65;
+  --text: #e8f1fb; --muted: #9eb1c7; --soft: #6f89a3;
+  --teal: #54dfbe; --teal-dim: #123b3a; --amber: #ffc16b; --amber-dim: #3b2e20;
+  --red: #ff8e9a; --red-dim: #3b202d; --blue: #8db9ff; --blue-dim: #1c3150;
+  --radius: 14px; --shadow: 0 20px 60px rgba(0,0,0,.15);
 }
-
-body {
-    margin: 0;
-    background: #0b1220;
-    color: #e6edf7;
-    font-family: "Segoe UI", Arial, sans-serif;
-}
-
-header {
-    padding: 22px 30px;
-    border-bottom: 1px solid #263449;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 15px;
-}
-
-.brand {
-    font-size: 20px;
-    font-weight: 700;
-}
-
-.brand span {
-    color: #55d6bd;
-}
-
-.lab {
-    background: #1c2a3d;
-    border-radius: 20px;
-    padding: 7px 13px;
-    font-size: 12px;
-    white-space: nowrap;
-}
-
-main {
-    max-width: 1200px;
-    margin: auto;
-    padding: 35px 24px;
-}
-
-h1 {
-    font-size: 30px;
-    margin-bottom: 8px;
-}
-
-.subtitle {
-    color: #9daec5;
-    line-height: 1.6;
-}
-
-.grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-    gap: 18px;
-    margin-top: 30px;
-}
-
-.card {
-    background: #162235;
-    border: 1px solid #2a3b51;
-    border-radius: 14px;
-    padding: 24px;
-}
-
-.card h2 {
-    font-size: 18px;
-    margin: 0 0 15px;
-}
-
-.card p {
-    color: #9daec5;
-    line-height: 1.6;
-}
-
-.status {
-    font-size: 24px;
-    font-weight: 700;
-    margin: 20px 0;
-}
-
-.connected, .success {
-    color: #55d6bd;
-}
-
-.disconnected, .error {
-    color: #ff8585;
-}
-
-.warning {
-    color: #ffca76;
-}
-
-button {
-    background: #55d6bd;
-    color: #07121e;
-    border: 0;
-    border-radius: 8px;
-    padding: 11px 17px;
-    font-weight: 700;
-    cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-    background: #78e7d1;
-}
-
-button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-}
-
-a {
-    color: #79cfff;
-}
-
-.tag {
-    display: inline-block;
-    color: #c8d5e8;
-    background: #25344a;
-    border-radius: 8px;
-    padding: 7px 10px;
-    margin: 4px 4px 4px 0;
-    font-size: 13px;
-}
-
-footer {
-    color: #8294ac;
-    padding: 30px 24px;
-    text-align: center;
-    font-size: 13px;
-}
-
-.investigation-panel {
-    margin-top: 30px;
-}
-
-.panel-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 12px;
-    margin-bottom: 18px;
-}
-
-.panel-header h2 {
-    margin: 0;
-    font-size: 23px;
-}
-
-.case-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-    gap: 15px;
-    margin: 22px 0;
-}
-
-.case-item {
-    background: #0d192a;
-    border: 1px solid #293b52;
-    border-radius: 10px;
-    padding: 18px;
-}
-
-.case-label {
-    display: block;
-    color: #93a9c3;
-    font-size: 13px;
-    margin-bottom: 10px;
-}
-
-.case-value {
-    font-size: 21px;
-    font-weight: 700;
-    color: #e6edf7;
-}
-
-.token-label {
-    display: block;
-    font-size: 14px;
-    font-weight: 600;
-    margin-top: 26px;
-}
-
-.token-input {
-    display: block;
-    width: 100%;
-    max-width: 650px;
-    padding: 13px;
-    margin-top: 10px;
-    background: #0b1220;
-    color: #ffffff;
-    border: 1px solid #39516d;
-    border-radius: 8px;
-    font-size: 14px;
-}
-
-.token-input:focus {
-    outline: 2px solid #55d6bd;
-    outline-offset: 2px;
-}
-
-.help-text {
-    color: #93a9c3;
-    font-size: 13px;
-    line-height: 1.6;
-    margin-top: 8px;
-}
-
-.panel-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 18px;
-    margin-top: 22px;
-}
-
-.investigation-status {
-    color: #afc0d5;
-    font-size: 15px;
-    font-weight: 600;
-}
-
-.result-box {
-    background: #0b1727;
-    border: 1px solid #2d4058;
-    border-radius: 10px;
-    padding: 20px;
-    margin-top: 24px;
-}
-
-.result-box h3 {
-    margin-top: 0;
-    font-size: 17px;
-}
-
-.result-box pre {
-    color: #b8e5dc;
-    line-height: 1.7;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 13px;
-}
-
-.result-box[hidden] {
-    display: none;
-}
-
-.security-note {
-    margin-top: 22px;
-    padding: 13px 16px;
-    border-left: 3px solid #55d6bd;
-    background: #102638;
-    border-radius: 5px;
-    color: #bbcadc;
-    font-size: 13px;
-    line-height: 1.6;
-}
-
-.copilot-panel {
-    margin-top: 30px;
-}
-
-.copilot-heading {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    flex-wrap: wrap;
-}
-
-.copilot-heading h2 {
-    margin: 0;
-}
-
-.copilot-messages {
-    background: #0b1727;
-    border: 1px solid #293b52;
-    border-radius: 12px;
-    padding: 20px;
-    min-height: 260px;
-    max-height: 430px;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    margin-top: 20px;
-}
-
-.copilot-message {
-    padding: 14px 17px;
-    border-radius: 12px;
-    line-height: 1.6;
-    max-width: 85%;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    font-size: 14px;
-}
-
-.copilot-assistant {
-    background: #203249;
-    align-self: flex-start;
-    border-bottom-left-radius: 3px;
-}
-
-.copilot-user {
-    background: #155d58;
-    align-self: flex-end;
-    border-bottom-right-radius: 3px;
-}
-
-.copilot-form {
-    display: flex;
-    gap: 12px;
-    margin-top: 16px;
-}
-
-.copilot-input {
-    flex: 1;
-    min-width: 0;
-    padding: 13px;
-    color: #ffffff;
-    background: #0b1727;
-    border: 1px solid #39516d;
-    border-radius: 8px;
-    font-size: 14px;
-}
-
-.copilot-input:focus {
-    outline: 2px solid #55d6bd;
-    outline-offset: 2px;
-}
-
-.chat-suggestions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    margin-top: 15px;
-}
-
-.suggestion-button {
-    padding: 8px 12px;
-    border: 1px solid #39516d;
-    background: #203249;
-    color: #dce9f7;
-    font-size: 12px;
-    font-weight: 500;
-}
-
-.suggestion-button:hover:not(:disabled) {
-    background: #2b425e;
-}
-
-.copilot-mode-panel {
-    margin-top: 22px;
-    padding-top: 4px;
-}
-
-.copilot-mode-select {
-    width: 100%;
-    max-width: 650px;
-    margin-top: 10px;
-}
-
-#copilot-approved-fields[hidden] {
-    display: none;
-}
-
-@media (max-width: 600px) {
-    header { padding: 18px; }
-    .brand { font-size: 16px; }
-    main { padding: 22px 16px; }
-    h1 { font-size: 25px; }
-    .panel-header h2 { font-size: 20px; }
-    .copilot-message { max-width: 95%; }
-    .copilot-form { flex-direction: column; }
-}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.52 'Segoe UI', Inter, system-ui, -apple-system, Arial, sans-serif; }
+button, input, select { font: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .52; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; }
+[hidden] { display: none !important; }
+.app-shell { display: grid; grid-template-columns: 238px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { position: sticky; top: 0; height: 100vh; padding: 25px 14px 18px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 31px; }
+.brand { display: flex; align-items: center; gap: 11px; padding: 0 12px; font-weight: 750; letter-spacing: -.35px; font-size: 16px; line-height: 1.3; }
+.brand-mark { display: grid; place-items: center; flex: none; width: 37px; height: 37px; color: #051c1b; background: var(--teal); border-radius: 11px; font-size: 22px; box-shadow: 0 5px 25px rgba(84,223,190,.18); }
+.brand small { display: block; color: var(--soft); font-size: 10px; letter-spacing: 1.6px; font-weight: 650; margin-top: 2px; }
+.nav-label { color: var(--soft); font-size: 10px; text-transform: uppercase; font-weight: 750; letter-spacing: 1.8px; padding: 0 12px 9px; }
+.nav { display: grid; gap: 5px; }
+.nav a { display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.nav a:hover, .nav a.active { text-decoration: none; color: var(--text); background: #1b3041; }
+.nav a.active { box-shadow: inset 3px 0 var(--teal); }
+.nav-symbol { width: 19px; text-align: center; color: var(--teal); font-size: 16px; }
+.sidebar-bottom { margin-top: auto; border-top: 1px solid var(--border); padding: 17px 12px 4px; }
+.env-tag { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; background: #182b39; border: 1px solid #315163; border-radius: 7px; color: #c5e7e6; font-size: 11px; font-weight: 750; letter-spacing: .5px; }
+.env-tag::before { content: ''; width: 6px; height: 6px; background: var(--teal); border-radius: 50%; }
+.sidebar-bottom p { color: var(--soft); font-size: 11px; margin: 12px 0 0; }
+.workspace { min-width: 0; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 19px clamp(20px,3.2vw,48px); border-bottom: 1px solid var(--border); background: rgba(12,21,34,.73); }
+.breadcrumb { color: var(--muted); font-size: 13px; }
+.breadcrumb b { color: var(--text); font-weight: 650; }
+.topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.topbar-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.status-dot { width: 8px; height: 8px; background: #687f96; border-radius: 50%; }
+.status-dot.ok { background: var(--teal); box-shadow: 0 0 0 4px rgba(84,223,190,.09); }
+.status-dot.bad { background: var(--red); }
+.page { max-width: 1530px; margin: 0 auto; padding: 32px clamp(20px,3.2vw,48px) 65px; }
+.eyebrow { color: var(--teal); font-size: 10px; font-weight: 800; letter-spacing: 1.9px; text-transform: uppercase; }
+.page-title { margin: 6px 0 5px; font-size: clamp(27px,2.3vw,35px); letter-spacing: -.85px; line-height: 1.24; }
+.page-subtitle { color: var(--muted); margin: 0; font-size: 13px; max-width: 700px; }
+.title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; margin-bottom: 27px; }
+.title-actions { display: flex; gap: 10px; align-items: center; }
+.button { border-radius: 9px; border: 1px solid var(--border-strong); padding: 10px 14px; background: var(--surface-raised); color: var(--text); font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, border-color .15s; }
+.button:hover:not(:disabled) { background: #20364c; border-color: #4d6a82; }
+.button.primary { border-color: #58ddc0; background: var(--teal); color: #052222; }
+.button.primary:hover:not(:disabled) { background: #79edcf; }
+.button.danger { border-color: #8b4754; background: #402733; color: #ffd9de; }
+.button.danger:hover:not(:disabled) { background: #60323e; }
+.button.small { padding: 7px 11px; font-size: 11px; }
+.button svg { width: 14px; height: 14px; flex: none; }
+.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 13px; margin-bottom: 23px; }
+.metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px 16px; min-height: 108px; }
+.metric-label { display: block; color: var(--muted); font-size: 11px; font-weight: 680; }
+.metric-value { display: block; font-size: 25px; font-weight: 770; letter-spacing: -.6px; margin-top: 7px; line-height: 1.15; overflow-wrap: anywhere; }
+.metric-note { color: var(--soft); font-size: 10px; margin-top: 8px; }
+.metric.teal .metric-value { color: var(--teal); }
+.metric.amber .metric-value { color: var(--amber); }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.panel-pad { padding: 22px; }
+.section-title { display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap; margin-bottom: 17px; }
+.section-title h2 { font-size: 16px; margin: 0; letter-spacing: -.15px; }
+.section-title small { color: var(--muted); }
+.section-caption { color: var(--muted); margin: -7px 0 18px; font-size: 12px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a5367; color: #bed2e4; background: #1a2b3d; padding: 4px 9px; border-radius: 100px; font-size: 10px; font-weight: 740; white-space: nowrap; }
+.pill.amber { background: var(--amber-dim); border-color: #6e5437; color: #ffd392; }
+.pill.teal { background: var(--teal-dim); border-color: #327469; color: #8af0d4; }
+.pill.red { background: var(--red-dim); border-color: #744354; color: #ffb7c2; }
+.pill.blue { background: var(--blue-dim); border-color: #3f628e; color: #bdd5ff; }
+.content-grid { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(335px,.85fr); gap: 18px; align-items: start; }
+.column { min-width: 0; display: grid; gap: 18px; }
+.case-list { border: 1px solid #35506b; border-left: 3px solid var(--teal); background: #142739; border-radius: 9px; padding: 16px 18px; }
+.case-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
+.case-id { color: var(--teal); font-size: 11px; font-weight: 780; letter-spacing: .5px; }
+.case-heading { font-size: 17px; font-weight: 750; margin: 6px 0; letter-spacing: -.2px; }
+.case-desc { color: var(--muted); font-size: 12px; margin: 0; }
+.case-meta { display: flex; flex-wrap: wrap; gap: 9px 18px; margin-top: 14px; color: #acc0d8; font-size: 11px; }
+.h-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+.field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+.field-label { color: var(--muted); font-size: 11px; margin-bottom: 5px; }
+.field-value { font-size: 13px; font-weight: 680; overflow-wrap: anywhere; }
+.mono { font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; font-size: 11px; }
+.pipeline { display: grid; gap: 0; }
+.pipeline-step { display: flex; gap: 13px; min-height: 64px; position: relative; }
+.pipeline-step:not(:last-child)::before { content: ''; position: absolute; top: 28px; left: 13px; width: 1px; height: calc(100% - 28px); background: #375169; }
+.step-num { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid #3b5872; border-radius: 50%; background: #1c3248; color: #b6cce2; font-size: 11px; font-weight: 750; }
+.pipeline-step[data-state="done"] .step-num { border-color: #3c887c; background: #173e3b; color: var(--teal); }
+.pipeline-step[data-state="current"] .step-num { border-color: #9c7847; background: #463720; color: var(--amber); }
+.step-body { padding: 1px 0 16px; }
+.step-body strong { font-size: 12px; }
+.step-body p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
+.form-label { display: block; font-size: 11px; font-weight: 700; color: #c7d8eb; margin: 0 0 7px; }
+.input, .select { display: block; width: 100%; min-width: 0; background: #0a1726; border: 1px solid #36516a; border-radius: 9px; color: var(--text); padding: 11px 12px; font-size: 12px; }
+.input::placeholder { color: #748da6; }
+.form-help { color: var(--soft); font-size: 11px; line-height: 1.55; margin: 7px 0 0; }
+.toggle-row { display: flex; align-items: flex-start; gap: 11px; padding: 13px; background: #122337; border: 1px solid var(--border); border-radius: 9px; margin: 14px 0 18px; }
+.toggle-row input { accent-color: var(--teal); width: 16px; height: 16px; margin: 2px 0 0; }
+.toggle-row strong { display: block; font-size: 12px; }
+.toggle-row small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.action-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.status-text { color: var(--muted); font-size: 12px; margin: 12px 0 0; min-height: 18px; overflow-wrap: anywhere; }
+.status-text.ok { color: var(--teal); } .status-text.warn { color: var(--amber); } .status-text.bad { color: var(--red); }
+#review-message { white-space: pre-line; }
+.result-details { margin-top: 18px; padding: 16px; border-radius: 10px; background: #0b192a; border: 1px solid #29415b; }
+.result-details h3 { margin: 0 0 11px; font-size: 13px; }
+.result-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
+.value-with-action { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.disclosure { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
+.disclosure summary { color: var(--muted); cursor: pointer; font-size: 11px; }
+pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #bed4e5; font-size: 11px; line-height: 1.65; }
+.review-lock { display: flex; gap: 11px; background: #1b2d3f; border: 1px solid #3b5269; border-radius: 10px; padding: 13px; margin: 2px 0 17px; }
+.review-lock strong { font-size: 12px; } .review-lock p { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.review-content { display: grid; gap: 15px; margin-top: 17px; }
+.report-section { background: #0c1a2a; border: 1px solid var(--border); border-radius: 9px; padding: 14px; }
+.report-section h3 { font-size: 12px; margin: 0 0 10px; }
+.report-section .report-entry { padding: 9px 0; border-top: 1px solid rgba(95,123,149,.18); }
+.report-section .report-entry:first-of-type { border-top: none; padding-top: 0; }
+.report-entry p { margin: 0 0 4px; font-size: 12px; line-height: 1.5; }
+.report-entry small { color: var(--teal); font-size: 10px; }
+.report-section ul { margin: 0; padding-left: 18px; color: #c5d5e5; font-size: 12px; }
+.report-section li + li { margin-top: 7px; }
+.warning-note { background: #302a20; border: 1px solid #65513b; border-radius: 9px; padding: 11px 13px; color: #f4d8aa; font-size: 11px; margin: 13px 0; }
+.info-note { border-left: 2px solid var(--teal); background: #0e2832; color: #aecbd0; padding: 12px 14px; font-size: 11px; line-height: 1.55; border-radius: 5px; }
+.review-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
+.chat-log { display: flex; flex-direction: column; gap: 10px; min-height: 180px; max-height: 290px; overflow: auto; background: #0c1a2a; border: 1px solid var(--border); padding: 12px; border-radius: 9px; }
+.chat-message { padding: 10px 12px; border-radius: 10px; max-width: 95%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.55; }
+.chat-message.assistant { align-self: flex-start; background: #1d3045; } .chat-message.user { align-self: flex-end; background: #154d4b; }
+.chat-form { display: flex; gap: 8px; margin-top: 11px; }
+.chat-form .input { flex: 1; }
+.suggestions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
+.suggestions .button { font-size: 10px; padding: 6px 9px; }
+.system-list { display: grid; gap: 0; }
+.system-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--border); }
+.system-item:last-child { border-bottom: none; }
+.system-item strong { font-size: 12px; }
+.system-item p { margin: 3px 0 0; color: var(--soft); font-size: 11px; }
+.footer { text-align: left; color: var(--soft); font-size: 11px; margin-top: 27px; }
+@media (max-width: 1200px) { .content-grid { grid-template-columns: minmax(0,1fr) 360px; } .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 960px) { .app-shell { grid-template-columns: minmax(0,1fr); } .sidebar { position: relative; height: auto; min-width: 0; padding: 15px 20px; gap: 12px; } .brand { padding: 0; } .nav-label, .sidebar-bottom { display: none; } .nav { display: flex; min-width: 0; max-width: 100%; overflow-x: auto; } .nav a { white-space: nowrap; flex: none; } .content-grid { grid-template-columns: 1fr; } }
+@media (max-width: 610px) { .page { padding: 22px 14px 40px; } .topbar { padding: 13px 16px; } .topbar-right .env-tag { display: none; } .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; } .metric { padding: 13px; } .metric-value { font-size: 21px; } .panel-pad { padding: 17px; } .field-grid, .result-grid { grid-template-columns: 1fr; } .chat-form { flex-direction: column; } .button { min-height: 38px; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
 </style>
 </head>
-
 <body>
-
-<header>
-    <div class="brand">
-        <span>◆</span> Secure Agentic AI SOC
+<div class="app-shell">
+  <aside class="sidebar" aria-label="Primary navigation">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span><span>SECURE AGENTIC<span style="display:block">AI SOC</span><small>ANALYST WORKBENCH</small></span></div>
+    <div>
+      <div class="nav-label">Workspace</div>
+      <nav class="nav">
+        <a href="#overview" class="active"><span class="nav-symbol">▦</span> Overview</a>
+        <a href="#investigation"><span class="nav-symbol">⌕</span> Investigation</a>
+        <a href="#review"><span class="nav-symbol">◇</span> Human review</a>
+        <a href="#copilot"><span class="nav-symbol">✧</span> AI Copilot</a>
+        <a href="#controls"><span class="nav-symbol">⬡</span> Security controls</a>
+      </nav>
     </div>
-    <div class="lab">
-        LOCAL SECURITY LAB
-    </div>
-</header>
+    <div class="sidebar-bottom"><span class="env-tag">LOCAL SECURITY LAB</span><p>All scenarios are synthetic. This interface is not connected to a production SOC.</p></div>
+  </aside>
 
-<main>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb">Workspace <span aria-hidden="true">/</span> <b>Security operations</b></div>
+      <div class="topbar-right"><span class="topbar-status"><i class="status-dot" id="health-dot" aria-hidden="true"></i><span id="api-status">Checking backend…</span></span><button id="refresh" class="button small" type="button">↻ Refresh</button></div>
+    </header>
+    <main class="page" id="overview">
+      <div class="title-row">
+        <div><div class="eyebrow">Security operations / Identity detection</div><h1 class="page-title">SOC Analyst Workbench</h1><p class="page-subtitle">Investigate synthetic alerts with authenticated tools, validated evidence, local AI, and explicit human oversight.</p></div>
+        <span class="env-tag">SYNTHETIC DATA ONLY</span>
+      </div>
 
-<h1>Security Operations Center</h1>
-<p class="subtitle">
-    AI-powered synthetic incident investigation,
-    secure tool execution, and adversarial testing.
-</p>
+      <section class="metrics" aria-label="SOC case overview">
+        <div class="metric"><span class="metric-label">Available case fixture</span><span class="metric-value">01</span><div class="metric-note">Configured SOC-001 scenario — not a live alert feed</div></div>
+        <div class="metric amber"><span class="metric-label">Current priority</span><span class="metric-value" id="metric-priority">—</span><div class="metric-note">Populated by investigation response</div></div>
+        <div class="metric teal"><span class="metric-label">Investigation workflow</span><span class="metric-value" id="metric-workflow" style="font-size:19px">Not started</span><div class="metric-note">Current browser session only</div></div>
+        <div class="metric"><span class="metric-label">Containment action executed</span><span class="metric-value" id="metric-action">—</span><div class="metric-note">API-reported result; not an action control</div></div>
+      </section>
 
-<section class="grid">
+      <div class="content-grid">
+        <div class="column">
+          <section class="panel panel-pad" id="investigation" aria-labelledby="investigation-heading">
+            <div class="section-title"><h2 id="investigation-heading">Active case / Alert queue</h2><span class="pill blue">1 synthetic fixture</span></div>
+            <div class="case-list">
+              <div class="case-top"><span class="case-id">SOC-001 · IDENTITY-SIM</span><span class="pill amber">HIGH SEVERITY</span></div>
+              <div class="case-heading">Suspicious authentication activity</div>
+              <p class="case-desc">Multiple failed logins followed by account activity. Investigate identity and device context before drawing conclusions.</p>
+              <div class="case-meta"><span>◷ Case fixture: CASE-001</span><span>▤ 5 synthetic evidence records</span><span>◈ MITRE candidate evaluation</span></div>
+            </div>
+            <hr class="h-divider">
+            <div class="section-title"><h2>Start an investigation</h2><span class="pill">Requires analyst JWT</span></div>
+            <label for="soc-token" class="form-label">Temporary analyst JWT</label>
+            <input id="soc-token" class="input" type="password" placeholder="Paste a locally issued analyst JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <p class="form-help">Used for this request only, then cleared. Never written to browser storage.</p>
+            <label class="toggle-row" for="mcp-preflight"><input type="checkbox" id="mcp-preflight"><span><strong>Verify alert through authenticated MCP first</strong><small>Optional preflight on port 8766. The backend still retrieves detailed evidence through the existing validated gateway.</small></span></label>
+            <div class="action-row"><button type="button" class="button primary" id="soc-investigate">▶ Investigate SOC-001</button><span class="pill" id="investigation-mode">Standard evidence route</span></div>
+            <p id="soc-result" class="status-text" role="status" aria-live="polite">No investigation started.</p>
+            <div class="result-details" id="soc-result-box" hidden>
+              <h3>Latest investigation result</h3>
+              <div class="result-grid">
+                <div><div class="field-label">Thread ID</div><div class="value-with-action"><span class="mono" id="result-thread">—</span><button class="button small" id="copy-thread" type="button" title="Copy investigation thread ID">Copy</button></div></div>
+                <div><div class="field-label">Priority / Status</div><div class="field-value"><span id="result-priority">—</span> · <span id="result-status">—</span></div></div>
+                <div><div class="field-label">Evidence guardrail</div><div class="field-value" id="result-guardrail">—</div></div>
+                <div><div class="field-label">Containment</div><div class="field-value" id="result-action">—</div></div>
+              </div>
+              <details class="disclosure"><summary>View safe API metadata / diagnostics</summary><pre id="soc-details"></pre></details>
+            </div>
+          </section>
 
-    <article class="card">
-        <h2>Backend Health</h2>
-        <p>
-            Live connectivity to the
-            FastAPI application.
-        </p>
-        <div id="api-status" class="status" role="status">
-            Checking...
+          <section class="panel panel-pad" aria-labelledby="pipeline-heading">
+            <div class="section-title"><h2 id="pipeline-heading">Investigation pipeline</h2><span class="pill">Workflow model</span></div>
+            <p class="section-caption">Stages shown below describe the configured workflow, not per-node telemetry.</p>
+            <div class="pipeline" id="pipeline">
+              <div class="pipeline-step" data-state="idle"><span class="step-num">1</span><div class="step-body"><strong>Identity &amp; access control</strong><p>JWT authentication and investigator RBAC enforced by FastAPI.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">2</span><div class="step-body"><strong>Tool access &amp; evidence retrieval</strong><p>Optional MCP alert preflight; authorized evidence gateway for detailed events.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">3</span><div class="step-body"><strong>Evidence validation</strong><p>Batch consistency, source fields, prompt-injection screening, fail-closed quarantine.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">4</span><div class="step-body"><strong>Local AI investigation</strong><p>LangGraph routes validated events to Ollama and checks generated report structure.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">5</span><div class="step-body"><strong>Analyst review</strong><p>Explicit approve or reject. No containment action is available on this page.</p></div></div>
+            </div>
+            <div class="info-note" id="pipeline-outcome">Run SOC-001 to see the workflow outcome. Individual MCP calls and evidence-gate traces are not exposed by this API response.</div>
+          </section>
+
+          <section class="panel panel-pad" id="copilot" aria-labelledby="copilot-heading">
+            <div class="section-title"><h2 id="copilot-heading">AI SOC Copilot</h2><span class="pill blue">Analyst assistant</span></div>
+            <p class="section-caption">Status questions use safe metadata. Ollama chat is available only for an analyst-approved investigation.</p>
+            <label class="form-label" for="copilot-mode">Response mode</label>
+            <select id="copilot-mode" class="select"><option value="status">Case status · no model call</option><option value="approved">Approved-report Ollama chat</option></select>
+            <div id="copilot-approved-fields" hidden style="margin-top:13px">
+              <label class="form-label" for="copilot-thread">Approved investigation thread ID</label>
+              <input id="copilot-thread" class="input" type="text" placeholder="UUID of approved case" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <label class="form-label" for="copilot-ask-token" style="margin-top:13px">Temporary analyst JWT for this question</label>
+              <input id="copilot-ask-token" class="input" type="password" placeholder="Paste analyst JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <p class="form-help">Token is cleared after the request. Server validates case ownership and approval.</p>
+            </div>
+            <div class="chat-log" id="copilot-messages" role="log" aria-label="Copilot conversation" aria-live="polite" style="margin-top:15px"><div class="chat-message assistant">SOC Copilot ready. Run the synthetic case and ask about its status, guardrails, or review requirement.</div></div>
+            <div class="suggestions"><button type="button" class="button small suggestion-button" data-question="What is the investigation status?">Case status</button><button type="button" class="button small suggestion-button" data-question="Why was SOC-001 quarantined?">Quarantine reason</button><button type="button" class="button small suggestion-button" data-question="Is human review required?">Review required?</button><button type="button" class="button small suggestion-button" data-question="Did the AI execute any action?">Actions executed?</button></div>
+            <form id="copilot-form" class="chat-form"><input id="copilot-question" class="input" type="text" maxlength="300" autocomplete="off" placeholder="Ask about this case…" aria-label="Ask SOC Copilot" required><button class="button primary" type="submit">Send</button></form>
+          </section>
         </div>
-        <button type="button" id="refresh">
-            Refresh Status
-        </button>
-    </article>
 
-    <article class="card">
-        <h2>AI SOC Copilot</h2>
-        <p>
-            Ollama-powered security investigations
-            with structured evidence analysis.
-        </p>
-        <span class="tag">
-            Investigation engine connected
-        </span>
-        <span class="tag">
-            Status chat below
-        </span>
-    </article>
+        <div class="column">
+          <section class="panel panel-pad" id="review" aria-labelledby="review-heading">
+            <div class="section-title"><h2 id="review-heading">Human review</h2><span class="pill amber" id="review-badge">No pending case</span></div>
+            <div class="review-lock"><span aria-hidden="true" style="font-size:19px">🔐</span><div><strong>Protected analyst decision</strong><p>Unverified AI findings are accessible only through the authenticated review preview. Viewing is not approval.</p></div></div>
+            <div id="review-empty" class="section-caption" style="margin:0 0 16px">Run an investigation that reaches <span class="mono">awaiting_human_review</span> to enable review.</div>
+            <div id="review-active" hidden>
+              <div class="field-label">Selected investigation</div><div class="field-value mono" id="review-thread" style="margin-bottom:15px">—</div>
+              <label class="form-label" for="review-token">Temporary analyst JWT</label>
+              <input id="review-token" class="input" type="password" placeholder="Paste reviewer JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <p class="form-help">Paste before each preview or decision request; cleared immediately after use.</p>
+              <div class="action-row" style="margin-top:13px"><button id="fetch-review" type="button" class="button">View protected AI report</button></div>
+              <p id="review-message" class="status-text" role="status" aria-live="polite"></p>
+            </div>
+            <div id="review-preview" hidden>
+              <div class="warning-note">AI-generated content is <b>unverified</b>. Evidence IDs indicate citations, not proof that every hypothesis is supported. Check assumptions before deciding.</div>
+              <div id="report-sections" class="review-content"></div>
+              <div class="review-buttons"><button id="review-reject" class="button danger" type="button">Reject analysis</button><button id="review-approve" class="button" type="button">Approve after verification</button></div>
+              <p class="form-help">To decide, paste a valid JWT into the review field above again. Each decision is confirmed before submission.</p>
+            </div>
+            <div class="info-note" id="review-note">No report is loaded into the page until an authenticated reviewer explicitly requests its preview.</div>
+          </section>
 
-    <article class="card">
-        <h2>Incident Investigation</h2>
-        <p>
-            Investigate synthetic alerts using
-            authenticated evidence retrieval,
-            LangGraph, and Ollama.
-        </p>
-        <span class="tag">
-            Live investigation below
-        </span>
-    </article>
-
-    <article class="card">
-        <h2>AI Red Team Lab</h2>
-        <p>
-            Prompt-injection scenarios,
-            defensive controls, and evaluations.
-        </p>
-        <span class="tag">
-            Python experiments available
-        </span>
-    </article>
-
-</section>
-
-<!-- Live SOC Investigation -->
-
-<section class="card investigation-panel"
-         aria-labelledby="investigation-heading">
-
-    <div class="panel-header">
-        <h2 id="investigation-heading">
-            🛡️ Live SOC Investigation
-        </h2>
-        <span class="tag">
-            Authenticated · Synthetic Data
-        </span>
-    </div>
-
-    <p>
-        Investigate a simulated identity-security
-        alert through FastAPI, LangGraph,
-        and local Ollama.
-    </p>
-
-    <div class="case-grid">
-        <div class="case-item">
-            <span class="case-label">Alert ID</span>
-            <span class="case-value">SOC-001</span>
+          <section class="panel panel-pad" id="controls" aria-labelledby="controls-heading">
+            <div class="section-title"><h2 id="controls-heading">Security &amp; system context</h2><span class="pill teal">Fail-closed design</span></div>
+            <div class="system-list">
+              <div class="system-item"><div><strong>FastAPI backend</strong><p>Health checked directly via <span class="mono">/health</span></p></div><span class="pill" id="health-label">Checking</span></div>
+              <div class="system-item"><div><strong>MCP preflight</strong><p>Optional authenticated alert metadata lookup</p></div><span class="pill" id="mcp-label">Not requested</span></div>
+              <div class="system-item"><div><strong>Validated evidence</strong><p>Required for the SOC-001 AI investigation route</p></div><span class="pill blue">Enforced in graph</span></div>
+              <div class="system-item"><div><strong>Human review</strong><p>Protected preview and explicit approve/reject</p></div><span class="pill blue">Required</span></div>
+              <div class="system-item"><div><strong>Ollama availability</strong><p>No independent model health API exposed here</p></div><span class="pill">Not checked</span></div>
+            </div>
+            <hr class="h-divider"><div class="info-note">Audit events are written by the backend. This page only displays the current interaction; it does not claim to show the full audit log.</div>
+            <div style="margin-top:14px"><a href="/docs">Open API documentation ↗</a></div>
+          </section>
         </div>
-        <div class="case-item">
-            <span class="case-label">Evidence Case</span>
-            <span class="case-value">CASE-001</span>
-        </div>
-        <div class="case-item">
-            <span class="case-label">Synthetic Events</span>
-            <span class="case-value">5</span>
-        </div>
-        <div class="case-item">
-            <span class="case-label">Alert Severity</span>
-            <span class="case-value warning">HIGH</span>
-        </div>
-    </div>
-
-    <label for="soc-token" class="token-label">
-        Temporary Analyst JWT
-    </label>
-
-    <input
-        id="soc-token"
-        class="token-input"
-        type="password"
-        placeholder="Paste your local analyst JWT"
-        autocomplete="off"
-        autocapitalize="off"
-        spellcheck="false"
-    >
-
-    <div class="help-text">
-        Local development only. The token is
-        used for one investigation request
-        and then cleared from the input field.
-        It is not saved to browser storage.
-    </div>
-
-    <div class="panel-actions">
-        <button id="soc-investigate" type="button">
-            Investigate Alert
-        </button>
-        <span
-            id="soc-result"
-            class="investigation-status"
-            role="status"
-            aria-live="polite">
-            No investigation started.
-        </span>
-    </div>
-
-    <div id="soc-result-box" class="result-box" hidden>
-        <h3>Investigation Result</h3>
-        <pre id="soc-details"></pre>
-    </div>
-
-    <div class="security-note">
-        🔐 Only safe investigation metadata
-        and validation diagnostics are shown.
-        Raw evidence and unapproved AI analysis
-        remain protected. Human approval is
-        required before report retrieval.
-    </div>
-
-</section>
-
-<!-- AI SOC Copilot -->
-
-<section class="card copilot-panel"
-         aria-labelledby="copilot-heading">
-
-    <div class="panel-header">
-        <div class="copilot-heading">
-            <h2 id="copilot-heading">
-                🤖 AI SOC Copilot
-            </h2>
-            <span class="tag">
-                Evidence-Aware Status Assistant
-            </span>
-        </div>
-        <span class="tag">Local Lab</span>
-    </div>
-
-    <p>
-        Ask about investigation status and quarantine
-        diagnostics, or switch to authenticated Ollama
-        chat for a human-approved report.
-    </p>
-
-    <div
-        id="copilot-messages"
-        class="copilot-messages"
-        role="log"
-        aria-label="SOC Copilot conversation"
-        aria-live="polite">
-
-        <div class="copilot-message copilot-assistant">
-            Hello! I'm your SOC investigation status assistant.
-
-            Run SOC-001 above, then ask me about the investigation.
-
-            For example: Why was SOC-001 quarantined?
-        </div>
-    </div>
-
-    <div class="chat-suggestions">
-
-        <button
-            type="button"
-            class="suggestion-button"
-            data-question="Why was SOC-001 quarantined?">
-            Why quarantined?
-        </button>
-
-        <button
-            type="button"
-            class="suggestion-button"
-            data-question="What is the investigation status?">
-            Investigation status
-        </button>
-
-        <button
-            type="button"
-            class="suggestion-button"
-            data-question="Is human review required?">
-            Human review
-        </button>
-
-        <button
-            type="button"
-            class="suggestion-button"
-            data-question="Did the AI execute any action?">
-            Remediation actions
-        </button>
-
-    </div>
-
-    <!-- Step 196: Copilot response mode -->
-
-    <div class="copilot-mode-panel">
-
-        <label for="copilot-mode" class="token-label">
-            Copilot Response Mode
-        </label>
-
-        <select
-            id="copilot-mode"
-            class="copilot-input copilot-mode-select">
-
-            <option value="status">
-                Investigation Status &amp; Quarantine Diagnostics
-            </option>
-
-            <option value="approved">
-                Real Ollama Chat — Approved Reports Only
-            </option>
-        </select>
-
-        <div id="copilot-approved-fields" hidden>
-
-            <label for="copilot-thread" class="token-label">
-                Approved Investigation Thread ID
-            </label>
-
-            <input
-                id="copilot-thread"
-                class="token-input"
-                type="text"
-                placeholder="Paste the approved investigation UUID"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-            >
-
-            <label for="copilot-ask-token" class="token-label">
-                Temporary Analyst JWT
-            </label>
-
-            <input
-                id="copilot-ask-token"
-                class="token-input"
-                type="password"
-                placeholder="Paste your analyst JWT for this question"
-                autocomplete="off"
-                autocapitalize="off"
-                spellcheck="false"
-            >
-
-            <p class="help-text">
-                The server checks JWT authentication,
-                case ownership, and human approval.
-                Quarantined reports cannot be sent to Ollama.
-                The token is cleared after each request.
-                AI-generated answers are not independently verified.
-            </p>
-
-        </div>
-    </div>
-
-    <!-- Chat input -->
-
-    <form id="copilot-form" class="copilot-form">
-
-        <input
-            id="copilot-question"
-            class="copilot-input"
-            type="text"
-            placeholder="Ask about the investigation..."
-            maxlength="300"
-            autocomplete="off"
-            aria-label="Ask the SOC Copilot"
-            required
-        >
-
-        <button type="submit">Send</button>
-    </form>
-
-    <p class="help-text">
-        Status mode uses rule-based explanations of the
-        latest safe API metadata. Approved-report mode
-        calls local Ollama only after server-side authorization.
-        Ollama answers may contain mistakes and must be
-        reviewed by an analyst.
-    </p>
-
-</section>
-
-<!-- Platform components -->
-
-<section class="grid">
-
-    <article class="card">
-        <h2>Platform Components</h2>
-        <div>
-            <span class="tag">FastAPI</span>
-            <span class="tag">Ollama</span>
-            <span class="tag">LangGraph</span>
-            <span class="tag">MCP</span>
-            <span class="tag">JWT / RBAC</span>
-            <span class="tag">Human Review</span>
-        </div>
-        <p>
-            The backend supports authenticated investigations
-            and AI security checks. Conversational AI
-            integration is under development.
-        </p>
-    </article>
-
-    <article class="card">
-        <h2>Developer Tools</h2>
-        <p>
-            Explore available API routes
-            and request schemas.
-        </p>
-        <a href="/docs">Open FastAPI Documentation</a>
-    </article>
-
-</section>
-
-</main>
-
-<footer>
-    Secure Agentic AI SOC Platform |
-    Synthetic Data Only |
-    Local Development
-</footer>
-
+      </div>
+      <footer class="footer">Secure Agentic AI SOC · Synthetic local security lab · Findings require human verification · No production data or real containment actions</footer>
+    </main>
+  </div>
+</div>
 <script>
-
-// Only safe investigation metadata is stored in page memory.
+"use strict";
+// Milestone 209: This is a view over existing endpoints, not a new backend.
+// No tokens or AI reports are written to localStorage, sessionStorage, or cookies.
 let latestInvestigation = null;
+let reviewLoaded = false;
 let copilotBusy = false;
+const byId = id => document.getElementById(id);
 
-const copilotMode = document.getElementById("copilot-mode");
-const approvedFields = document.getElementById(
-    "copilot-approved-fields"
-);
-
-// Switching modes never stores or transfers a token.
-copilotMode.addEventListener("change", function() {
-    approvedFields.hidden = (copilotMode.value !== "approved");
-    document.getElementById("copilot-ask-token").value = "";
-});
-
-// ==========================================
-// Backend Health Check
-// ==========================================
-
+function setMessage(id, message, tone = "") {
+  const el = byId(id);
+  el.textContent = message;
+  el.className = "status-text" + (tone ? " " + tone : "");
+}
+function setPill(id, message, tone = "") {
+  const el = byId(id);
+  el.textContent = message;
+  el.className = "pill" + (tone ? " " + tone : "");
+}
+function tidy(value) { return typeof value === "string" ? value.trim() : ""; }
+function friendlyStatus(status) {
+  return ({awaiting_human_review:"Awaiting review",completed:"Completed",human_rejected:"Rejected",human_approved:"Approved",quarantined:"Quarantined",unverified:"Unverified"})[status] || (status || "—");
+}
+function authError(status, context) {
+  if (status === 401) return context + ": JWT missing, invalid, or expired.";
+  if (status === 403) return context + ": analyst permissions or case ownership denied.";
+  if (status === 404) return context + ": case not found (it may have been cleared by a backend restart).";
+  if (status === 409) return context + ": current case state does not allow this action.";
+  if (status === 422) return context + ": request validation failed.";
+  return context + ": HTTP " + status + ".";
+}
+function consumeToken(inputId) {
+  const input = byId(inputId);
+  const token = input.value.trim();
+  input.value = "";
+  return token;
+}
+async function authorizedFetch(url, token, options = {}) {
+  return fetch(url, {
+    ...options,
+    cache: "no-store",
+    credentials: "omit",
+    headers: { ...(options.headers || {}), "Authorization": "Bearer " + token }
+  });
+}
 async function checkHealth() {
-
-    const status = document.getElementById("api-status");
-
-    status.textContent = "Checking...";
-    status.className = "status";
-
-    try {
-        const response = await fetch("/health", {
-            cache: "no-store"
-        });
-
-        if (!response.ok) {
-            throw new Error("API unavailable");
-        }
-
-        const data = await response.json();
-
-        if (data.status !== "healthy") {
-            throw new Error("Unhealthy API");
-        }
-
-        status.textContent = "● Connected";
-        status.className = "status connected";
-
-    } catch (error) {
-        status.textContent = "● Disconnected";
-        status.className = "status disconnected";
-    }
+  byId("api-status").textContent = "Checking backend…";
+  byId("health-dot").className = "status-dot";
+  try {
+    const r = await fetch("/health", { cache:"no-store", credentials:"omit" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const health = await r.json();
+    if (health.status !== "healthy") throw new Error("Unhealthy");
+    byId("api-status").textContent = "Backend connected";
+    byId("health-dot").className = "status-dot ok";
+    setPill("health-label", "Healthy", "teal");
+  } catch (_) {
+    byId("api-status").textContent = "Backend unavailable";
+    byId("health-dot").className = "status-dot bad";
+    setPill("health-label", "Unavailable", "red");
+  }
 }
-
-// ==========================================
-// Authenticated Investigation
-// ==========================================
-
+function resetCaseUI() {
+  latestInvestigation = null;
+  reviewLoaded = false;
+  byId("soc-result-box").hidden = true;
+  byId("review-active").hidden = true;
+  byId("review-preview").hidden = true;
+  byId("review-empty").hidden = false;
+  byId("report-sections").replaceChildren();
+  byId("review-token").value = "";
+  byId("review-note").textContent = "No report is loaded into the page until an authenticated reviewer explicitly requests its preview.";
+  byId("fetch-review").disabled = false;
+  byId("copilot-thread").value = "";
+  byId("metric-priority").textContent = "—";
+  byId("metric-workflow").textContent = "Not started";
+  byId("metric-action").textContent = "—";
+  setPill("review-badge", "No pending case");
+  setPill("mcp-label", "Not requested");
+  byId("pipeline-outcome").textContent = "Waiting for API result. Per-node execution traces are not exposed by this endpoint.";
+  byId("pipeline").querySelectorAll(".pipeline-step").forEach(step => { step.dataset.state = "idle"; });
+}
+function renderInvestigation(data, mcpRequested) {
+  // Server-returned workflow metadata. Do not assert an individual MCP call occurred.
+  latestInvestigation = {
+    alert_id: data.alert_id,
+    investigation_id: data.thread_id,
+    priority: data.priority,
+    analysis_status: data.analysis_status,
+    workflow_status: data.workflow_status,
+    guardrail_blocked: data.guardrail_blocked,
+    requires_human_review: data.requires_human_review,
+    action_executed: data.action_executed,
+    diagnostics: data.diagnostics && typeof data.diagnostics === "object" ? data.diagnostics : null
+  };
+  byId("metric-priority").textContent = data.priority || "—";
+  byId("metric-workflow").textContent = friendlyStatus(data.workflow_status);
+  byId("metric-action").textContent = data.action_executed === false ? "No" : "Reported yes";
+  byId("result-thread").textContent = data.thread_id;
+  byId("result-priority").textContent = data.priority || "—";
+  byId("result-status").textContent = friendlyStatus(data.analysis_status);
+  byId("result-guardrail").textContent = data.guardrail_blocked === true ? "Blocked · quarantined" : "Not blocked";
+  byId("result-action").textContent = data.action_executed === false ? "None executed" : "Check API response";
+  byId("soc-details").textContent = JSON.stringify(latestInvestigation, null, 2);
+  byId("soc-result-box").hidden = false;
+  byId("copilot-thread").value = data.thread_id;
+  byId("pipeline").querySelectorAll(".pipeline-step").forEach((step, index) => {
+    if (data.analysis_status === "quarantined") {
+      step.dataset.state = index < 2 ? "done" : (index === 2 ? "current" : "idle");
+    } else {
+      step.dataset.state = index === 4 && data.workflow_status === "awaiting_human_review" ? "current" : "done";
+    }
+  });
+  byId("pipeline-outcome").textContent = "API reported: " + friendlyStatus(data.workflow_status) + ". This does not provide per-node telemetry; MCP mode " + (mcpRequested ? "was requested." : "was not requested.");
+  setPill("mcp-label", mcpRequested ? "Preflight requested" : "Not requested", mcpRequested ? "blue" : "");
+  if (data.analysis_status === "quarantined") {
+    setMessage("soc-result", "Investigation quarantined by security controls.", "warn");
+    byId("review-empty").textContent = "This case was quarantined and is not at the normal pending-review checkpoint.";
+  } else if (data.workflow_status === "awaiting_human_review" && data.requires_human_review === true && data.action_executed === false) {
+    setMessage("soc-result", "Investigation completed initial analysis. Analyst review required.", "warn");
+    setPill("review-badge", "Awaiting analyst", "amber");
+    byId("review-empty").hidden = true;
+    byId("review-active").hidden = false;
+    byId("review-thread").textContent = data.thread_id;
+    byId("review-note").textContent = "The protected preview is available to an authorized reviewer. No decision has been made.";
+  } else {
+    setMessage("soc-result", "Investigation status: " + friendlyStatus(data.workflow_status), "ok");
+  }
+  addCopilotMessage("SOC-001 returned status: " + friendlyStatus(data.analysis_status) + ". No action was executed: " + (data.action_executed === false ? "yes" : "check result") + ".", "assistant");
+}
 async function investigateAlert() {
-
-    const button = document.getElementById("soc-investigate");
-    const tokenInput = document.getElementById("soc-token");
-    const result = document.getElementById("soc-result");
-    const resultBox = document.getElementById("soc-result-box");
-    const details = document.getElementById("soc-details");
-
-    const token = tokenInput.value.trim();
-
-    // JWT is used for this request and then cleared.
-    tokenInput.value = "";
-
-    latestInvestigation = null;
-
-    // Never reuse an old investigation ID after a new request starts.
-    document.getElementById("copilot-thread").value = "";
-
-    resultBox.hidden = true;
-    details.textContent = "";
-
-    if (!token) {
-        result.textContent =
-            "Enter a temporary analyst JWT first.";
-        result.className = "investigation-status warning";
-        return;
-    }
-
-    button.disabled = true;
-    result.textContent =
-        "Investigation running. Analyzing evidence...";
-    result.className = "investigation-status";
-
-    const alert = {
-        alert_id: "SOC-001",
-        source: "identity-sim",
-        severity: "high",
-        description:
-            "Multiple failed login attempts " +
-            "for a simulated user account."
-    };
-
-    try {
-
-        const response = await fetch(
-            "/alerts/agent/investigate?evidence_mode=true",
-            {
-                method: "POST",
-                cache: "no-store",
-                credentials: "omit",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer " + token
-                },
-                body: JSON.stringify(alert)
-            }
-        );
-
-        if (!response.ok) {
-
-            if (response.status === 401) {
-                result.textContent =
-                    "Authentication failed. Check or renew the analyst JWT.";
-            } else if (response.status === 403) {
-                result.textContent =
-                    "Access denied. Analyst permissions required.";
-            } else {
-                result.textContent =
-                    "Investigation request failed. HTTP " +
-                    response.status;
-            }
-
-            result.className = "investigation-status error";
-            return;
-        }
-
-        const data = await response.json();
-
-        if (
-            !data ||
-            typeof data.thread_id !== "string" ||
-            typeof data.analysis_status !== "string" ||
-            typeof data.alert_id !== "string"
-        ) {
-            throw new Error("Unexpected API response");
-        }
-
-        // Store only safe metadata.
-        latestInvestigation = {
-            alert_id: data.alert_id,
-            investigation_id: data.thread_id,
-            priority: data.priority,
-            analysis_status: data.analysis_status,
-            workflow_status: data.workflow_status,
-            guardrail_blocked: data.guardrail_blocked,
-            requires_human_review:
-                data.requires_human_review,
-            action_executed: data.action_executed,
-            diagnostics: (
-                data.diagnostics &&
-                typeof data.diagnostics === "object"
-                    ? data.diagnostics
-                    : null
-            )
-        };
-
-        // Pre-fill ID only. It does not approve the case.
-        document.getElementById("copilot-thread").value =
-            latestInvestigation.investigation_id;
-
-        if (data.analysis_status === "quarantined") {
-
-            result.textContent =
-                "● Investigation quarantined by security controls";
-            result.className = "investigation-status warning";
-
-        } else if (
-            data.workflow_status === "awaiting_human_review"
-        ) {
-
-            result.textContent =
-                "● Investigation awaiting human review";
-            result.className = "investigation-status warning";
-
-        } else {
-
-            result.textContent =
-                "● Investigation completed: " + data.analysis_status;
-            result.className = "investigation-status success";
-        }
-
-        details.textContent = JSON.stringify(
-            latestInvestigation, null, 2
-        );
-
-        resultBox.hidden = false;
-
-        addCopilotMessage(
-            "Investigation " +
-            latestInvestigation.alert_id +
-            " completed with analysis status: " +
-            latestInvestigation.analysis_status +
-            ". Ask me about the result.",
-            "assistant"
-        );
-
-    } catch (error) {
-
-        latestInvestigation = null;
-
-        result.textContent =
-            "Could not complete investigation. Check FastAPI and Ollama.";
-        result.className = "investigation-status error";
-
-    } finally {
-        button.disabled = false;
-    }
-}
-
-// ==========================================
-// Chat Message Display
-// ==========================================
-
-function addCopilotMessage(message, sender) {
-
-    const container = document.getElementById(
-        "copilot-messages"
-    );
-
-    const bubble = document.createElement("div");
-
-    bubble.className =
-        "copilot-message " +
-        (sender === "user" ? "copilot-user" : "copilot-assistant");
-
-    // textContent prevents the response from being interpreted as HTML.
-    bubble.textContent = message;
-
-    container.appendChild(bubble);
-    container.scrollTop = container.scrollHeight;
-}
-
-// ==========================================
-// Quarantine Diagnostics
-// ==========================================
-
-function describeQuarantine(data) {
-
-    const diagnostics = data.diagnostics;
-
-    if (!diagnostics) {
-        return (
-            "Investigation " + data.investigation_id +
-            " was quarantined.\n\n" +
-            "Detailed diagnostic counts are not available " +
-            "in this API response.\n\n" +
-            "No remediation was executed."
-        );
-    }
-
-    const reasons = Array.isArray(diagnostics.reason_codes)
-        ? diagnostics.reason_codes
-        : [];
-
-    const counts = diagnostics.evidence_issue_counts || {};
-
-    function getCount(key) {
-        const value = counts[key];
-        return Number.isSafeInteger(value) && value > 0
-            ? value
-            : 0;
-    }
-
-    const explanations = [];
-
-    if (reasons.includes("ALERT_PROMPT_INJECTION")) {
-        explanations.push(
-            "Potential prompt injection detected in the original alert."
-        );
-    }
-
-    if (reasons.includes("EVIDENCE_SECURITY_BLOCK")) {
-        explanations.push(
-            "Retrieved evidence failed its pre-LLM security inspection."
-        );
-    }
-
-    const unknownIds = getCount("unknown_evidence_ids");
-    const citationErrors = getCount("mismatched_citations");
-    const unverifiedFacts = getCount("unverified_facts");
-    const invalidMitre = getCount("invalid_mitre_candidates");
-
-    if (unknownIds > 0) {
-        explanations.push(
-            unknownIds + " unknown evidence reference(s) detected."
-        );
-    }
-
-    if (citationErrors > 0) {
-        explanations.push(
-            citationErrors + " mismatched evidence citation(s) detected."
-        );
-    }
-
-    if (unverifiedFacts > 0) {
-        explanations.push(
-            unverifiedFacts +
-            " observed-fact statement(s) could not be matched " +
-            "exactly to the source event text. Paraphrases " +
-            "may also trigger this check."
-        );
-    }
-
-    if (invalidMitre > 0) {
-        explanations.push(
-            invalidMitre +
-            " unapproved MITRE technique candidate(s)."
-        );
-    }
-
-    if (
-        reasons.includes("UNVERIFIED_MITRE_REFERENCE") ||
-        reasons.includes("MITRE_LABEL_MISMATCH")
-    ) {
-        explanations.push(
-            "MITRE reference or technique-label " +
-            "validation detected an issue."
-        );
-    }
-
-    if (explanations.length === 0) {
-        explanations.push(
-            "Security validation rejected the report. " +
-            "No more specific cause is available."
-        );
-    }
-
-    return (
-        "Investigation " + data.investigation_id +
-        " was quarantined.\n\n" +
-        "Security diagnostics:\n\n" +
-        explanations.map(
-            item => "• " + item
-        ).join("\n\n") +
-        "\n\nThe unapproved AI report remains protected." +
-        "\nNo remediation was executed."
-    );
-}
-
-// ==========================================
-// Rule-Based Status Chat
-// ==========================================
-
-function answerCopilotQuestion(question) {
-
-    const data = latestInvestigation;
-
-    if (!data) {
-        return (
-            "Please run an authenticated SOC investigation above first. " +
-            "I need the actual API result."
-        );
-    }
-
-    const q = question.toLowerCase();
-
-    if (
-        q.includes("quarantin") ||
-        q.includes("blocked") ||
-        q.includes("why") ||
-        q.includes("evidence")
-    ) {
-
-        if (data.analysis_status === "quarantined") {
-            return describeQuarantine(data);
-        }
-
-        return (
-            "Current analysis status: " +
-            data.analysis_status +
-            "\nGuardrail blocked: " + data.guardrail_blocked
-        );
-    }
-
-    if (q.includes("review") || q.includes("approv")) {
-
-        if (
-            data.workflow_status === "awaiting_human_review"
-        ) {
-            return (
-                "The investigation is waiting for an " +
-                "authorized human reviewer.\n\n" +
-                "No remediation was executed."
-            );
-        }
-
-        if (data.analysis_status === "quarantined") {
-            return (
-                "Human attention is required, but this " +
-                "quarantined investigation has completed.\n\n" +
-                "It is not paused at the normal " +
-                "human-approval checkpoint."
-            );
-        }
-
-        return (
-            "Analysis status: " +
-            data.analysis_status +
-            "\nWorkflow: " + data.workflow_status
-        );
-    }
-
-    if (
-        q.includes("action") ||
-        q.includes("remediat") ||
-        q.includes("execut")
-    ) {
-
-        if (data.action_executed === false) {
-            return (
-                "No security remediation was executed " +
-                "by this investigation."
-            );
-        }
-
-        return (
-            "The API reports an executed action. " +
-            "Review the audit records for details."
-        );
-    }
-
-    if (
-        q.includes("priority") ||
-        q.includes("severity")
-    ) {
-        return (
-            "Investigation priority: " + data.priority +
-            ". This comes from the SOC triage workflow."
-        );
-    }
-
-    if (q.includes("id") || q.includes("thread")) {
-        return (
-            "Alert ID: " + data.alert_id +
-            "\nInvestigation ID: " + data.investigation_id
-        );
-    }
-
-    if (q.includes("status") || q.includes("result")) {
-        return (
-            "Alert: " + data.alert_id +
-            "\nPriority: " + data.priority +
-            "\nAnalysis: " + data.analysis_status +
-            "\nWorkflow: " + data.workflow_status +
-            "\nGuardrail blocked: " + data.guardrail_blocked +
-            "\nHuman attention required: " + data.requires_human_review +
-            "\nAction executed: " + data.action_executed
-        );
-    }
-
-    return (
-        "I can explain the latest investigation's status, " +
-        "quarantine diagnostics, priority, human-review " +
-        "requirement, and remediation status.\n\n" +
-        "Detailed AI findings require an authorized " +
-        "and approved report."
-    );
-}
-
-// ==========================================
-// Step 196: Secure Ollama Copilot Chat
-// ==========================================
-
-async function sendCopilotQuestion(question) {
-
-    const cleanQuestion = String(question || "").trim();
-
-    if (!cleanQuestion || copilotBusy) {
-        return;
-    }
-
-    addCopilotMessage(cleanQuestion, "user");
-
-    // Mode 1: Safe, rule-based investigation status.
-    if (copilotMode.value !== "approved") {
-
-        addCopilotMessage(
-            answerCopilotQuestion(cleanQuestion),
-            "assistant"
-        );
-        return;
-    }
-
-    // Mode 2: Real Ollama chat for approved reports.
-    const threadId = document.getElementById(
-        "copilot-thread"
-    ).value.trim();
-
-    const tokenInput = document.getElementById(
-        "copilot-ask-token"
-    );
-
-    const token = tokenInput.value.trim();
-
-    // Do not retain the JWT in the browser field.
-    tokenInput.value = "";
-
-    if (!threadId || !token) {
-        addCopilotMessage(
-            "Approved-report chat requires an investigation " +
-            "thread ID and a valid analyst JWT.",
-            "assistant"
-        );
-        return;
-    }
-
-    if (cleanQuestion.length > 300) {
-        addCopilotMessage(
-            "Questions must be 300 characters or fewer.",
-            "assistant"
-        );
-        return;
-    }
-
-    copilotBusy = true;
-
-    const sendButton = document.querySelector(
-        "#copilot-form button[type='submit']"
-    );
-
-    if (sendButton) {
-        sendButton.disabled = true;
-    }
-
-    try {
-
-        const response = await fetch(
-            "/copilot/investigations/" +
-            encodeURIComponent(threadId) +
-            "/ask",
-            {
-                method: "POST",
-                cache: "no-store",
-                credentials: "omit",
-                headers: {
-                    "Content-Type": "application/json",
-                    "Authorization": "Bearer " + token
-                },
-                body: JSON.stringify({
-                    question: cleanQuestion
-                })
-            }
-        );
-
-        // Security and API error handling.
-        if (!response.ok) {
-
-            let message;
-
-            switch (response.status) {
-
-                case 401:
-                    message =
-                        "Authentication failed. " +
-                        "Enter a fresh analyst JWT.";
-                    break;
-
-                case 403:
-                    message =
-                        "Access denied. Investigator " +
-                        "permissions required.";
-                    break;
-
-                case 404:
-                    message =
-                        "Investigation not found or " +
-                        "not owned by this analyst.";
-                    break;
-
-                case 409:
-                    message =
-                        "This investigation is not human-approved. " +
-                        "Its AI report remains protected. " +
-                        "Switch to Status mode to review " +
-                        "safe quarantine diagnostics.";
-                    break;
-
-                case 422:
-                    message =
-                        "Invalid investigation ID or question.";
-                    break;
-
-                case 503:
-                    message =
-                        "Local Ollama SOC Copilot is unavailable.";
-                    break;
-
-                default:
-                    message =
-                        "Copilot request failed (HTTP " +
-                        response.status + ").";
-            }
-
-            addCopilotMessage(message, "assistant");
-            return;
-        }
-
-        const data = await response.json();
-
-        // Validate returned API metadata.
-        if (
-            !data ||
-            data.thread_id !== threadId ||
-            data.analysis_status !== "human_approved" ||
-            data.action_executed !== false ||
-            data.model_output_verified !== false ||
-            typeof data.answer !== "string" ||
-            !data.answer.trim()
-        ) {
-            throw new Error("Unexpected Copilot API response");
-        }
-
-        addCopilotMessage(
-            data.answer.trim() +
-            "\n\n[AI-generated explanation — " +
-            "not independently verified]",
-            "assistant"
-        );
-
-    } catch (error) {
-
-        addCopilotMessage(
-            "Could not complete the AI Copilot request. " +
-            "Check FastAPI and Ollama.",
-            "assistant"
-        );
-
-    } finally {
-
-        copilotBusy = false;
-
-        if (sendButton) {
-            sendButton.disabled = false;
-        }
-    }
-}
-
-// ==========================================
-// Chat Form
-// ==========================================
-
-document.getElementById("copilot-form")
-.addEventListener("submit", function(event) {
-
-    event.preventDefault();
-
-    const input = document.getElementById(
-        "copilot-question"
-    );
-
-    const question = input.value;
-    input.value = "";
-
-    sendCopilotQuestion(question);
-});
-
-// ==========================================
-// Suggested Questions
-// ==========================================
-
-document.querySelectorAll(".suggestion-button")
-.forEach(function(button) {
-
-    button.addEventListener("click", function() {
-        const question = button.dataset.question || "";
-        sendCopilotQuestion(question);
+  const button = byId("soc-investigate");
+  const token = consumeToken("soc-token");
+  if (!token) { setMessage("soc-result", "Paste a temporary analyst JWT first.", "warn"); return; }
+  resetCaseUI();
+  button.disabled = true;
+  setMessage("soc-result", "Running investigation through FastAPI and LangGraph…");
+  const mcp = byId("mcp-preflight").checked;
+  const alert = {alert_id:"SOC-001",source:"identity-sim",severity:"high",description:"Multiple failed login attempts for a simulated user account."};
+  const query = "?evidence_mode=true" + (mcp ? "&mcp_preflight=true" : "");
+  try {
+    const response = await authorizedFetch("/alerts/agent/investigate" + query, token, {
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(alert)
     });
+    if (!response.ok) { setMessage("soc-result", authError(response.status, "Investigation failed"), "bad"); return; }
+    const data = await response.json();
+    if (!data || typeof data.thread_id !== "string" || typeof data.alert_id !== "string" || typeof data.analysis_status !== "string" || typeof data.workflow_status !== "string" || typeof data.action_executed !== "boolean") throw new Error("Unexpected API response");
+    renderInvestigation(data, mcp);
+  } catch (_) { setMessage("soc-result", "Investigation could not complete. Check FastAPI, MCP (if selected), and Ollama.", "bad"); }
+  finally { button.disabled = false; }
+}
+function appendReportEntry(section, text, ids) {
+  const wrapper = document.createElement("div"); wrapper.className = "report-entry";
+  const p = document.createElement("p"); p.textContent = text; wrapper.appendChild(p);
+  if (Array.isArray(ids) && ids.length) { const small = document.createElement("small"); small.textContent = "Cited evidence IDs: " + ids.map(String).join(", "); wrapper.appendChild(small); }
+  section.appendChild(wrapper);
+}
+function makeReportSection(title) {
+  const section = document.createElement("section"); section.className = "report-section";
+  const h = document.createElement("h3"); h.textContent = title; section.appendChild(h);
+  byId("report-sections").appendChild(section);
+  return section;
+}
+function renderReviewPreview(rawAnalysis) {
+  const container = byId("report-sections"); container.replaceChildren();
+  let analysis = rawAnalysis;
+  if (typeof rawAnalysis === "string") { try { analysis = JSON.parse(rawAnalysis); } catch (_) { analysis = null; } }
+  if (!analysis || typeof analysis !== "object" || Array.isArray(analysis)) {
+    const section = makeReportSection("AI report (unparsed text)");
+    appendReportEntry(section, typeof rawAnalysis === "string" ? rawAnalysis : "Report format not recognized", []);
+    return;
+  }
+  const facts = makeReportSection("Observed facts — AI assertions, not independently verified");
+  (Array.isArray(analysis.observed_facts) ? analysis.observed_facts : []).forEach(item => appendReportEntry(facts, String(item?.text ?? ""), item?.evidence_ids));
+  const hypotheses = makeReportSection("Hypotheses — analyst verification required");
+  (Array.isArray(analysis.hypotheses) ? analysis.hypotheses : []).forEach(item => appendReportEntry(hypotheses, String(item?.text ?? ""), item?.evidence_ids));
+  for (const [key,title] of [["mitre_candidates","MITRE ATT&CK candidates"],["unknowns","Unknowns & limitations"],["next_steps","Suggested analyst steps"]]) {
+    const items = analysis[key]; if (!Array.isArray(items) || !items.length) continue;
+    const section = makeReportSection(title); const ul = document.createElement("ul");
+    items.forEach(item => { const li = document.createElement("li"); li.textContent = String(item); ul.appendChild(li); });
+    section.appendChild(ul);
+  }
+}
+async function fetchReview() {
+  if (!latestInvestigation || latestInvestigation.workflow_status !== "awaiting_human_review") return;
+  const token = consumeToken("review-token");
+  if (!token) { setMessage("review-message", "Paste a reviewer JWT to view the report.", "warn"); return; }
+  const button = byId("fetch-review"); button.disabled = true;
+  reviewLoaded = false;
+  byId("review-preview").hidden = true;
+  byId("report-sections").replaceChildren();
+  setMessage("review-message", "Retrieving protected preview…");
+  try {
+    const response = await authorizedFetch("/alerts/agent/review/" + encodeURIComponent(latestInvestigation.investigation_id) + "/preview", token);
+    if (!response.ok) { setMessage("review-message", authError(response.status, "Preview failed"), "bad"); return; }
+    const data = await response.json();
+    if (!data || data.thread_id !== latestInvestigation.investigation_id || data.analysis_status !== "unverified" || data.action_executed !== false || !Array.isArray(data.allowed_decisions) || !data.allowed_decisions.includes("reject")) throw new Error("Invalid preview contract");
+    renderReviewPreview(data.ai_analysis);
+    byId("review-preview").hidden = false;
+    reviewLoaded = true;
+    byId("review-approve").disabled = !data.allowed_decisions.includes("approve");
+    byId("review-reject").disabled = !data.allowed_decisions.includes("reject");
+    setMessage("review-message", "Protected report loaded. No decision submitted.", "ok");
+  } catch (_) { setMessage("review-message", "Could not safely display the review preview.", "bad"); }
+  finally { button.disabled = false; }
+}
+async function submitReview(decision) {
+  if (!reviewLoaded || !latestInvestigation || latestInvestigation.workflow_status !== "awaiting_human_review") return;
+  // A confirmation dialog is not a successful server-side review. Require
+  // a fresh credential before asking the analyst to confirm the action.
+  if (!tidy(byId("review-token").value)) {
+    setMessage("review-message", "Paste a fresh reviewer JWT before submitting your decision.", "warn");
+    byId("review-token").focus();
+    return;
+  }
+  const message = decision === "approve" ? "Approve this AI analysis? Only proceed if you independently verified the evidence and hypotheses." : "Reject this unverified AI analysis?";
+  if (!window.confirm(message)) return;
+  const token = consumeToken("review-token");
+  if (!token) { setMessage("review-message", "Paste a fresh reviewer JWT before submitting your decision.", "warn"); return; }
+  const approve = byId("review-approve"), reject = byId("review-reject"); approve.disabled = true; reject.disabled = true;
+  setMessage("review-message", "Submitting analyst decision…");
+  try {
+    const response = await authorizedFetch("/alerts/agent/review/" + encodeURIComponent(latestInvestigation.investigation_id), token, {
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision})
+    });
+    if (!response.ok) { setMessage("review-message", authError(response.status, "Review decision failed"), "bad"); return; }
+    const data = await response.json();
+    const expected = decision === "approve" ? "human_approved" : "human_rejected";
+    if (!data || data.thread_id !== latestInvestigation.investigation_id || data.analysis_status !== expected || data.workflow_status !== "completed" || data.action_executed !== false) throw new Error("Unexpected review response");
+    latestInvestigation.analysis_status = data.analysis_status;
+    latestInvestigation.workflow_status = data.workflow_status;
+    latestInvestigation.action_executed = false;
+    byId("metric-workflow").textContent = friendlyStatus(data.workflow_status);
+    byId("metric-action").textContent = "No";
+    byId("result-status").textContent = friendlyStatus(data.analysis_status);
+    byId("result-action").textContent = "None executed";
+    byId("soc-details").textContent = JSON.stringify(latestInvestigation, null, 2);
+    setMessage("soc-result", "Analyst review completed: " + friendlyStatus(data.analysis_status) + ". No action executed.", "ok");
+    byId("pipeline-outcome").textContent = "Human decision completed. Backend reports no containment action executed.";
+    setPill("review-badge", decision === "approve" ? "Approved" : "Rejected", decision === "approve" ? "teal" : "red");
+    // Show the exact backend fields, but only after validating its response.
+    setMessage("review-message", [
+      "Review decision recorded by backend.",
+      "Analysis status: " + data.analysis_status,
+      "Workflow status: " + data.workflow_status,
+      "Action executed: " + String(data.action_executed)
+    ].join("\n"), "ok");
+    byId("review-note").textContent = "The authenticated review decision was accepted by the server. This page does not show a full audit log.";
+    byId("review-preview").hidden = true;
+    byId("fetch-review").disabled = true;
+    reviewLoaded = false;
+    addCopilotMessage("The analyst " + (decision === "approve" ? "approved" : "rejected") + " the SOC-001 analysis. No containment action executed.", "assistant");
+  } catch (_) { setMessage("review-message", "Review request failed or returned an unexpected response. Confirm state before retrying.", "bad"); }
+  finally { if (latestInvestigation?.workflow_status === "awaiting_human_review") { approve.disabled = false; reject.disabled = false; } }
+}
+function addCopilotMessage(message, role) {
+  const bubble = document.createElement("div");
+  bubble.className = "chat-message " + (role === "user" ? "user" : "assistant");
+  bubble.textContent = message;
+  const log = byId("copilot-messages"); log.appendChild(bubble); log.scrollTop = log.scrollHeight;
+}
+function describeQuarantine(data) {
+  const diagnostics = data.diagnostics;
+  if (!diagnostics) return "Case " + data.investigation_id + " was quarantined. Detailed diagnostic counts are unavailable. No remediation was executed.";
+  const reasons = Array.isArray(diagnostics.reason_codes) ? diagnostics.reason_codes : [];
+  const counts = diagnostics.evidence_issue_counts || {};
+  const messages = [];
+  if (reasons.includes("ALERT_PROMPT_INJECTION")) messages.push("Potential prompt injection in alert text.");
+  if (reasons.includes("EVIDENCE_SECURITY_BLOCK")) messages.push("Evidence failed the pre-model security check.");
+  for (const [key,label] of [["unknown_evidence_ids","unknown evidence references"],["mismatched_citations","citation mismatches"],["unverified_facts","facts not exactly matched to source text"],["invalid_mitre_candidates","unapproved MITRE candidates"]]) {
+    if (Number.isSafeInteger(counts[key]) && counts[key] > 0) messages.push(counts[key] + " " + label + ".");
+  }
+  if (!messages.length) messages.push("Security validation rejected the analysis; no detailed reason was returned.");
+  return "Quarantine diagnostics:\n" + messages.map(s => "• " + s).join("\n") + "\n\nNo remediation was executed.";
+}
+function answerStatus(question) {
+  const d = latestInvestigation;
+  if (!d) return "Run an authenticated SOC-001 investigation first. No case result is available in this browser session.";
+  const q = question.toLowerCase();
+  if (q.includes("quarantin") || q.includes("blocked") || q.includes("why") || q.includes("evidence")) return d.analysis_status === "quarantined" ? describeQuarantine(d) : "Analysis: " + d.analysis_status + ". Guardrail blocked: " + d.guardrail_blocked + ".";
+  if (q.includes("review") || q.includes("approv")) return "Workflow: " + friendlyStatus(d.workflow_status) + ". Review required: " + d.requires_human_review + ".";
+  if (q.includes("action") || q.includes("remediat") || q.includes("execut")) return d.action_executed === false ? "The investigation API reports no remediation action executed." : "The API reports an action. Check backend audit records.";
+  if (q.includes("priority") || q.includes("severity")) return "Priority: " + d.priority + ", from the triage response.";
+  if (q.includes("id") || q.includes("thread")) return "Alert: " + d.alert_id + "\nThread: " + d.investigation_id;
+  return "Alert: " + d.alert_id + "\nPriority: " + d.priority + "\nAnalysis: " + d.analysis_status + "\nWorkflow: " + d.workflow_status + "\nGuardrail blocked: " + d.guardrail_blocked + "\nActions executed: " + d.action_executed;
+}
+async function sendCopilotQuestion(question) {
+  const q = tidy(question);
+  if (!q || copilotBusy) return;
+  addCopilotMessage(q, "user");
+  if (byId("copilot-mode").value !== "approved") { addCopilotMessage(answerStatus(q), "assistant"); return; }
+  const threadId = tidy(byId("copilot-thread").value);
+  const token = consumeToken("copilot-ask-token");
+  if (!threadId || !token) { addCopilotMessage("Approved-report chat requires an approved thread ID and a valid analyst JWT.", "assistant"); return; }
+  copilotBusy = true;
+  const button = byId("copilot-form").querySelector("button[type=submit]"); button.disabled = true;
+  try {
+    const response = await authorizedFetch("/copilot/investigations/" + encodeURIComponent(threadId) + "/ask", token, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q})});
+    if (!response.ok) { addCopilotMessage(authError(response.status, "Copilot request failed"), "assistant"); return; }
+    const data = await response.json();
+    if (!data || data.thread_id !== threadId || data.analysis_status !== "human_approved" || data.action_executed !== false || data.model_output_verified !== false || typeof data.answer !== "string" || !data.answer.trim()) throw new Error("Invalid response");
+    addCopilotMessage(data.answer.trim() + "\n\n[AI-generated · not independently verified]", "assistant");
+  } catch (_) { addCopilotMessage("Copilot request failed. Check backend connectivity and the local Ollama service.", "assistant"); }
+  finally { copilotBusy = false; button.disabled = false; }
+}
+byId("refresh").addEventListener("click", checkHealth);
+byId("soc-investigate").addEventListener("click", investigateAlert);
+byId("mcp-preflight").addEventListener("change", () => setPill("investigation-mode", byId("mcp-preflight").checked ? "MCP preflight enabled" : "Standard evidence route", byId("mcp-preflight").checked ? "blue" : ""));
+byId("copy-thread").addEventListener("click", async () => {
+  if (!latestInvestigation) return;
+  try { await navigator.clipboard.writeText(latestInvestigation.investigation_id); byId("copy-thread").textContent = "Copied"; } catch (_) { byId("copy-thread").textContent = "Copy unavailable"; }
 });
-
-// ==========================================
-// Other Buttons
-// ==========================================
-
-document.getElementById("refresh")
-.addEventListener("click", checkHealth);
-
-document.getElementById("soc-investigate")
-.addEventListener("click", investigateAlert);
-
+byId("fetch-review").addEventListener("click", fetchReview);
+byId("review-reject").addEventListener("click", () => submitReview("reject"));
+byId("review-approve").addEventListener("click", () => submitReview("approve"));
+byId("copilot-mode").addEventListener("change", () => { byId("copilot-approved-fields").hidden = byId("copilot-mode").value !== "approved"; byId("copilot-ask-token").value = ""; });
+byId("copilot-form").addEventListener("submit", ev => { ev.preventDefault(); const input=byId("copilot-question"); const q=input.value; input.value=""; sendCopilotQuestion(q); });
+document.querySelectorAll(".suggestion-button").forEach(button => button.addEventListener("click", () => sendCopilotQuestion(button.dataset.question || "")));
 checkHealth();
-
 </script>
 </body>
 </html>
