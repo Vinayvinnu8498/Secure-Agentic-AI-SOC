@@ -400,3 +400,132 @@ def get_authorized_evidence_case(
             mode="json"
         ),
     }
+
+
+# --------------------------------------------------
+# Milestone 210A: Bounded Evidence Category Selection
+# --------------------------------------------------
+
+# These are views over existing, approved replay evidence.
+# They are NOT new MCP tools or external enrichment sources.
+EVIDENCE_CATEGORY_EVENT_TYPES = {
+    "authentication": frozenset({"failed_logins", "successful_login"}),
+    "device": frozenset({"new_device"}),
+    "file": frozenset({"file_access"}),
+}
+
+
+def get_authorized_evidence_category(
+    alert_id: str,
+    actor: ReviewerContext,
+    *,
+    category: str,
+    thread_id: str | None = None,
+) -> dict:
+    """Return an authorized, internally consistent subset of replay evidence.
+
+    Category names are application-controlled. This does not let a model
+    choose an arbitrary tool, path, query, or evidence source. The result
+    retains the existing three-field graph contract; the graph must still
+    run its evidence security and prompt-injection checks before Ollama.
+    """
+    import copy
+    from datetime import datetime
+    from safe_evidence import EvidenceBatch
+
+    # An unsupported category cannot trigger an unrestricted lookup.
+    if type(category) is not str or category not in EVIDENCE_CATEGORY_EVENT_TYPES:
+        raise ValueError("Unsupported evidence category")
+
+    # Reuse the trusted gateway: RBAC, allowlisted tool, approved case
+    # mapping, strict event validation, and correlated audit entry.
+    result = get_authorized_evidence_case(
+        alert_id, actor, thread_id=thread_id
+    )
+    case = result.get("evidence_case")
+    raw_batch = result.get("validated_evidence")
+    if not isinstance(case, dict) or not isinstance(raw_batch, dict):
+        raise ValueError("Missing validated evidence")
+
+    events = case.get("events")
+    records = raw_batch.get("records")
+    required = {
+        "source_system", "source_event_id", "event_time",
+        "ingested_at", "case_id", "mode", "details",
+    }
+    if (
+        not isinstance(events, list)
+        or not events
+        or not isinstance(records, list)
+        or len(events) != len(records)
+        or any(not isinstance(r, dict) or not required <= r.keys() for r in records)
+        or any(not isinstance(r["event_time"], str) or not isinstance(r["ingested_at"], str)
+               for r in records)
+    ):
+        raise ValueError("Invalid source evidence batch")
+
+    batch = EvidenceBatch.model_validate(raw_batch)
+    if batch.mode != "replay" or batch.case_id != case.get("case_id"):
+        raise ValueError("Evidence case or replay mode mismatch")
+
+    # Reconcile ALL records first, even records outside the requested
+    # category; a malicious mismatch must not disappear when filtering.
+    by_id = {r.source_event_id: r for r in batch.records}
+    if len(by_id) != len(batch.records):
+        raise ValueError("Duplicate source evidence IDs")
+    if set(by_id) != {e.get("event_id") for e in events if isinstance(e, dict)}:
+        raise ValueError("Source evidence identity mismatch")
+
+    def parse_utc(value: str) -> datetime:
+        if not isinstance(value, str):
+            raise ValueError("Invalid source event timestamp")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.utcoffset() is None:
+            raise ValueError("Source timestamp must include timezone")
+        return parsed
+
+    for event in events:
+        if not isinstance(event, dict):
+            raise ValueError("Malformed source event")
+        event_id = event.get("event_id")
+        if not isinstance(event_id, str) or event_id not in by_id:
+            raise ValueError("Invalid source evidence ID")
+        event_type = event.get("type")
+        if not isinstance(event_type, str) or not event_type.strip():
+            raise ValueError("Invalid source event type")
+        record = by_id[event_id]
+        if (
+            event.get("source") != record.source_system
+            or event.get("details") != record.details
+            or parse_utc(event.get("time")) != record.event_time
+            or record.case_id != batch.case_id
+            or record.mode != "replay"
+        ):
+            raise ValueError("Source event differs from validated record")
+
+    types = EVIDENCE_CATEGORY_EVENT_TYPES[category]
+    selected_events = [e for e in events if e["type"] in types]
+    if not selected_events:
+        # Lack of MFA, IP reputation, or another record is an unknown,
+        # not a synthetic substitute or proof of a negative outcome.
+        raise LookupError("No verified evidence for requested category")
+
+    selected_ids = {e["event_id"] for e in selected_events}
+    selected_records = [
+        record for record in records
+        if record["source_event_id"] in selected_ids
+    ]
+    # Fail closed instead of dropping any missing or duplicated record.
+    if len(selected_records) != len(selected_events):
+        raise ValueError("Selected evidence record mismatch")
+
+    filtered_case = copy.deepcopy(case)
+    filtered_case["events"] = copy.deepcopy(selected_events)
+    filtered_batch = copy.deepcopy(raw_batch)
+    filtered_batch["records"] = copy.deepcopy(selected_records)
+
+    return {
+        "tool_lookup": copy.deepcopy(result["tool_lookup"]),
+        "evidence_case": filtered_case,
+        "validated_evidence": filtered_batch,
+    }
