@@ -152,6 +152,10 @@ def route_after_input_security_gate(
         state.get("request_tool_lookup") is True
         and state.get("use_evidence_case") is True
     ):
+        # An optional MCP preflight can verify alert metadata first.
+        # MCP summaries are NOT treated as validated event evidence.
+        if state.get("use_mcp_lookup") is True:
+            return "mcp_lookup"
         return "evidence_lookup"
 
     return route_after_triage(state)
@@ -193,6 +197,39 @@ async def mcp_lookup_node(
         state,
         runtime,
     )
+
+
+# --------------------------------------------------
+# MCP Preflight Routing
+# --------------------------------------------------
+
+def route_after_mcp_lookup(state: SOCState) -> str:
+    """Require a consistent MCP alert before multi-event evidence lookup.
+
+    The legacy single-alert MCP route stays unchanged. For evidence-mode
+    investigations, MCP is a read-only metadata preflight, not an evidence
+    source for the LLM. The trusted gateway still provides the evidence.
+    """
+    if state.get("use_evidence_case") is not True:
+        return "investigate"
+
+    from mcp_client_adapter import MCPToolResponse
+
+    try:
+        lookup = MCPToolResponse.model_validate(state.get("tool_lookup"))
+    except (ValueError, TypeError):
+        return "quarantine"
+
+    alert = state.get("alert")
+    if (
+        not isinstance(alert, dict)
+        or lookup.data.alert_id != alert.get("alert_id")
+        or lookup.data.source != alert.get("source")
+        or lookup.data.severity != alert.get("severity")
+    ):
+        return "quarantine"
+
+    return "evidence_lookup"
 
 
 # --------------------------------------------------
@@ -805,9 +842,14 @@ builder.add_edge(
     "investigate",
 )
 
-builder.add_edge(
+builder.add_conditional_edges(
     "mcp_lookup",
-    "investigate",
+    route_after_mcp_lookup,
+    {
+        "quarantine": "quarantine",
+        "investigate": "investigate",
+        "evidence_lookup": "evidence_lookup",
+    },
 )
 
 
