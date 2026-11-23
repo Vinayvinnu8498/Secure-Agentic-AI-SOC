@@ -393,10 +393,21 @@ def plan_next_evidence_category_with_ollama(
     if not isinstance(previous_events, list):
         raise ValueError("Invalid prior evidence")
 
+    # A case without verified evidence must begin with a read-only selection.
+    # Constrain Ollama's response schema, not just the natural-language prompt.
+    schema = PlannerDecision.model_json_schema()
+    if not previous_events:
+        schema["properties"]["action"] = {
+            "type": "string", "enum": ["select"]
+        }
+        schema["properties"]["category"] = {
+            "type": "string", "enum": available_categories
+        }
+
     payload = {
         "model": MODEL_NAME,
         "stream": False,
-        "format": PlannerDecision.model_json_schema(),
+        "format": schema,
         "messages": [
             {"role": "system", "content": (
                 "You are a defensive SOC evidence selection planner. "
@@ -407,6 +418,8 @@ def plan_next_evidence_category_with_ollama(
                 "You have no tool execution privileges. Never request containment, "
                 "MFA verification, IP reputation, external services, or file paths. "
                 "Do not claim a gap has been resolved without evidence. "
+                "If has_verified_evidence is false, you MUST select a category; "
+                "finishing without evidence is prohibited. "
                 "For finish, return category null. For select, return a category "
                 "from the provided available_categories exactly."
             )},

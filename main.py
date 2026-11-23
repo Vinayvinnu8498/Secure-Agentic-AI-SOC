@@ -20,8 +20,8 @@ from review_service import (
     ReviewerContext,
     resume_review,
 )
-from soc_graph import soc_graph
-from tool_gateway import SIMULATED_ALERTS
+from soc_graph import soc_graph, MAX_PLANNER_CATEGORIES
+from tool_gateway import SIMULATED_ALERTS, EVIDENCE_CATEGORY_EVENT_TYPES
 from triage import triage_alert
 
 
@@ -221,6 +221,24 @@ def build_safe_diagnostics(state: dict) -> dict | None:
         if count_items(mitre.get("mismatched_labels")) > 0:
             reasons.append("MITRE_LABEL_MISMATCH")
 
+    # Planner reasons are application-owned fixed codes, never model text.
+    planner_decision = state.get("planner_decision")
+    if isinstance(planner_decision, dict) and planner_decision.get("action") == "blocked":
+        planner_reason_codes = {
+            "planner_decision_denied": "PLANNER_DECISION_DENIED",
+            "unauthorized_planner": "PLANNER_AUTHORIZATION_DENIED",
+            "invalid_planner_state": "PLANNER_STATE_INVALID",
+            "category_lookup_denied": "PLANNER_TOOL_ACCESS_DENIED",
+            "invalid_retrieved_evidence": "PLANNER_EVIDENCE_INVALID",
+            "invalid_collected_evidence": "PLANNER_EVIDENCE_INVALID",
+            "missing_collected_evidence": "PLANNER_EVIDENCE_INVALID",
+            "missing_final_evidence": "PLANNER_EVIDENCE_INVALID",
+            "invalid_final_evidence": "PLANNER_EVIDENCE_INVALID",
+        }
+        code = planner_reason_codes.get(planner_decision.get("reason"))
+        if code:
+            reasons.append(code)
+
     if not reasons:
         reasons.append("GUARDRAIL_REJECTED")
 
@@ -346,6 +364,54 @@ def investigate_with_agent(
         "requires_human_review": state["requires_human_review"],
         "action_executed": state["action_executed"],
     }
+
+    if agentic_mode:
+        # Expose only bounded backend-reported evidence selection metadata.
+        # Never return raw evidence, prompts, JWTs, or untrusted model text.
+        trace = state.get("planner_trace", [])
+        steps = state.get("planner_steps", 0)
+        selections = []
+        trace_valid = (
+            type(steps) is int
+            and 0 <= steps <= MAX_PLANNER_CATEGORIES
+            and isinstance(trace, list)
+            and len(trace) == steps
+        )
+        if trace_valid:
+            for selection in trace:
+                if not isinstance(selection, dict):
+                    trace_valid = False
+                    break
+                category = selection.get("category")
+                event_ids = selection.get("event_ids")
+                if (
+                    type(category) is not str
+                    or category not in EVIDENCE_CATEGORY_EVENT_TYPES
+                    or not isinstance(event_ids, list)
+                    or not 1 <= len(event_ids) <= 10
+                    or any(
+                        type(event_id) is not str
+                        or len(event_id) > 15
+                        or not event_id.startswith("EV-")
+                        or not event_id[3:].isascii()
+                        or not event_id[3:].isdigit()
+                        for event_id in event_ids
+                    )
+                    or category in (entry["category"] for entry in selections)
+                    or len(event_ids) != len(set(event_ids))
+                ):
+                    trace_valid = False
+                    break
+                selections.append({
+                    "category": category,
+                    "event_ids": event_ids,
+                })
+        response_payload["planner"] = {
+            "mode": "agentic",
+            "trace_available": trace_valid,
+            "steps": steps if trace_valid else 0,
+            "selections": selections if trace_valid else [],
+        }
 
     if (
         evidence_mode

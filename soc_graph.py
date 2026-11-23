@@ -409,9 +409,33 @@ def evidence_planner_node(
             # Hard stop, independent of model availability or model wishes.
             decision = {"action": "finish", "category": None}
         else:
-            decision = plan_next_evidence_category_with_ollama(
-                state["alert"], verified_case, remaining,
-            )
+            from pydantic import ValidationError as ModelValidationError
+
+            # A small local model can produce an incomplete first response or
+            # attempt to finish before selecting any evidence. Give that
+            # specific recoverable failure ONE extra model attempt. Never
+            # retry unauthorized categories, invalid tool arguments, or
+            # failures after collection; those remain fail-closed.
+            for attempt in range(2 if steps == 0 else 1):
+                try:
+                    decision = plan_next_evidence_category_with_ollama(
+                        state["alert"], verified_case, remaining,
+                    )
+                except (ModelValidationError, json.JSONDecodeError):
+                    if attempt != 0 or steps:
+                        raise
+                    _planner_audit("investigation_plan_retry", "pending",
+                                   state, actor, thread_id)
+                    continue
+
+                early_finish = (
+                    steps == 0 and decision == {"action": "finish", "category": None}
+                )
+                if early_finish and attempt == 0:
+                    _planner_audit("investigation_plan_retry", "pending",
+                                   state, actor, thread_id)
+                    continue
+                break
         if (
             not isinstance(decision, dict)
             or set(decision) != {"action", "category"}

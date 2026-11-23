@@ -116,6 +116,10 @@ a:hover { text-decoration: underline; }
 #review-message { white-space: pre-line; }
 .result-details { margin-top: 18px; padding: 16px; border-radius: 10px; background: #0b192a; border: 1px solid #29415b; }
 .result-details h3 { margin: 0 0 11px; font-size: 13px; }
+.planner-result { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
+.planner-result ol { margin: 10px 0; padding-left: 22px; }
+.planner-result li { padding: 3px 0; color: var(--text); font-size: 12px; }
+.planner-result li span { color: var(--muted); }
 .result-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
 .value-with-action { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .disclosure { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
@@ -204,7 +208,8 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
             <label for="soc-token" class="form-label">Temporary analyst JWT</label>
             <input id="soc-token" class="input" type="password" placeholder="Paste a locally issued analyst JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
             <p class="form-help">Used for this request only, then cleared. Never written to browser storage.</p>
-            <label class="toggle-row" for="mcp-preflight"><input type="checkbox" id="mcp-preflight"><span><strong>Verify alert through authenticated MCP first</strong><small>Optional preflight on port 8766. The backend still retrieves detailed evidence through the existing validated gateway.</small></span></label>
+            <label class="toggle-row" for="agentic-mode"><input type="checkbox" id="agentic-mode" checked><span><strong>AI-directed evidence investigation (Ollama)</strong><small>Recommended demo path. Ollama proposes up to three approved evidence categories. The application authorizes each request. Uncheck to use the original fixed evidence route.</small></span></label>
+            <label class="toggle-row" for="mcp-preflight"><input type="checkbox" id="mcp-preflight"><span><strong>Verify alert through authenticated MCP first</strong><small>Optional alert metadata preflight. Requires a separate MCP service on port 8766; not required for AI-directed evidence selection.</small></span></label>
             <div class="action-row"><button type="button" class="button primary" id="soc-investigate">▶ Investigate SOC-001</button><span class="pill" id="investigation-mode">Standard evidence route</span></div>
             <p id="soc-result" class="status-text" role="status" aria-live="polite">No investigation started.</p>
             <div class="result-details" id="soc-result-box" hidden>
@@ -215,6 +220,12 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
                 <div><div class="field-label">Evidence guardrail</div><div class="field-value" id="result-guardrail">—</div></div>
                 <div><div class="field-label">Containment</div><div class="field-value" id="result-action">—</div></div>
               </div>
+              <section id="planner-result" class="planner-result" aria-label="AI evidence selection trace" hidden>
+                <h3>AI-selected evidence · backend trace</h3>
+                <p id="planner-status" class="section-caption" style="margin:0">No planner trace loaded.</p>
+                <ol id="planner-trace"></ol>
+                <p class="form-help">These are backend-reported selections from approved synthetic evidence, not independent MCP tool calls or verified AI conclusions.</p>
+              </section>
               <details class="disclosure"><summary>View safe API metadata / diagnostics</summary><pre id="soc-details"></pre></details>
             </div>
           </section>
@@ -292,7 +303,7 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
 </div>
 <script>
 "use strict";
-// Milestone 209: This is a view over existing endpoints, not a new backend.
+// SOC workbench: standard and opt-in AI-directed evidence investigation.
 // No tokens or AI reports are written to localStorage, sessionStorage, or cookies.
 let latestInvestigation = null;
 let reviewLoaded = false;
@@ -356,6 +367,9 @@ function resetCaseUI() {
   latestInvestigation = null;
   reviewLoaded = false;
   byId("soc-result-box").hidden = true;
+  byId("planner-result").hidden = true;
+  byId("planner-trace").replaceChildren();
+  byId("planner-status").textContent = "No planner trace loaded.";
   byId("review-active").hidden = true;
   byId("review-preview").hidden = true;
   byId("review-empty").hidden = false;
@@ -372,7 +386,52 @@ function resetCaseUI() {
   byId("pipeline-outcome").textContent = "Waiting for API result. Per-node execution traces are not exposed by this endpoint.";
   byId("pipeline").querySelectorAll(".pipeline-step").forEach(step => { step.dataset.state = "idle"; });
 }
-function renderInvestigation(data, mcpRequested) {
+function updateInvestigationMode() {
+  const agentic = byId("agentic-mode").checked;
+  const mcp = byId("mcp-preflight").checked;
+  setPill("investigation-mode",
+    (agentic ? "AI-directed evidence" : "Standard evidence route") + (mcp ? " · MCP requested" : ""),
+    agentic ? "teal" : (mcp ? "blue" : ""));
+}
+function renderPlannerTrace(planner) {
+  byId("planner-result").hidden = false;
+  const list = byId("planner-trace");
+  list.replaceChildren();
+  if (!planner || planner.mode !== "agentic" || planner.trace_available !== true ||
+      !Number.isInteger(planner.steps) || planner.steps < 0 || planner.steps > 3 ||
+      !Array.isArray(planner.selections) || planner.selections.length !== planner.steps) {
+    byId("planner-status").textContent = "Planner trace unavailable in the API response. Selection is not independently verified by this page.";
+    return;
+  }
+  if (planner.steps === 0) {
+    byId("planner-status").textContent = "No evidence category selected. Review the investigation status and security controls.";
+    return;
+  }
+  const allowed = new Set(["authentication", "device", "file"]);
+  const seen = new Set();
+  const validated = [];
+  for (const item of planner.selections) {
+    if (!item || !allowed.has(item.category) || seen.has(item.category) ||
+        !Array.isArray(item.event_ids) || !item.event_ids.length ||
+        item.event_ids.some(id => typeof id !== "string" || !/^EV-[0-9]{1,12}$/.test(id))) {
+      byId("planner-status").textContent = "Planner trace has an unexpected format; details hidden.";
+      return;
+    }
+    seen.add(item.category);
+    validated.push(item);
+  }
+  byId("planner-status").textContent = planner.steps + " approved evidence " +
+    (planner.steps === 1 ? "category" : "categories") + " selected by the investigation planner:";
+  validated.forEach(item => {
+    const li = document.createElement("li");
+    li.textContent = item.category.charAt(0).toUpperCase() + item.category.slice(1) + " — ";
+    const ids = document.createElement("span");
+    ids.textContent = item.event_ids.join(", ");
+    li.appendChild(ids);
+    list.appendChild(li);
+  });
+}
+function renderInvestigation(data, mcpRequested, agenticRequested) {
   // Server-returned workflow metadata. Do not assert an individual MCP call occurred.
   latestInvestigation = {
     alert_id: data.alert_id,
@@ -383,7 +442,9 @@ function renderInvestigation(data, mcpRequested) {
     guardrail_blocked: data.guardrail_blocked,
     requires_human_review: data.requires_human_review,
     action_executed: data.action_executed,
-    diagnostics: data.diagnostics && typeof data.diagnostics === "object" ? data.diagnostics : null
+    diagnostics: data.diagnostics && typeof data.diagnostics === "object" ? data.diagnostics : null,
+    investigation_mode: agenticRequested ? "agentic" : "standard",
+    planner: agenticRequested && data.planner && typeof data.planner === "object" ? data.planner : null
   };
   byId("metric-priority").textContent = data.priority || "—";
   byId("metric-workflow").textContent = friendlyStatus(data.workflow_status);
@@ -394,6 +455,7 @@ function renderInvestigation(data, mcpRequested) {
   byId("result-guardrail").textContent = data.guardrail_blocked === true ? "Blocked · quarantined" : "Not blocked";
   byId("result-action").textContent = data.action_executed === false ? "None executed" : "Check API response";
   byId("soc-details").textContent = JSON.stringify(latestInvestigation, null, 2);
+  if (agenticRequested) renderPlannerTrace(latestInvestigation.planner);
   byId("soc-result-box").hidden = false;
   byId("copilot-thread").value = data.thread_id;
   byId("pipeline").querySelectorAll(".pipeline-step").forEach((step, index) => {
@@ -403,7 +465,9 @@ function renderInvestigation(data, mcpRequested) {
       step.dataset.state = index === 4 && data.workflow_status === "awaiting_human_review" ? "current" : "done";
     }
   });
-  byId("pipeline-outcome").textContent = "API reported: " + friendlyStatus(data.workflow_status) + ". This does not provide per-node telemetry; MCP mode " + (mcpRequested ? "was requested." : "was not requested.");
+  byId("pipeline-outcome").textContent = "API reported: " + friendlyStatus(data.workflow_status) +
+    ". " + (agenticRequested ? "AI-directed category trace appears above when available. " : "Standard evidence route. ") +
+    "MCP preflight " + (mcpRequested ? "was requested." : "was not requested.");
   setPill("mcp-label", mcpRequested ? "Preflight requested" : "Not requested", mcpRequested ? "blue" : "");
   if (data.analysis_status === "quarantined") {
     setMessage("soc-result", "Investigation quarantined by security controls.", "warn");
@@ -428,8 +492,9 @@ async function investigateAlert() {
   button.disabled = true;
   setMessage("soc-result", "Running investigation through FastAPI and LangGraph…");
   const mcp = byId("mcp-preflight").checked;
+  const agentic = byId("agentic-mode").checked;
   const alert = {alert_id:"SOC-001",source:"identity-sim",severity:"high",description:"Multiple failed login attempts for a simulated user account."};
-  const query = "?evidence_mode=true" + (mcp ? "&mcp_preflight=true" : "");
+  const query = "?evidence_mode=true" + (agentic ? "&agentic_mode=true" : "") + (mcp ? "&mcp_preflight=true" : "");
   try {
     const response = await authorizedFetch("/alerts/agent/investigate" + query, token, {
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(alert)
@@ -437,7 +502,7 @@ async function investigateAlert() {
     if (!response.ok) { setMessage("soc-result", authError(response.status, "Investigation failed"), "bad"); return; }
     const data = await response.json();
     if (!data || typeof data.thread_id !== "string" || typeof data.alert_id !== "string" || typeof data.analysis_status !== "string" || typeof data.workflow_status !== "string" || typeof data.action_executed !== "boolean") throw new Error("Unexpected API response");
-    renderInvestigation(data, mcp);
+    renderInvestigation(data, mcp, agentic);
   } catch (_) { setMessage("soc-result", "Investigation could not complete. Check FastAPI, MCP (if selected), and Ollama.", "bad"); }
   finally { button.disabled = false; }
 }
@@ -597,7 +662,9 @@ async function sendCopilotQuestion(question) {
 }
 byId("refresh").addEventListener("click", checkHealth);
 byId("soc-investigate").addEventListener("click", investigateAlert);
-byId("mcp-preflight").addEventListener("change", () => setPill("investigation-mode", byId("mcp-preflight").checked ? "MCP preflight enabled" : "Standard evidence route", byId("mcp-preflight").checked ? "blue" : ""));
+byId("agentic-mode").addEventListener("change", updateInvestigationMode);
+byId("mcp-preflight").addEventListener("change", updateInvestigationMode);
+updateInvestigationMode();
 byId("copy-thread").addEventListener("click", async () => {
   if (!latestInvestigation) return;
   try { await navigator.clipboard.writeText(latestInvestigation.investigation_id); byId("copy-thread").textContent = "Copied"; } catch (_) { byId("copy-thread").textContent = "Copy unavailable"; }

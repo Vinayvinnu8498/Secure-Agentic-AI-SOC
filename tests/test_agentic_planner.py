@@ -356,9 +356,125 @@ def test_http_opt_in_runs_planner_and_reaches_protected_review(monkeypatch):
     assert data["analysis_status"] == "unverified"
     assert data["workflow_status"] == "awaiting_human_review"
     assert data["action_executed"] is False
+    assert data["planner"] == {
+        "mode": "agentic",
+        "trace_available": True,
+        "steps": 1,
+        "selections": [{
+            "category": "authentication",
+            "event_ids": ["EV-001", "EV-002", "EV-003"],
+        }],
+    }
     assert len(calls) == 2
     assert [e["event_id"] for e in seen[0]["events"]] == [
         "EV-001", "EV-002", "EV-003"
     ]
     config = {"configurable": {"thread_id": data["thread_id"]}}
     assert graph_module.soc_graph.get_state(config).values["planner_steps"] == 1
+
+
+def test_http_standard_route_does_not_expose_agentic_trace(monkeypatch):
+    import secrets
+    import time
+    import jwt
+    from fastapi.testclient import TestClient
+    from auth import JWT_AUDIENCE, JWT_ISSUER
+    import main
+
+    secret = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SOC_JWT_SECRET", secret)
+    mock_report(monkeypatch)
+    now = int(time.time())
+    token = jwt.encode({
+        "sub": "analyst-210b-standard", "role": "security_analyst",
+        "iss": JWT_ISSUER, "aud": JWT_AUDIENCE,
+        "iat": now, "nbf": now, "exp": now + 300,
+    }, secret, algorithm="HS256")
+    with TestClient(main.app) as client:
+        response = client.post(
+            "/alerts/agent/investigate?evidence_mode=true",
+            headers={"Authorization": f"Bearer {token}"},
+            json=ALERT,
+        )
+    assert response.status_code == 200
+    data = response.json()
+    assert "planner" not in data
+    assert data["workflow_status"] == "awaiting_human_review"
+    assert data["action_executed"] is False
+
+
+def test_retry_first_early_finish_then_selects_evidence(monkeypatch):
+    calls = mock_planner(monkeypatch, [
+        {"action": "finish", "category": None},
+        {"action": "select", "category": "authentication"},
+        {"action": "finish", "category": None},
+    ])
+    mock_report(monkeypatch)
+    result, thread = invoke()
+    assert "__interrupt__" in result
+    state = graph_module.soc_graph.get_state({"configurable": {"thread_id": thread}}).values
+    assert state["planner_steps"] == 1
+    assert state["planner_categories"] == ["authentication"]
+    assert state["action_executed"] is False
+    assert len(calls) == 3
+    events = [json.loads(line) for line in audit_log.AUDIT_LOG_PATH.read_text().splitlines()]
+    assert [e["event_type"] for e in events].count("investigation_plan_retry") == 1
+
+
+def test_two_early_finishes_quarantine_without_gateway(monkeypatch):
+    calls = mock_planner(monkeypatch, [
+        {"action": "finish", "category": None},
+        {"action": "finish", "category": None},
+    ])
+    monkeypatch.setattr(tool_gateway, "get_authorized_evidence_category", lambda **_:
+                        pytest.fail("Early finish reached gateway"))
+    result, thread = invoke()
+    assert "__interrupt__" not in result
+    state = graph_module.soc_graph.get_state({"configurable": {"thread_id": thread}}).values
+    assert state["analysis_status"] == "quarantined"
+    assert state["guardrail_blocked"] is True
+    assert state["action_executed"] is False
+    assert len(calls) == 2
+
+
+def test_unapproved_category_not_retried(monkeypatch):
+    calls = mock_planner(monkeypatch, [{"action": "select", "category": "mfa"}])
+    monkeypatch.setattr(tool_gateway, "get_authorized_evidence_category", lambda **_:
+                        pytest.fail("Unapproved category reached gateway"))
+    result, thread = invoke()
+    assert "__interrupt__" not in result
+    state = graph_module.soc_graph.get_state({"configurable": {"thread_id": thread}}).values
+    assert state["analysis_status"] == "quarantined"
+    assert len(calls) == 1
+
+
+def test_first_planner_schema_requires_category_before_evidence(monkeypatch):
+    class Response:
+        def __init__(self, body):
+            self.raw = io.BytesIO(json.dumps({"message": {"content": body}}).encode())
+        def __enter__(self):
+            return self.raw
+        def __exit__(self, *_):
+            self.raw.close()
+    seen = []
+    def serve(req, timeout):
+        data = json.loads(req.data)
+        seen.append(data)
+        return Response('{"action":"select","category":"authentication"}')
+    monkeypatch.setattr(llm_client, "urlopen", serve)
+    decision = llm_client.plan_next_evidence_category_with_ollama(
+        ALERT, None, ["authentication", "file"]
+    )
+    assert decision == {"action": "select", "category": "authentication"}
+    assert seen[0]["format"]["properties"]["action"]["enum"] == ["select"]
+    assert seen[0]["format"]["properties"]["category"]["enum"] == ["authentication", "file"]
+
+
+def test_planner_denial_has_safe_fixed_api_reason():
+    from main import build_safe_diagnostics
+    result = build_safe_diagnostics({
+        "analysis_status": "quarantined",
+        "planner_decision": {"action": "blocked", "reason": "planner_decision_denied"},
+    })
+    assert result["reason_codes"] == ["PLANNER_DECISION_DENIED"]
+    assert "token" not in json.dumps(result).lower()
