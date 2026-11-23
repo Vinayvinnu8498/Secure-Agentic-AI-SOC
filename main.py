@@ -23,6 +23,7 @@ from review_service import (
 from soc_graph import soc_graph, MAX_PLANNER_CATEGORIES
 from tool_gateway import SIMULATED_ALERTS, EVIDENCE_CATEGORY_EVENT_TYPES
 from triage import triage_alert
+from persistent_state import PersistentInvestigationOwners
 
 
 # --------------------------------------------------
@@ -37,7 +38,7 @@ app = FastAPI(
 
 DASHBOARD_FILE = Path(__file__).resolve().parent / "dashboard.html"
 
-INVESTIGATION_OWNERS: dict[str, str] = {}
+INVESTIGATION_OWNERS = PersistentInvestigationOwners()
 INVESTIGATION_OWNER_LOCK = Lock()
 
 

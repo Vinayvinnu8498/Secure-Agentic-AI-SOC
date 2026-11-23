@@ -7,7 +7,7 @@ from typing import TypedDict, NotRequired
 from langgraph.graph import StateGraph, START, END
 from langgraph.runtime import Runtime
 from langgraph.types import interrupt
-from langgraph.checkpoint.memory import InMemorySaver
+from persistent_state import create_checkpointer
 
 from triage import triage_alert
 from llm_client import (
@@ -1303,7 +1303,7 @@ builder.add_edge(
 # Checkpointing
 # --------------------------------------------------
 
-memory = InMemorySaver()
+memory = create_checkpointer()
 
 soc_graph = builder.compile(
     checkpointer=memory
