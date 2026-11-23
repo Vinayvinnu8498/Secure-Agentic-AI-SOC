@@ -241,9 +241,15 @@ def investigate_with_agent(
     request_tool_lookup: bool = False,
     evidence_mode: bool = False,
     mcp_preflight: bool = False,
+    agentic_mode: bool = False,
 ):
     # MCP currently returns alert metadata, not validated event records.
     # Only allow it as a preflight for the approved evidence-mode route.
+    if agentic_mode and not evidence_mode:
+        raise HTTPException(
+            status_code=400,
+            detail="Agentic planning requires evidence mode",
+        )
     if mcp_preflight and not evidence_mode:
         raise HTTPException(
             status_code=400,
@@ -282,6 +288,8 @@ def investigate_with_agent(
     if evidence_mode:
         graph_input["request_tool_lookup"] = True
         graph_input["use_evidence_case"] = True
+        if agentic_mode:
+            graph_input["use_agentic_planner"] = True
         if mcp_preflight:
             graph_input["use_mcp_lookup"] = True
 

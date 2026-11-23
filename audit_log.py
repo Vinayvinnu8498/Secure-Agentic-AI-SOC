@@ -41,6 +41,11 @@ ALLOWED_EVENTS = {
     "tool_access_allowed",
     "tool_access_denied",
     "tool_execution_failed",
+
+    # Milestone 210B: bounded evidence planning (metadata only)
+    "investigation_plan_selected",
+    "investigation_plan_completed",
+    "investigation_plan_denied",
 }
 
 

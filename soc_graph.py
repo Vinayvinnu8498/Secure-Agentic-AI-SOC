@@ -13,6 +13,7 @@ from triage import triage_alert
 from llm_client import (
     analyze_alert_with_ollama,
     analyze_evidence_case_with_ollama,
+    plan_next_evidence_category_with_ollama,
 )
 from guardrails import check_mitre_references
 from prompt_injection_gate import inspect_prompt_injection
@@ -59,6 +60,15 @@ class SOCState(TypedDict):
     validated_evidence_case: NotRequired[dict]
     evidence_security_check: NotRequired[dict]
     evidence_integrity_check: NotRequired[dict]
+
+    # 210B opt-in, never enabled by model or evidence content.
+    use_agentic_planner: NotRequired[bool]
+    planner_decision: NotRequired[dict]
+    planner_phase: NotRequired[str]
+    planner_categories: NotRequired[list[str]]
+    planner_steps: NotRequired[int]
+    planner_collected: NotRequired[dict]
+    planner_trace: NotRequired[list[dict]]
 
 
 # --------------------------------------------------
@@ -145,6 +155,16 @@ def route_after_input_security_gate(
     if state["input_security_check"]["blocked"]:
         return "quarantine"
 
+    # Agentic planning is opt-in and only supported for authorized
+    # evidence-mode investigations; never silently fall back to legacy.
+    if state.get("use_agentic_planner") is True:
+        if not (
+            state.get("request_tool_lookup") is True
+            and state.get("use_evidence_case") is True
+        ):
+            return "quarantine"
+        return "mcp_lookup" if state.get("use_mcp_lookup") is True else "evidence_planner"
+
     # The multi-event investigation requires
     # an explicit tool request and trusted
     # application selection.
@@ -229,7 +249,7 @@ def route_after_mcp_lookup(state: SOCState) -> str:
     ):
         return "quarantine"
 
-    return "evidence_lookup"
+    return "evidence_planner" if state.get("use_agentic_planner") is True else "evidence_lookup"
 
 
 # --------------------------------------------------
@@ -278,6 +298,297 @@ def evidence_lookup_node(
         actor=actor,
         thread_id=thread_id,
     )
+
+
+# --------------------------------------------------
+# Milestone 210B: Bounded Ollama -> policy -> evidence loop
+# --------------------------------------------------
+
+MAX_PLANNER_CATEGORIES = 3
+
+
+def _planner_runtime(runtime):
+    from review_service import ReviewerContext
+    from tool_gateway import ALLOWED_TOOL_ROLES
+
+    context = runtime.context
+    if not isinstance(context, dict):
+        raise PermissionError("Missing authenticated planner context")
+    actor, thread_id = context.get("actor"), context.get("thread_id")
+    if (
+        not isinstance(actor, ReviewerContext)
+        or not isinstance(actor.user_id, str)
+        or not actor.user_id.strip()
+        or actor.role not in ALLOWED_TOOL_ROLES
+        or not isinstance(thread_id, str)
+        or not thread_id.strip()
+    ):
+        raise PermissionError("Unauthorized planner context")
+    return actor, thread_id
+
+
+def _planner_quarantine(reason: str) -> dict:
+    # Reasons are fixed internal codes, not model-controlled text.
+    return {
+        "planner_phase": "blocked",
+        "planner_decision": {"action": "blocked", "reason": reason},
+        "guardrail_blocked": True,
+        "analysis_status": "quarantined",
+        "ai_analysis": None,
+        "requires_human_review": True,
+        "action_executed": False,
+    }
+
+
+def _planner_audit(event_type, outcome, state, actor, thread_id, category=None):
+    from audit_log import write_audit_event
+    write_audit_event(
+        event_type=event_type,
+        outcome=outcome,
+        alert_id=state["alert"]["alert_id"],
+        thread_id=thread_id,
+        actor_id=actor.user_id,
+        tool_name=category,  # approved category only; never prompts or tokens
+    )
+
+
+def evidence_planner_node(
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext],
+) -> dict:
+    from tool_gateway import EVIDENCE_CATEGORY_EVENT_TYPES
+
+    try:
+        actor, thread_id = _planner_runtime(runtime)
+    except (PermissionError, ValueError, TypeError):
+        return _planner_quarantine("unauthorized_planner")
+
+    categories = state.get("planner_categories", [])
+    steps = state.get("planner_steps", 0)
+    trace = state.get("planner_trace", [])
+    collected = state.get("planner_collected")
+    if (
+        state.get("use_agentic_planner") is not True
+        or state.get("use_evidence_case") is not True
+        or state.get("request_tool_lookup") is not True
+        or not isinstance(categories, list)
+        or any(type(c) is not str or c not in EVIDENCE_CATEGORY_EVENT_TYPES for c in categories)
+        or len(set(categories)) != len(categories)
+        or type(steps) is not int
+        or steps != len(categories)
+        or steps > MAX_PLANNER_CATEGORIES
+        or not isinstance(trace, list)
+        or len(trace) != steps
+    ):
+        return _planner_quarantine("invalid_planner_state")
+
+    verified_case = None
+    if collected is not None:
+        if not isinstance(collected, dict):
+            return _planner_quarantine("invalid_collected_evidence")
+        try:
+            verified_case = _build_validated_ollama_case(collected)
+            # Defensive recheck on every loop; no unchecked data to planner.
+            scan = [{"event_id": e["event_id"],
+                     "details": json.dumps(e, ensure_ascii=False)}
+                    for e in verified_case["events"]]
+            scan.append({"event_id": "CASE-METADATA", "details": json.dumps(
+                {k: v for k, v in verified_case.items() if k != "events"},
+                ensure_ascii=False
+            )})
+            if inspect_prompt_injection({"events": scan})["blocked"]:
+                raise ValueError("Untrusted planner evidence")
+        except (ValueError, TypeError, KeyError):
+            return _planner_quarantine("invalid_collected_evidence")
+    elif steps:
+        return _planner_quarantine("missing_collected_evidence")
+
+    remaining = [c for c in EVIDENCE_CATEGORY_EVENT_TYPES if c not in categories]
+    try:
+        if not remaining or steps >= MAX_PLANNER_CATEGORIES:
+            # Hard stop, independent of model availability or model wishes.
+            decision = {"action": "finish", "category": None}
+        else:
+            decision = plan_next_evidence_category_with_ollama(
+                state["alert"], verified_case, remaining,
+            )
+        if (
+            not isinstance(decision, dict)
+            or set(decision) != {"action", "category"}
+            or decision["action"] not in ("select", "finish")
+        ):
+            raise ValueError("Malformed planner decision")
+        action, category = decision["action"], decision["category"]
+        if action == "select":
+            if type(category) is not str or category not in remaining:
+                raise ValueError("Unapproved or repeated evidence category")
+        elif category is not None or not categories:
+            # The model may not finish an investigation without evidence.
+            raise ValueError("Early finish or invalid category")
+        _planner_audit(
+            "investigation_plan_selected" if action == "select" else "investigation_plan_completed",
+            "success", state, actor, thread_id, category,
+        )
+        return {
+            "planner_decision": {"action": action, "category": category},
+            "planner_phase": "retrieve" if action == "select" else "finalize",
+            "action_executed": False,
+        }
+    except Exception:
+        # Model failures, invalid JSON, missing audit, etc. fail closed.
+        # Never allow a failed planner to fall back to an unguarded path.
+        try:
+            _planner_audit("investigation_plan_denied", "denied",
+                           state, actor, thread_id)
+        except Exception:
+            pass  # Audit writer failure also stays quarantined.
+        return _planner_quarantine("planner_decision_denied")
+
+
+def route_after_evidence_planner(state: SOCState) -> str:
+    decision = state.get("planner_decision", {})
+    if state.get("planner_phase") == "retrieve" and decision.get("action") == "select":
+        return "planner_category_lookup"
+    if state.get("planner_phase") == "finalize" and decision.get("action") == "finish":
+        return "planner_finalize"
+    return "quarantine"
+
+
+def planner_category_lookup_node(
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext],
+) -> dict:
+    from tool_gateway import get_authorized_evidence_category, EVIDENCE_CATEGORY_EVENT_TYPES
+
+    try:
+        actor, thread_id = _planner_runtime(runtime)
+        decision = state["planner_decision"]
+        category = decision["category"]
+        completed = state.get("planner_categories", [])
+        if (
+            state.get("planner_phase") != "retrieve"
+            or decision.get("action") != "select"
+            or type(category) is not str
+            or category not in EVIDENCE_CATEGORY_EVENT_TYPES
+            or not isinstance(completed, list)
+            or category in completed
+            or len(completed) >= MAX_PLANNER_CATEGORIES
+        ):
+            raise ValueError("Invalid selected category")
+        # This is the existing 210A gateway: RBAC, case mapping, validated
+        # batch, authorization audit. No direct LLM-to-tool execution.
+        result = get_authorized_evidence_category(
+            alert_id=state["alert"]["alert_id"],
+            actor=actor, category=category, thread_id=thread_id,
+        )
+        return {**result, "planner_phase": "collect"}
+    except Exception:
+        return _planner_quarantine("category_lookup_denied")
+
+
+def _merge_planner_evidence(collected: dict | None, incoming: dict) -> dict:
+    # Incoming evidence must have passed evidence_security_gate_node.
+    new_case = _build_validated_ollama_case(incoming)
+    new_raw = incoming["validated_evidence"]
+    if collected is None:
+        return {"evidence_case": copy.deepcopy(incoming["evidence_case"]),
+                "validated_evidence": copy.deepcopy(new_raw)}
+
+    old_case = _build_validated_ollama_case(collected)
+    old_raw = collected["validated_evidence"]
+    if (
+        {k: v for k, v in old_case.items() if k != "events"}
+        != {k: v for k, v in new_case.items() if k != "events"}
+        or old_raw.get("mode") != new_raw.get("mode")
+        or old_raw.get("case_id") != new_raw.get("case_id")
+    ):
+        raise ValueError("Planner source case mismatch")
+    old_ids = {e["event_id"] for e in old_case["events"]}
+    new_ids = {e["event_id"] for e in new_case["events"]}
+    if old_ids & new_ids:
+        raise ValueError("Repeated or ambiguous evidence")
+    merged = copy.deepcopy(collected)
+    merged["evidence_case"]["events"].extend(
+        copy.deepcopy(incoming["evidence_case"]["events"])
+    )
+    merged["validated_evidence"]["records"].extend(
+        copy.deepcopy(new_raw["records"])
+    )
+    _build_validated_ollama_case(merged)  # verify union, fail closed
+    return merged
+
+
+def planner_collect_node(state: SOCState) -> dict:
+    from tool_gateway import EVIDENCE_CATEGORY_EVENT_TYPES
+    try:
+        decision = state["planner_decision"]
+        category = decision["category"]
+        categories = state.get("planner_categories", [])
+        current = state.get("validated_evidence_case")
+        check = state.get("evidence_security_check")
+        candidate = _build_validated_ollama_case(state)
+        if (
+            state.get("planner_phase") != "collect"
+            or decision.get("action") != "select"
+            or type(category) is not str
+            or category not in EVIDENCE_CATEGORY_EVENT_TYPES
+            or category in categories
+            or len(categories) >= MAX_PLANNER_CATEGORIES
+            or not isinstance(current, dict)
+            or current != candidate
+            or not isinstance(check, dict)
+            or check.get("blocked") is not False
+            or state.get("guardrail_blocked") is True
+            or any(e.get("type") not in EVIDENCE_CATEGORY_EVENT_TYPES[category]
+                   for e in current["events"])
+        ):
+            raise ValueError("Unvalidated planner retrieval")
+        combined = _merge_planner_evidence(
+            state.get("planner_collected"), state
+        )
+        next_categories = [*categories, category]
+        trace = [*state.get("planner_trace", []), {
+            "category": category,
+            "event_ids": [e["event_id"] for e in current["events"]],
+        }]
+        return {
+            "planner_collected": combined,
+            "planner_categories": next_categories,
+            "planner_steps": len(next_categories),
+            "planner_trace": trace,
+            "planner_phase": "plan",
+            "action_executed": False,
+        }
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return _planner_quarantine("invalid_retrieved_evidence")
+
+def route_after_planner_collect(state: SOCState) -> str:
+    return "quarantine" if state.get("planner_phase") == "blocked" else "evidence_planner"
+
+def planner_finalize_node(state: SOCState) -> dict:
+    collected = state.get("planner_collected")
+    if (
+        state.get("use_agentic_planner") is not True
+        or state.get("planner_phase") != "finalize"
+        or not state.get("planner_categories")
+        or not isinstance(collected, dict)
+    ):
+        return _planner_quarantine("missing_final_evidence")
+    try:
+        # Re-run all evidence and prompt-injection gates on the UNION
+        # before report generation; previous partial gates are not enough.
+        _build_validated_ollama_case(collected)
+    except (ValueError, TypeError):
+        return _planner_quarantine("invalid_final_evidence")
+    return {
+        "evidence_case": copy.deepcopy(collected["evidence_case"]),
+        "validated_evidence": copy.deepcopy(collected["validated_evidence"]),
+        "planner_phase": "final_security",
+        "action_executed": False,
+    }
+
+def route_after_planner_finalize(state: SOCState) -> str:
+    return "quarantine" if state.get("planner_phase") == "blocked" else "evidence_security_gate"
 
 
 # --------------------------------------------------
@@ -464,6 +775,11 @@ def route_after_evidence_security(
     if check["blocked"]:
         return "quarantine"
 
+    if state.get("use_agentic_planner") is True:
+        if state.get("planner_phase") == "collect":
+            return "planner_collect"
+        if state.get("planner_phase") != "final_security":
+            return "quarantine"
     return "evidence_investigate"
 
 
@@ -770,6 +1086,14 @@ builder.add_node(
     evidence_lookup_node,
 )
 
+for name, node in (
+    ("evidence_planner", evidence_planner_node),
+    ("planner_category_lookup", planner_category_lookup_node),
+    ("planner_collect", planner_collect_node),
+    ("planner_finalize", planner_finalize_node),
+):
+    builder.add_node(name, node)
+
 builder.add_node(
     "evidence_security_gate",
     evidence_security_gate_node,
@@ -829,6 +1153,7 @@ builder.add_conditional_edges(
         "mcp_lookup": "mcp_lookup",
         "investigate": "investigate",
         "evidence_lookup": "evidence_lookup",
+        "evidence_planner": "evidence_planner",
     },
 )
 
@@ -849,6 +1174,7 @@ builder.add_conditional_edges(
         "quarantine": "quarantine",
         "investigate": "investigate",
         "evidence_lookup": "evidence_lookup",
+        "evidence_planner": "evidence_planner",
     },
 )
 
@@ -856,6 +1182,32 @@ builder.add_conditional_edges(
 # --------------------------------------------------
 # NEW: Multi-Event Evidence Path
 # --------------------------------------------------
+
+builder.add_conditional_edges(
+    "evidence_planner", route_after_evidence_planner, {
+        "planner_category_lookup": "planner_category_lookup",
+        "planner_finalize": "planner_finalize",
+        "quarantine": "quarantine",
+    },
+)
+builder.add_conditional_edges(
+    "planner_category_lookup",
+    lambda state: "quarantine" if state.get("planner_phase") == "blocked"
+    else "evidence_security_gate",
+    {"quarantine": "quarantine", "evidence_security_gate": "evidence_security_gate"},
+)
+builder.add_conditional_edges(
+    "planner_collect", route_after_planner_collect, {
+        "evidence_planner": "evidence_planner",
+        "quarantine": "quarantine",
+    },
+)
+builder.add_conditional_edges(
+    "planner_finalize", route_after_planner_finalize, {
+        "evidence_security_gate": "evidence_security_gate",
+        "quarantine": "quarantine",
+    },
+)
 
 builder.add_edge(
     "evidence_lookup",
@@ -870,6 +1222,7 @@ builder.add_conditional_edges(
         "evidence_investigate": (
             "evidence_investigate"
         ),
+        "planner_collect": "planner_collect",
     },
 )
 
