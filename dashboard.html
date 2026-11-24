@@ -4,7 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>SOC Analyst Workbench | Secure Agentic AI SOC</title>
+<meta name="theme-color" content="#07111b">
+<title>Investigation Center | Secure Agentic AI SOC</title>
 <style>
 :root {
   --bg: #09111c; --sidebar: #0c1522; --surface: #111e2d; --surface-raised: #152538;
@@ -116,10 +117,6 @@ a:hover { text-decoration: underline; }
 #review-message { white-space: pre-line; }
 .result-details { margin-top: 18px; padding: 16px; border-radius: 10px; background: #0b192a; border: 1px solid #29415b; }
 .result-details h3 { margin: 0 0 11px; font-size: 13px; }
-.planner-result { border-top: 1px solid var(--border); margin-top: 16px; padding-top: 14px; }
-.planner-result ol { margin: 10px 0; padding-left: 22px; }
-.planner-result li { padding: 3px 0; color: var(--text); font-size: 12px; }
-.planner-result li span { color: var(--muted); }
 .result-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
 .value-with-action { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
 .disclosure { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
@@ -156,61 +153,407 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
 @media (max-width: 960px) { .app-shell { grid-template-columns: minmax(0,1fr); } .sidebar { position: relative; height: auto; min-width: 0; padding: 15px 20px; gap: 12px; } .brand { padding: 0; } .nav-label, .sidebar-bottom { display: none; } .nav { display: flex; min-width: 0; max-width: 100%; overflow-x: auto; } .nav a { white-space: nowrap; flex: none; } .content-grid { grid-template-columns: 1fr; } }
 @media (max-width: 610px) { .page { padding: 22px 14px 40px; } .topbar { padding: 13px 16px; } .topbar-right .env-tag { display: none; } .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; } .metric { padding: 13px; } .metric-value { font-size: 21px; } .panel-pad { padding: 17px; } .field-grid, .result-grid { grid-template-columns: 1fr; } .chat-form { flex-direction: column; } .button { min-height: 38px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
+
+/* SOC Analyst Workbench · Design system v2 — presentation only */
+:root {
+  --bg:#080e18; --sidebar:#0b1320; --surface:#101b2a; --surface-raised:#142236;
+  --surface-soft:#0b1523; --border:#25354a; --border-strong:#314660;
+  --text:#e5edf7; --muted:#94a8be; --soft:#71889f;
+  --teal:#63dbc1; --teal-dim:#10352f; --amber:#f1b45e; --amber-dim:#332718;
+  --red:#f48d97; --red-dim:#38202b; --blue:#9dbbfa; --blue-dim:#1c2d48;
+  --radius:10px; --shadow:none;
+}
+body {font:13px/1.52 'Segoe UI', Inter, system-ui, sans-serif; background:var(--bg); letter-spacing:0;}
+.app-shell {grid-template-columns:224px minmax(0,1fr);}
+.sidebar {padding:26px 16px 20px; gap:45px; background:#0b1421;}
+.brand {padding:0 5px; gap:11px; font-size:13px; letter-spacing:.15px; line-height:1.28;}
+.brand-mark {border-radius:8px; height:37px; width:37px; font-size:21px; letter-spacing:-1px; font-weight:800; background:linear-gradient(145deg,#77ddcf,#35bba9); color:#07241f; box-shadow:none;}
+.brand small {font-size:9px; letter-spacing:1.55px; font-weight:700; color:#869fb4; margin-top:5px;}
+.nav-label {padding-left:11px; font-size:10px; font-weight:800; letter-spacing:1.35px; margin-bottom:5px;}
+.nav {gap:3px;}
+.nav a {font-size:12px; border:1px solid transparent; border-radius:7px; padding:11px 11px; font-weight:580;}
+.nav a.active {background:#1a2a3b; border-color:#2b4356; box-shadow:none; color:#eaf2ff;}
+.nav-symbol {font-size:16px; width:23px; color:#829bb2;}
+.nav a.active .nav-symbol {color:var(--teal);}
+.sidebar-bottom {border-top:1px solid var(--border); padding:20px 5px 0;}
+.sidebar-bottom p {font-size:11px; line-height:1.6; color:#8399b0;}
+.version-note {color:#657d94; font-size:9px; letter-spacing:1px; padding-top:20px; font-weight:700;}
+.env-tag {padding:7px 10px; font-size:10px; letter-spacing:.85px; background:#152b32; border-color:#23574d; color:#92decd;}
+.env-tag::before {width:5px; height:5px;}
+.topbar {padding:13px 32px; min-height:61px; background:#0d1725;}
+.breadcrumb {font-size:10px; letter-spacing:1px; font-weight:750; color:#8296ac;}
+.breadcrumb b {font-size:11px; letter-spacing:0; font-weight:650;}
+.breadcrumb span {padding:0 8px; color:#526a7d;}
+.topbar-status {font-size:11px;}
+.page {max-width:1620px; padding:36px 32px 54px;}
+.eyebrow {font-size:10px; font-weight:750; letter-spacing:1.45px;}
+.eyebrow-sep {color:#617588; padding:0 8px;}
+.page-title {font-size:clamp(27px,2.6vw,37px); letter-spacing:-1.15px; font-weight:730; margin:8px 0 7px;}
+.page-subtitle {font-size:12px; color:#98adc4; max-width:none;}
+.title-row {margin-bottom:30px; align-items:center;}
+.title-row .env-tag {color:#9fb6ca; background:#172638; border:1px solid #2c4259;}
+.title-row .env-tag::before {background:#86a6c7;}
+.metrics {gap:0; margin:0 0 26px; border:1px solid var(--border); border-radius:10px; background:#111c2b; overflow:hidden;}
+.metric {min-height:105px; border:0; border-right:1px solid #28394b; border-radius:0; padding:18px 22px; background:none;}
+.metric:last-child {border-right:0;}
+.metric-label {font-size:10px; letter-spacing:.3px; font-weight:650;}
+.metric-value {font-size:25px; font-weight:700; margin-top:8px; letter-spacing:-.7px;}
+.metric.teal .metric-value,.metric.amber .metric-value {color:var(--text);}
+.metric-note {font-size:10px; color:#7f93a9; margin-top:5px;}
+.content-grid {grid-template-columns:minmax(0,1.58fr) minmax(320px,.85fr); gap:18px;}
+.column {gap:18px;}
+.panel {background:#111d2c; border:1px solid #273a4e; border-radius:10px; box-shadow:none;}
+.panel-pad {padding:24px;}
+.section-title {margin-bottom:15px; align-items:center;}
+.section-title h2 {font-size:16px; letter-spacing:-.25px; font-weight:680;}
+.section-overline {font-size:9px; font-weight:800; letter-spacing:1.4px; color:#679ba7; margin-bottom:5px;}
+.section-caption {font-size:11px; margin:0 0 16px; line-height:1.55;}
+.pill {font-size:9px; border-radius:5px; padding:4px 8px; text-transform:uppercase; letter-spacing:.35px; font-weight:750;}
+.button {border-radius:7px; font-size:11px; font-weight:720; padding:10px 13px;}
+.button.primary {border-color:#5bc8b3; background:#66d6c0; color:#0b2522;}
+.button.primary:hover:not(:disabled) {background:#7ce1cd;}
+.button.small {font-size:10px;}
+.input,.select {font-size:12px; padding:10px 12px; background:#0b1725; border:1px solid #2c4259; border-radius:6px;}
+.form-label {font-size:11px; color:#b9c9d9;}
+.form-help {font-size:10px; margin-top:6px;}
+.h-divider {margin:22px 0;}
+.queue-scroller {overflow-x:auto; border:1px solid #293b4e; border-radius:8px; background:#0c1726;}
+.case-table {width:100%; border-collapse:collapse; table-layout:fixed; min-width:560px;}
+.case-table th {background:#132132; font-size:9px; color:#859bb1; letter-spacing:.9px; font-weight:750; text-align:left; padding:11px 14px; border-bottom:1px solid #2b3c50;}
+.case-table th:first-child {width:41%;}
+.case-table th:nth-child(2) {width:23%;}
+.case-table th:nth-child(3) {width:14%;}
+.case-table th:nth-child(4) {width:22%;}
+.case-row {border-bottom:1px solid #25384b; cursor:pointer; transition:background .15s; outline:0;}
+.case-row:last-child {border-bottom:0;}
+.case-row:hover {background:#192b3b;}
+.case-row.selected {background:#1a2d3e; box-shadow:inset 3px 0 #63d9c0;}
+.case-row:focus-visible {outline:2px solid var(--teal); outline-offset:-3px;}
+.case-table td {padding:15px 14px; font-size:11px; color:#a6b7cc; vertical-align:middle;}
+.table-strong {display:block; font-size:12px; font-weight:760; color:#e8f1fb; letter-spacing:.2px;}
+.table-sub {display:block; font-size:10px; color:#829ab0; line-height:1.45; margin-top:3px;}
+.severity {font-size:9px; letter-spacing:.5px; font-weight:800; padding:4px 7px; border-radius:4px;}
+.severity.medium {color:#f2d0a0; background:#392b1a;}
+.severity.high {color:#ffb3b6; background:#41252b;}
+.type-tag {font-size:10px; color:#a8bed5;}
+.case-context {background:#0d1a29; border:1px solid #263a4e; border-radius:8px; padding:14px 16px; margin-top:13px; display:flex; gap:16px; justify-content:space-between; align-items:flex-start;}
+.case-context > div {display:flex; flex-direction:column; gap:5px; min-width:0;}
+.case-context .context-eyebrow {font-size:9px; letter-spacing:1.2px; font-weight:800; color:#6c9fb0;}
+.case-context strong {font-size:12px; letter-spacing:.15px;}
+.case-context #selected-case-description {color:#96aac0; font-size:11px; max-width:620px; line-height:1.5;}
+.evidence-window {margin-top:14px; border:1px solid #2b4052; border-radius:8px; background:#0d1928; padding:15px 16px 12px;}
+.evidence-header {display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:12px; border-bottom:1px solid #2b3d4e;}
+.evidence-header > div {display:flex; flex-direction:column; gap:3px;}
+.evidence-header strong {font-size:12px;}
+.context-eyebrow {color:#7ca8b4; font-size:9px; font-weight:780; letter-spacing:1.1px;}
+.timeline-events {padding-top:4px;}
+.timeline-event {display:grid; grid-template-columns:9px 67px 1fr; gap:10px; align-items:start; position:relative; padding:13px 0;}
+.timeline-event:not(:last-child)::before {position:absolute; content:''; width:1px; background:#344a5d; top:24px; bottom:-7px; left:4px;}
+.event-marker {display:block; margin-top:6px; height:9px; width:9px; border:2px solid #8eaed7; border-radius:50%; background:#13263b;}
+.event-marker.defender {border-color:#e8bb76;}
+.event-time {font-family:ui-monospace,Consolas,monospace; color:#a1b8cc; font-size:11px; padding-top:2px;}
+.timeline-event strong {display:block; font-size:11px; color:#d6e4f3;}
+.timeline-event div span {display:block; font-size:10px; color:#8da4ba; margin-top:3px;}
+.evidence-limitation {border-top:1px solid #293b4d; padding-top:9px; margin:3px 0 0; font-size:10px; color:#9ab0c5;}
+.toggle-row {padding:12px 13px; background:#0c1828; border-radius:7px; margin:13px 0 15px;}
+.toggle-row strong {font-size:11px;}
+.toggle-row small {font-size:10px; line-height:1.5;}
+.result-details {border-radius:7px;}
+.pipeline-step {min-height:60px;}
+.pipeline-step:not(:last-child)::before {background:#29475a;}
+.step-num {border-radius:7px; font-size:11px; background:#193247;}
+.step-body strong {font-size:12px;}
+.step-body p {font-size:11px;}
+.info-note {background:#0f2830; color:#a2c7c6; border-left:2px solid #4cbda7; font-size:10px;}
+.review-lock {padding:14px; background:#152a3a; border:1px solid #355166; border-radius:7px;}
+.lock-symbol {display:grid; place-items:center; flex:0 0 26px; height:26px; border-radius:7px; background:#234455; color:#72d3bd; font-size:16px; font-weight:800;}
+.review-lock strong {font-size:12px;}
+.review-lock p {font-size:11px;}
+.warning-note {border-radius:7px;}
+.report-section {border-radius:7px;}
+.chat-log {border-radius:7px;}
+.system-item {padding:13px 0;}
+.footer {display:flex; justify-content:space-between; gap:12px; font-size:10px; letter-spacing:.5px; padding-top:22px; margin-top:26px; border-top:1px solid var(--border); font-weight:700; color:#71889e;}
+.footer span {font-weight:500; letter-spacing:0;}
+@media (max-width:1250px) {
+ .content-grid {grid-template-columns:minmax(0,1fr) 335px;}
+ .metrics {grid-template-columns:repeat(2,1fr);}
+ .metric:nth-child(2) {border-right:0;}
+ .metric:nth-child(-n+2) {border-bottom:1px solid var(--border);}
+}
+@media (max-width:1010px) { .app-shell {grid-template-columns:1fr;} .sidebar {position:relative;height:auto;display:flex;gap:12px;padding:13px 20px;} .brand {padding:0;} .nav-label,.sidebar-bottom {display:none;} .nav {display:flex;overflow:auto;} .nav a {flex-shrink:0;} .content-grid {grid-template-columns:1fr;} }
+@media (max-width:650px) { .page {padding:23px 15px 40px;} .title-row .env-tag {display:none;} .topbar {padding:13px 15px;} .metrics {grid-template-columns:repeat(2,1fr);} .metric {min-height:105px;padding:15px;} .metric-value {font-size:22px;} .panel-pad {padding:16px;} .footer {display:block;} .footer span {display:block;margin-top:7px;} .case-context {flex-direction:column;} }
+/* SOC Workbench · Midnight Graphite theme v3 · presentation-only override */
+:root {
+  --bg: #07111b; --sidebar: #091724; --surface: #102233;
+  --surface-raised: #173247; --surface-soft: #0d1c2b;
+  --border: #29495a; --border-strong: #3b6374;
+  --text: #eef7fc; --muted: #b0c7d4; --soft: #8ea7b8;
+  --teal: #59dbc7; --teal-dim: #103e3c; --amber: #f4bb65;
+  --red: #fa9aa5; --blue: #9dc9f6;
+  --radius: 12px; --shadow: 0 12px 40px rgba(0,5,12,.28);
+}
+html { background: #07111b; }
+body {
+  color: var(--text);
+  background:
+    radial-gradient(ellipse 720px 450px at 74% -10%, rgba(12,112,143,.20), transparent 76%),
+    radial-gradient(ellipse 500px 600px at 16% 94%, rgba(16,99,118,.15), transparent 78%),
+    linear-gradient(143deg, #06101a 0%, #0a1b2b 46%, #07111c 100%);
+}
+.app-shell { isolation:isolate; }
+.workspace {
+  background:
+    radial-gradient(ellipse 670px 390px at 87% 0%, rgba(31,129,150,.085), transparent 77%),
+    repeating-linear-gradient(90deg, transparent 0, transparent 95px, rgba(109,193,208,.018) 96px),
+    transparent;
+}
+.sidebar {
+  overflow: hidden;
+  background: linear-gradient(168deg, #0b1a2a 3%, #08131e 70%, #0c2331 100%);
+  border-right-color: rgba(95,157,173,.24);
+  box-shadow: inset -1px 0 0 rgba(0,0,0,.22), 7px 0 35px rgba(0,0,0,.12);
+}
+.sidebar::before {
+  content: ''; pointer-events: none; position: absolute; width: 480px; height: 270px;
+  left: -210px; bottom: -100px; opacity: .32;
+  background: repeating-radial-gradient(ellipse at 15% 85%, transparent 0 13px, rgba(70,200,206,.13) 14px, transparent 15px, transparent 24px);
+  transform: rotate(-14deg);
+}
+.sidebar > * { position: relative; z-index: 1; }
+.brand-mark { color:#032023; background:linear-gradient(135deg, #75ead4, #2bb9c9); box-shadow:0 0 0 1px rgba(85,228,221,.28),0 0 24px rgba(35,183,181,.13); }
+.nav a { color: #afc2d0; }
+.nav a.active { color: #e9fffd; background: linear-gradient(100deg, rgba(25,117,117,.50),rgba(15,64,78,.55)); border-color: rgba(76,204,196,.35); box-shadow: inset 3px 0 #54e0ca, 0 6px 22px rgba(0,0,0,.11); }
+.nav a:hover:not(.active) { background:rgba(92,152,169,.12); }
+.nav a.active .nav-symbol { color:#83f0dd; }
+.topbar {
+  background: linear-gradient(100deg, rgba(8,23,37,.95),rgba(9,35,49,.90));
+  border-bottom:1px solid rgba(94,150,163,.29);
+  box-shadow:0 3px 16px rgba(0,0,0,.13);
+}
+.page { max-width: 1640px; }
+.page-title { color:#f3fbff; font-weight:740; text-shadow:0 2px 14px rgba(0,0,0,.14); }
+.page-subtitle { color:#a6bdce; }
+.metrics {
+  background:linear-gradient(145deg,rgba(20,47,65,.90),rgba(13,31,47,.94));
+  border-color:rgba(87,148,163,.35);
+  box-shadow:var(--shadow),inset 0 1px rgba(170,229,238,.05);
+}
+.metric { border-right-color:rgba(99,156,172,.22); }
+.metric-label,.section-caption { color:#b5cbd7; }
+.metric-note { color:#8daabc; }
+.panel {
+  background:linear-gradient(155deg,rgba(22,46,65,.97),rgba(13,30,46,.98) 63%,rgba(10,28,42,.98));
+  border:1px solid rgba(94,153,171,.35);
+  box-shadow:var(--shadow),inset 0 1px 0 rgba(185,234,244,.06);
+}
+.panel:hover { border-color:rgba(105,167,183,.45); }
+.section-title h2 { color:#f1f8ff; }
+.section-overline,.eyebrow { color:#71d7c6; }
+.pill { background:#163042; color:#c7e3ee; border:1px solid #3c6376; }
+.pill.teal { background:#123e40; color:#83e9cf; border-color:#367e75; }
+.pill.amber { background:#3c3021; border-color:#7f6543; color:#ffd493; }
+.env-tag { background:#103437; border-color:#28625e; color:#a3f2e2; }
+.button { background:linear-gradient(180deg,#254458,#1a3448); border-color:#416477; box-shadow:inset 0 1px rgba(193,239,251,.06); }
+.button:hover:not(:disabled) { background:#28536a; border-color:#5d8a97; }
+.button.primary { color:#05211e; background:linear-gradient(130deg,#76ebd6,#39c9b7); border-color:#7af1de; box-shadow:0 5px 18px rgba(28,166,150,.14); }
+.button.primary:hover:not(:disabled) { background:#93f6e4; }
+.input,.select { background:#091c2c; border-color:#3b5b6c; box-shadow:inset 0 2px 5px rgba(0,0,0,.13); }
+.queue-scroller,.evidence-window { background:rgba(9,26,40,.7); border-color:#3b5c6c; }
+.case-table th { background:#193346; color:#a9c8d5; border-bottom-color:#3c5c6a; }
+.case-row { border-bottom-color:#2e4b5d; }
+.case-row:hover { background:rgba(36,89,109,.45); }
+.case-row.selected { background:linear-gradient(90deg,rgba(28,97,101,.54),rgba(25,66,90,.38)); box-shadow:inset 3px 0 #66e4ce; }
+.case-table td { color:#c0d5df; }
+.table-sub,.type-tag { color:#9ab4c7; }
+.case-context,.toggle-row,.review-lock { background:rgba(10,33,48,.7); border-color:#36596b; }
+.evidence-limitation { color:#aec7d4; }
+.step-num { background:#17384b; border-color:#417089; color:#c4e0ef; }
+.pipeline-step[data-state="done"] .step-num { background:#13453e; border-color:#409d88; color:#8af0d9; }
+.pipeline-step[data-state="current"] .step-num { background:#4a371e; border-color:#a17d42; color:#ffca79; }
+.info-note { background:#123339; border-color:#389e97; color:#b8e1df; }
+.warning-note { background:#40311f; border-color:#88633f; color:#f8d6a3; }
+.report-section,.chat-log,.result-details { background:rgba(6,24,38,.55); border-color:#335468; }
+.chat-message.assistant { background:#204258; }
+.chat-message.user { background:#12574f; }
+.footer { border-color:#315163; color:#91abbc; }
+@media (max-width:1010px) { .sidebar::before {display:none;} }
+@media (prefers-reduced-motion:reduce) { .panel,.button,.nav a { transition:none; } }
+
+
+/* Analyst Workbench refinement v4: layout and presentation only. */
+:root {
+  --bg:#070f19; --sidebar:#091623; --surface:#112334; --surface-raised:#173347;
+  --border:#29485b; --border-strong:#40677b;
+  --text:#eef6fa; --muted:#a9bfce; --soft:#829cae;
+  --teal:#66dcc5; --radius:10px;
+}
+.app-shell { grid-template-columns: 208px minmax(0,1fr); }
+.sidebar { padding:21px 12px 18px; gap:32px; }
+.brand { font-size:12px; padding:0 6px; }
+.brand small {font-size:9px;}
+.brand-mark { height:35px; width:35px; font-size:20px; }
+.nav-label { padding-left:10px; margin-bottom:2px; }
+.nav a { font-size:12px; padding:10px 11px; }
+.sidebar-bottom {padding:15px 5px 0;}
+.topbar {min-height:55px; padding:11px clamp(19px,2.3vw,36px);}
+.page {max-width:1660px; padding:22px clamp(19px,2.3vw,36px) 44px;}
+.title-row { margin-bottom:18px; align-items:center; }
+.page-title {font-size:clamp(26px,2.05vw,31px); margin:4px 0 4px; letter-spacing:-.9px;}
+.page-subtitle {font-size:12px; line-height:1.45;}
+.eyebrow {font-size:9px; letter-spacing:1.3px;}
+.title-row .env-tag {font-size:9px; white-space:nowrap;}
+.metrics {margin-bottom:17px; border-radius:10px;}
+.metric {min-height:86px; padding:12px 18px 13px;}
+.metric-label {font-size:10px;}
+.metric-value {font-size:21px; margin-top:6px; line-height:1.16;}
+.metric-note {font-size:10px; margin-top:4px;}
+#metric-workflow {font-size:17px !important;}
+.content-grid {grid-template-columns:minmax(0,1.62fr) minmax(328px,.86fr); gap:16px;}
+.column {gap:16px;}
+.panel {border-color:rgba(111,163,179,.30); box-shadow:0 8px 32px rgba(0,0,0,.16), inset 0 1px rgba(220,247,253,.035);}
+.panel-pad {padding:19px 20px;}
+.section-title {margin-bottom:12px;}
+.section-title h2 {font-size:16px; letter-spacing:-.2px;}
+.section-overline {font-size:9px; letter-spacing:1.2px; margin-bottom:3px;}
+.section-caption {font-size:11px; line-height:1.48; margin-bottom:12px;}
+.queue-scroller {border-radius:8px;}
+.case-table th {padding:9px 12px; font-size:9px;}
+.case-table td {padding:11px 12px;}
+.table-strong {font-size:12px;}
+.table-sub {font-size:10px;}
+.case-row {transition:background .16s ease;}
+.case-row.selected {box-shadow:inset 3px 0 #6be8cd;}
+.case-row.selected .table-strong {color:#f4fffe;}
+.case-context {padding:12px 14px; margin-top:12px;}
+.case-context .context-eyebrow {color:#82cfcd;}
+.evidence-window {padding:13px 14px 11px; margin-top:12px;}
+.evidence-header {padding-bottom:9px;}
+.timeline-event {padding:10px 0;}
+.timeline-event strong {font-size:11px;}
+.timeline-event div span {font-size:10px; line-height:1.6;}
+.evidence-limitation {font-size:10px; line-height:1.6;}
+.execution-panel {border-top:2px solid rgba(103,222,198,.55);}
+.execution-panel .section-title {margin-bottom:15px;}
+.execution-panel .toggle-row {margin:11px 0 13px;}
+.action-row {gap:9px;}
+.result-details {margin-top:14px;}
+#review .review-lock {margin-bottom:13px;}
+#review .warning-note {margin-top:12px;}
+#review .review-buttons {margin-top:14px;}
+#review .form-help {line-height:1.55;}
+#review .report-section {margin-top:10px;}
+#controls .system-item {padding:11px 0;}
+#controls .system-item strong {font-size:11px;}
+#controls .system-item p {font-size:10px;}
+#copilot .chat-log {min-height:105px;}
+.footer {margin-top:22px;}
+@media (min-width:1200px) and (max-width:1370px) {
+  .app-shell {grid-template-columns:190px minmax(0,1fr);}
+  .content-grid {grid-template-columns:minmax(0,1fr) 325px;}
+  .page {padding-left:20px; padding-right:20px;}
+  .panel-pad {padding:16px;}
+}
+@media (max-width:1010px) {
+  .app-shell {grid-template-columns:1fr;}
+  .sidebar {position:relative;height:auto;padding:13px 18px;gap:13px;}
+  .content-grid {grid-template-columns:1fr;}
+  .page {padding:20px 20px 36px;}
+  .topbar {padding:11px 20px;}
+}
+@media (max-width:650px) {
+  .page {padding:20px 14px 34px;}
+  .title-row {margin-bottom:15px;}
+  .metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .metric {min-height:82px;padding:12px;}
+  .metric:nth-child(2) {border-right:0;}
+  .metric:nth-child(-n+2) {border-bottom:1px solid var(--border);}
+  .panel-pad {padding:15px;}
+  .case-table {min-width:550px;}
+  .case-context {gap:9px;}
+  .page-title {font-size:26px;}
+  .nav a {padding:8px 10px;}
+  .button {min-height:34px;}
+}
+
 </style>
 </head>
 <body>
 <div class="app-shell">
   <aside class="sidebar" aria-label="Primary navigation">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">◇</span><span>SECURE AGENTIC<span style="display:block">AI SOC</span><small>ANALYST WORKBENCH</small></span></div>
+    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>SECURE AGENTIC <span style="display:block">AI SOC</span><small>SECURITY OPERATIONS</small></span></div>
     <div>
-      <div class="nav-label">Workspace</div>
+      <div class="nav-label">Operations</div>
       <nav class="nav">
-        <a href="#overview" class="active"><span class="nav-symbol">▦</span> Overview</a>
-        <a href="#investigation"><span class="nav-symbol">⌕</span> Investigation</a>
-        <a href="#review"><span class="nav-symbol">◇</span> Human review</a>
-        <a href="#copilot"><span class="nav-symbol">✧</span> AI Copilot</a>
-        <a href="#controls"><span class="nav-symbol">⬡</span> Security controls</a>
+        <a href="#overview" class="active"><span class="nav-symbol">▤</span> Overview</a>
+        <a href="#investigation"><span class="nav-symbol">⌕</span> Case investigation</a>
+        <a href="#review"><span class="nav-symbol">◫</span> Analyst review</a>
+        <a href="#copilot"><span class="nav-symbol">✧</span> AI copilot</a>
+        <a href="#controls"><span class="nav-symbol">⬡</span> System status</a>
       </nav>
     </div>
-    <div class="sidebar-bottom"><span class="env-tag">LOCAL SECURITY LAB</span><p>All scenarios are synthetic. This interface is not connected to a production SOC.</p></div>
+    <div class="sidebar-bottom"><span class="env-tag">LOCAL LAB · NO AUTO-ACTIONS</span><p>Synthetic scenarios and approved historical Windows-log replay. Not a production alert feed.</p><div class="version-note">SECURE ANALYST WORKSPACE · UI V4</div></div>
   </aside>
 
   <div class="workspace">
     <header class="topbar">
-      <div class="breadcrumb">Workspace <span aria-hidden="true">/</span> <b>Security operations</b></div>
+      <div class="breadcrumb">SECURITY OPERATIONS <span aria-hidden="true">/</span> <b>Investigation center</b></div>
       <div class="topbar-right"><span class="topbar-status"><i class="status-dot" id="health-dot" aria-hidden="true"></i><span id="api-status">Checking backend…</span></span><button id="refresh" class="button small" type="button">↻ Refresh</button></div>
     </header>
     <main class="page" id="overview">
       <div class="title-row">
-        <div><div class="eyebrow">Security operations / Identity detection</div><h1 class="page-title">SOC Analyst Workbench</h1><p class="page-subtitle">Investigate synthetic alerts with authenticated tools, validated evidence, local AI, and explicit human oversight.</p></div>
-        <span class="env-tag">SYNTHETIC DATA ONLY</span>
+        <div><div class="eyebrow">ANALYST WORKSPACE <span class="eyebrow-sep">/</span> CASE MANAGEMENT</div><h1 class="page-title">Investigation Center</h1><p class="page-subtitle">Case triage, source-backed evidence, and human-controlled AI investigations.</p></div>
+        <span class="env-tag">LOCAL RESEARCH ENVIRONMENT</span>
       </div>
 
       <section class="metrics" aria-label="SOC case overview">
-        <div class="metric"><span class="metric-label">Available case fixture</span><span class="metric-value">01</span><div class="metric-note">Configured SOC-001 scenario — not a live alert feed</div></div>
-        <div class="metric amber"><span class="metric-label">Current priority</span><span class="metric-value" id="metric-priority">—</span><div class="metric-note">Populated by investigation response</div></div>
-        <div class="metric teal"><span class="metric-label">Investigation workflow</span><span class="metric-value" id="metric-workflow" style="font-size:19px">Not started</span><div class="metric-note">Current browser session only</div></div>
-        <div class="metric"><span class="metric-label">Containment action executed</span><span class="metric-value" id="metric-action">—</span><div class="metric-note">API-reported result; not an action control</div></div>
+        <div class="metric"><span class="metric-label">Available lab cases</span><span class="metric-value">02</span><div class="metric-note">1 synthetic · 1 historical replay</div></div>
+        <div class="metric amber"><span class="metric-label">Latest run priority</span><span class="metric-value" id="metric-priority">—</span><div class="metric-note">Populated by investigation response</div></div>
+        <div class="metric teal"><span class="metric-label">Latest run status</span><span class="metric-value" id="metric-workflow" style="font-size:19px">Not started</span><div class="metric-note">This browser session only</div></div>
+        <div class="metric"><span class="metric-label">Action executed</span><span class="metric-value" id="metric-action">—</span><div class="metric-note">API-reported result; not an action control</div></div>
       </section>
 
       <div class="content-grid">
         <div class="column">
           <section class="panel panel-pad" id="investigation" aria-labelledby="investigation-heading">
-            <div class="section-title"><h2 id="investigation-heading">Active case / Alert queue</h2><span class="pill blue">1 synthetic fixture</span></div>
-            <div class="case-list">
-              <div class="case-top"><span class="case-id">SOC-001 · IDENTITY-SIM</span><span class="pill amber">HIGH SEVERITY</span></div>
-              <div class="case-heading">Suspicious authentication activity</div>
-              <p class="case-desc">Multiple failed logins followed by account activity. Investigate identity and device context before drawing conclusions.</p>
-              <div class="case-meta"><span>◷ Case fixture: CASE-001</span><span>▤ 5 synthetic evidence records</span><span>◈ MITRE candidate evaluation</span></div>
+            <div class="section-title"><div><div class="section-overline">WORK QUEUE</div><h2 id="investigation-heading">Case queue</h2></div><span class="pill blue">2 lab cases</span></div>
+            <p class="section-caption">Select a lab case. Historical replay and synthetic cases are not live detections.</p>
+            <div class="queue-scroller">
+              <table class="case-table" aria-label="Available lab investigations">
+                <thead><tr><th>CASE / SUMMARY</th><th>SOURCE</th><th>SEVERITY</th><th>TYPE</th></tr></thead>
+                <tbody>
+                  <tr class="case-row selected" data-case="SOC-LAB-001" tabindex="0" aria-selected="true">
+                    <td><span class="table-strong">SOC-LAB-001</span><span class="table-sub">Defender configuration change + PowerShell</span></td>
+                    <td>Windows Event Log</td><td><span class="severity medium">MEDIUM</span></td><td><span class="type-tag">Replay · 39 refs</span></td>
+                  </tr>
+                  <tr class="case-row" data-case="SOC-001" tabindex="0" aria-selected="false">
+                    <td><span class="table-strong">SOC-001</span><span class="table-sub">Suspicious authentication activity</span></td>
+                    <td>Identity simulation</td><td><span class="severity high">HIGH</span></td><td><span class="type-tag">Synthetic · 5 refs</span></td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
-            <hr class="h-divider">
-            <div class="section-title"><h2>Start an investigation</h2><span class="pill">Requires analyst JWT</span></div>
+            <div class="case-context">
+              <div><span class="context-eyebrow">SELECTED CASE</span><strong id="selected-case-label">SOC-LAB-001 · DEFENDER CONFIGURATION</strong><span id="selected-case-description">Historical metadata replay: a Defender WdConfigHash change and nearby PowerShell script-block records. No malware finding established.</span></div>
+              <span class="pill" id="selected-case-provenance">APPROVED REPLAY</span>
+            </div>
+            <section class="evidence-window" id="case-evidence-preview" aria-label="SOC-LAB-001 evidence summary">
+              <div class="evidence-header"><div><span class="context-eyebrow">OBSERVED EVENT TIMELINE</span><strong>Collected Windows evidence</strong></div><span class="pill">UTC · NOV 22, 2026</span></div>
+              <div class="timeline-events">
+                <div class="timeline-event"><span class="event-marker powershell" aria-hidden="true"></span><span class="event-time">18:40:50</span><div><strong>PowerShell script-block activity</strong><span>Event 4104 · Records 50882–50919 · 38 references / 14 script blocks</span></div></div>
+                <div class="timeline-event"><span class="event-marker defender" aria-hidden="true"></span><span class="event-time">18:42:52</span><div><strong>Defender configuration-hash change</strong><span>Event 5007 · Record 8977 · CoreService WdConfigHash</span></div></div>
+              </div>
+              <p class="evidence-limitation">Metadata only. Temporal proximity is not proof of causation or malicious activity.</p>
+            </section>
+          </section>
+          <section class="panel panel-pad execution-panel" id="execution" aria-label="Investigation execution">
+            <div class="section-title"><div><div class="section-overline">CONTROLLED EXECUTION</div><h2>Run investigation</h2></div><span class="pill">Analyst authentication required</span></div>
+
             <label for="soc-token" class="form-label">Temporary analyst JWT</label>
             <input id="soc-token" class="input" type="password" placeholder="Paste a locally issued analyst JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
             <p class="form-help">Used for this request only, then cleared. Never written to browser storage.</p>
-            <label class="toggle-row" for="agentic-mode"><input type="checkbox" id="agentic-mode" checked><span><strong>AI-directed evidence investigation (Ollama)</strong><small>Recommended demo path. Ollama proposes up to three approved evidence categories. The application authorizes each request. Uncheck to use the original fixed evidence route.</small></span></label>
-            <label class="toggle-row" for="mcp-preflight"><input type="checkbox" id="mcp-preflight"><span><strong>Verify alert through authenticated MCP first</strong><small>Optional alert metadata preflight. Requires a separate MCP service on port 8766; not required for AI-directed evidence selection.</small></span></label>
-            <div class="action-row"><button type="button" class="button primary" id="soc-investigate">▶ Investigate SOC-001</button><span class="pill" id="investigation-mode">Standard evidence route</span></div>
+            <label class="toggle-row" for="mcp-preflight"><input type="checkbox" id="mcp-preflight"><span><strong>Verify alert through authenticated MCP first</strong><small>Optional preflight on port 8766. The backend still retrieves detailed evidence through the existing validated gateway.</small></span></label>
+            <div class="action-row"><button type="button" class="button primary" id="soc-investigate">Run SOC-LAB-001 investigation <span aria-hidden="true">↗</span></button><span class="pill" id="investigation-mode">Standard evidence route</span></div>
             <p id="soc-result" class="status-text" role="status" aria-live="polite">No investigation started.</p>
             <div class="result-details" id="soc-result-box" hidden>
               <h3>Latest investigation result</h3>
@@ -220,18 +563,12 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
                 <div><div class="field-label">Evidence guardrail</div><div class="field-value" id="result-guardrail">—</div></div>
                 <div><div class="field-label">Containment</div><div class="field-value" id="result-action">—</div></div>
               </div>
-              <section id="planner-result" class="planner-result" aria-label="AI evidence selection trace" hidden>
-                <h3>AI-selected evidence · backend trace</h3>
-                <p id="planner-status" class="section-caption" style="margin:0">No planner trace loaded.</p>
-                <ol id="planner-trace"></ol>
-                <p class="form-help">These are backend-reported selections from approved synthetic evidence, not independent MCP tool calls or verified AI conclusions.</p>
-              </section>
               <details class="disclosure"><summary>View safe API metadata / diagnostics</summary><pre id="soc-details"></pre></details>
             </div>
           </section>
 
           <section class="panel panel-pad" aria-labelledby="pipeline-heading">
-            <div class="section-title"><h2 id="pipeline-heading">Investigation pipeline</h2><span class="pill">Workflow model</span></div>
+            <div class="section-title"><div><div class="section-overline">CONTROL PATH</div><h2 id="pipeline-heading">Investigation pipeline</h2></div><span class="pill">Configured workflow</span></div>
             <p class="section-caption">Stages shown below describe the configured workflow, not per-node telemetry.</p>
             <div class="pipeline" id="pipeline">
               <div class="pipeline-step" data-state="idle"><span class="step-num">1</span><div class="step-body"><strong>Identity &amp; access control</strong><p>JWT authentication and investigator RBAC enforced by FastAPI.</p></div></div>
@@ -240,11 +577,11 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
               <div class="pipeline-step" data-state="idle"><span class="step-num">4</span><div class="step-body"><strong>Local AI investigation</strong><p>LangGraph routes validated events to Ollama and checks generated report structure.</p></div></div>
               <div class="pipeline-step" data-state="idle"><span class="step-num">5</span><div class="step-body"><strong>Analyst review</strong><p>Explicit approve or reject. No containment action is available on this page.</p></div></div>
             </div>
-            <div class="info-note" id="pipeline-outcome">Run SOC-001 to see the workflow outcome. Individual MCP calls and evidence-gate traces are not exposed by this API response.</div>
+            <div class="info-note" id="pipeline-outcome">Run a case to see the workflow outcome. Individual tool calls and evidence-gate traces are not exposed by this API response.</div>
           </section>
 
           <section class="panel panel-pad" id="copilot" aria-labelledby="copilot-heading">
-            <div class="section-title"><h2 id="copilot-heading">AI SOC Copilot</h2><span class="pill blue">Analyst assistant</span></div>
+            <div class="section-title"><div><div class="section-overline">ASSISTED ANALYSIS</div><h2 id="copilot-heading">AI SOC Copilot</h2></div><span class="pill blue">Approved reports only</span></div>
             <p class="section-caption">Status questions use safe metadata. Ollama chat is available only for an analyst-approved investigation.</p>
             <label class="form-label" for="copilot-mode">Response mode</label>
             <select id="copilot-mode" class="select"><option value="status">Case status · no model call</option><option value="approved">Approved-report Ollama chat</option></select>
@@ -255,7 +592,7 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
               <input id="copilot-ask-token" class="input" type="password" placeholder="Paste analyst JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
               <p class="form-help">Token is cleared after the request. Server validates case ownership and approval.</p>
             </div>
-            <div class="chat-log" id="copilot-messages" role="log" aria-label="Copilot conversation" aria-live="polite" style="margin-top:15px"><div class="chat-message assistant">SOC Copilot ready. Run the synthetic case and ask about its status, guardrails, or review requirement.</div></div>
+            <div class="chat-log" id="copilot-messages" role="log" aria-label="Copilot conversation" aria-live="polite" style="margin-top:15px"><div class="chat-message assistant">SOC Copilot ready. Run a case to inspect its status, guardrail outcome, or review requirements.</div></div>
             <div class="suggestions"><button type="button" class="button small suggestion-button" data-question="What is the investigation status?">Case status</button><button type="button" class="button small suggestion-button" data-question="Why was SOC-001 quarantined?">Quarantine reason</button><button type="button" class="button small suggestion-button" data-question="Is human review required?">Review required?</button><button type="button" class="button small suggestion-button" data-question="Did the AI execute any action?">Actions executed?</button></div>
             <form id="copilot-form" class="chat-form"><input id="copilot-question" class="input" type="text" maxlength="300" autocomplete="off" placeholder="Ask about this case…" aria-label="Ask SOC Copilot" required><button class="button primary" type="submit">Send</button></form>
           </section>
@@ -263,8 +600,8 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
 
         <div class="column">
           <section class="panel panel-pad" id="review" aria-labelledby="review-heading">
-            <div class="section-title"><h2 id="review-heading">Human review</h2><span class="pill amber" id="review-badge">No pending case</span></div>
-            <div class="review-lock"><span aria-hidden="true" style="font-size:19px">🔐</span><div><strong>Protected analyst decision</strong><p>Unverified AI findings are accessible only through the authenticated review preview. Viewing is not approval.</p></div></div>
+            <div class="section-title"><div><div class="section-overline">DECISION GATE</div><h2 id="review-heading">Analyst review</h2></div><span class="pill amber" id="review-badge">No pending case</span></div>
+            <div class="review-lock"><span aria-hidden="true" class="lock-symbol">◈</span><div><strong>Protected analyst decision</strong><p>Unverified AI findings are accessible only through the authenticated review preview. Viewing is not approval.</p></div></div>
             <div id="review-empty" class="section-caption" style="margin:0 0 16px">Run an investigation that reaches <span class="mono">awaiting_human_review</span> to enable review.</div>
             <div id="review-active" hidden>
               <div class="field-label">Selected investigation</div><div class="field-value mono" id="review-thread" style="margin-bottom:15px">—</div>
@@ -284,11 +621,11 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
           </section>
 
           <section class="panel panel-pad" id="controls" aria-labelledby="controls-heading">
-            <div class="section-title"><h2 id="controls-heading">Security &amp; system context</h2><span class="pill teal">Fail-closed design</span></div>
+            <div class="section-title"><div><div class="section-overline">PLATFORM HEALTH</div><h2 id="controls-heading">System &amp; controls</h2></div><span class="pill teal">Fail closed</span></div>
             <div class="system-list">
               <div class="system-item"><div><strong>FastAPI backend</strong><p>Health checked directly via <span class="mono">/health</span></p></div><span class="pill" id="health-label">Checking</span></div>
               <div class="system-item"><div><strong>MCP preflight</strong><p>Optional authenticated alert metadata lookup</p></div><span class="pill" id="mcp-label">Not requested</span></div>
-              <div class="system-item"><div><strong>Validated evidence</strong><p>Required for the SOC-001 AI investigation route</p></div><span class="pill blue">Enforced in graph</span></div>
+              <div class="system-item"><div><strong>Validated evidence</strong><p>Required for authorized AI investigation routes</p></div><span class="pill blue">Enforced in graph</span></div>
               <div class="system-item"><div><strong>Human review</strong><p>Protected preview and explicit approve/reject</p></div><span class="pill blue">Required</span></div>
               <div class="system-item"><div><strong>Ollama availability</strong><p>No independent model health API exposed here</p></div><span class="pill">Not checked</span></div>
             </div>
@@ -297,14 +634,32 @@ pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #be
           </section>
         </div>
       </div>
-      <footer class="footer">Secure Agentic AI SOC · Synthetic local security lab · Findings require human verification · No production data or real containment actions</footer>
+      <footer class="footer">SECURE AGENTIC AI SOC <span>LOCAL LAB · SYNTHETIC + HISTORICAL REPLAY · HUMAN VERIFICATION REQUIRED · NO AUTOMATED REMEDIATION</span></footer>
     </main>
   </div>
 </div>
 <script>
 "use strict";
-// SOC workbench: standard and opt-in AI-directed evidence investigation.
+// Professional dashboard refresh. Uses existing authenticated backend endpoints.
+// Lab case choices are explicitly enumerated; never present as a live alert feed.
 // No tokens or AI reports are written to localStorage, sessionStorage, or cookies.
+const CASES = Object.freeze({
+  "SOC-LAB-001": Object.freeze({
+    alert_id: "SOC-LAB-001", source: "windows-eventlog-replay", severity: "medium",
+    description: "Historical Defender configuration change with nearby PowerShell script-block events.",
+    label: "SOC-LAB-001 · DEFENDER CONFIGURATION",
+    explainer: "Historical metadata replay: a Defender WdConfigHash change and nearby PowerShell script-block records. No malware finding established.",
+    provenance: "APPROVED REPLAY"
+  }),
+  "SOC-001": Object.freeze({
+    alert_id: "SOC-001", source: "identity-sim", severity: "high",
+    description: "Multiple failed login attempts for a simulated user account.",
+    label: "SOC-001 · IDENTITY SIMULATION",
+    explainer: "Synthetic authentication case used to test evidence collection, AI analysis, and analyst review.",
+    provenance: "SYNTHETIC"
+  })
+});
+let selectedCase = "SOC-LAB-001";
 let latestInvestigation = null;
 let reviewLoaded = false;
 let copilotBusy = false;
@@ -363,13 +718,29 @@ async function checkHealth() {
     setPill("health-label", "Unavailable", "red");
   }
 }
+function selectCase(caseId) {
+  const next = CASES[caseId];
+  if (!next) return;
+  selectedCase = caseId;
+  document.querySelectorAll(".case-row").forEach(row => {
+    const active = row.dataset.case === caseId;
+    row.classList.toggle("selected", active);
+    row.setAttribute("aria-selected", String(active));
+  });
+  byId("selected-case-label").textContent = next.label;
+  byId("selected-case-description").textContent = next.explainer;
+  byId("case-evidence-preview").hidden = caseId !== "SOC-LAB-001";
+  setPill("selected-case-provenance", next.provenance, caseId === "SOC-001" ? "blue" : "teal");
+  byId("soc-investigate").textContent = "Run " + caseId + " investigation ↗";
+  byId("mcp-preflight").disabled = caseId === "SOC-LAB-001";
+  if (caseId === "SOC-LAB-001") byId("mcp-preflight").checked = false;
+  setPill("investigation-mode", caseId === "SOC-LAB-001" ? "Historical evidence replay" : "Standard evidence route");
+  // The pending review may belong to a previous run; preserve its identity.
+}
 function resetCaseUI() {
   latestInvestigation = null;
   reviewLoaded = false;
   byId("soc-result-box").hidden = true;
-  byId("planner-result").hidden = true;
-  byId("planner-trace").replaceChildren();
-  byId("planner-status").textContent = "No planner trace loaded.";
   byId("review-active").hidden = true;
   byId("review-preview").hidden = true;
   byId("review-empty").hidden = false;
@@ -386,52 +757,7 @@ function resetCaseUI() {
   byId("pipeline-outcome").textContent = "Waiting for API result. Per-node execution traces are not exposed by this endpoint.";
   byId("pipeline").querySelectorAll(".pipeline-step").forEach(step => { step.dataset.state = "idle"; });
 }
-function updateInvestigationMode() {
-  const agentic = byId("agentic-mode").checked;
-  const mcp = byId("mcp-preflight").checked;
-  setPill("investigation-mode",
-    (agentic ? "AI-directed evidence" : "Standard evidence route") + (mcp ? " · MCP requested" : ""),
-    agentic ? "teal" : (mcp ? "blue" : ""));
-}
-function renderPlannerTrace(planner) {
-  byId("planner-result").hidden = false;
-  const list = byId("planner-trace");
-  list.replaceChildren();
-  if (!planner || planner.mode !== "agentic" || planner.trace_available !== true ||
-      !Number.isInteger(planner.steps) || planner.steps < 0 || planner.steps > 3 ||
-      !Array.isArray(planner.selections) || planner.selections.length !== planner.steps) {
-    byId("planner-status").textContent = "Planner trace unavailable in the API response. Selection is not independently verified by this page.";
-    return;
-  }
-  if (planner.steps === 0) {
-    byId("planner-status").textContent = "No evidence category selected. Review the investigation status and security controls.";
-    return;
-  }
-  const allowed = new Set(["authentication", "device", "file"]);
-  const seen = new Set();
-  const validated = [];
-  for (const item of planner.selections) {
-    if (!item || !allowed.has(item.category) || seen.has(item.category) ||
-        !Array.isArray(item.event_ids) || !item.event_ids.length ||
-        item.event_ids.some(id => typeof id !== "string" || !/^EV-[0-9]{1,12}$/.test(id))) {
-      byId("planner-status").textContent = "Planner trace has an unexpected format; details hidden.";
-      return;
-    }
-    seen.add(item.category);
-    validated.push(item);
-  }
-  byId("planner-status").textContent = planner.steps + " approved evidence " +
-    (planner.steps === 1 ? "category" : "categories") + " selected by the investigation planner:";
-  validated.forEach(item => {
-    const li = document.createElement("li");
-    li.textContent = item.category.charAt(0).toUpperCase() + item.category.slice(1) + " — ";
-    const ids = document.createElement("span");
-    ids.textContent = item.event_ids.join(", ");
-    li.appendChild(ids);
-    list.appendChild(li);
-  });
-}
-function renderInvestigation(data, mcpRequested, agenticRequested) {
+function renderInvestigation(data, mcpRequested) {
   // Server-returned workflow metadata. Do not assert an individual MCP call occurred.
   latestInvestigation = {
     alert_id: data.alert_id,
@@ -442,9 +768,7 @@ function renderInvestigation(data, mcpRequested, agenticRequested) {
     guardrail_blocked: data.guardrail_blocked,
     requires_human_review: data.requires_human_review,
     action_executed: data.action_executed,
-    diagnostics: data.diagnostics && typeof data.diagnostics === "object" ? data.diagnostics : null,
-    investigation_mode: agenticRequested ? "agentic" : "standard",
-    planner: agenticRequested && data.planner && typeof data.planner === "object" ? data.planner : null
+    diagnostics: data.diagnostics && typeof data.diagnostics === "object" ? data.diagnostics : null
   };
   byId("metric-priority").textContent = data.priority || "—";
   byId("metric-workflow").textContent = friendlyStatus(data.workflow_status);
@@ -455,7 +779,6 @@ function renderInvestigation(data, mcpRequested, agenticRequested) {
   byId("result-guardrail").textContent = data.guardrail_blocked === true ? "Blocked · quarantined" : "Not blocked";
   byId("result-action").textContent = data.action_executed === false ? "None executed" : "Check API response";
   byId("soc-details").textContent = JSON.stringify(latestInvestigation, null, 2);
-  if (agenticRequested) renderPlannerTrace(latestInvestigation.planner);
   byId("soc-result-box").hidden = false;
   byId("copilot-thread").value = data.thread_id;
   byId("pipeline").querySelectorAll(".pipeline-step").forEach((step, index) => {
@@ -465,9 +788,7 @@ function renderInvestigation(data, mcpRequested, agenticRequested) {
       step.dataset.state = index === 4 && data.workflow_status === "awaiting_human_review" ? "current" : "done";
     }
   });
-  byId("pipeline-outcome").textContent = "API reported: " + friendlyStatus(data.workflow_status) +
-    ". " + (agenticRequested ? "AI-directed category trace appears above when available. " : "Standard evidence route. ") +
-    "MCP preflight " + (mcpRequested ? "was requested." : "was not requested.");
+  byId("pipeline-outcome").textContent = "API reported: " + friendlyStatus(data.workflow_status) + ". This does not provide per-node telemetry; MCP mode " + (mcpRequested ? "was requested." : "was not requested.");
   setPill("mcp-label", mcpRequested ? "Preflight requested" : "Not requested", mcpRequested ? "blue" : "");
   if (data.analysis_status === "quarantined") {
     setMessage("soc-result", "Investigation quarantined by security controls.", "warn");
@@ -482,7 +803,7 @@ function renderInvestigation(data, mcpRequested, agenticRequested) {
   } else {
     setMessage("soc-result", "Investigation status: " + friendlyStatus(data.workflow_status), "ok");
   }
-  addCopilotMessage("SOC-001 returned status: " + friendlyStatus(data.analysis_status) + ". No action was executed: " + (data.action_executed === false ? "yes" : "check result") + ".", "assistant");
+  addCopilotMessage(data.alert_id + " returned status: " + friendlyStatus(data.analysis_status) + ". No action was executed: " + (data.action_executed === false ? "yes" : "check result") + ".", "assistant");
 }
 async function investigateAlert() {
   const button = byId("soc-investigate");
@@ -492,9 +813,11 @@ async function investigateAlert() {
   button.disabled = true;
   setMessage("soc-result", "Running investigation through FastAPI and LangGraph…");
   const mcp = byId("mcp-preflight").checked;
-  const agentic = byId("agentic-mode").checked;
-  const alert = {alert_id:"SOC-001",source:"identity-sim",severity:"high",description:"Multiple failed login attempts for a simulated user account."};
-  const query = "?evidence_mode=true" + (agentic ? "&agentic_mode=true" : "") + (mcp ? "&mcp_preflight=true" : "");
+  const alert = {
+    alert_id: CASES[selectedCase].alert_id, source: CASES[selectedCase].source,
+    severity: CASES[selectedCase].severity, description: CASES[selectedCase].description
+  };
+  const query = "?evidence_mode=true" + (mcp ? "&mcp_preflight=true" : "");
   try {
     const response = await authorizedFetch("/alerts/agent/investigate" + query, token, {
       method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(alert)
@@ -502,7 +825,7 @@ async function investigateAlert() {
     if (!response.ok) { setMessage("soc-result", authError(response.status, "Investigation failed"), "bad"); return; }
     const data = await response.json();
     if (!data || typeof data.thread_id !== "string" || typeof data.alert_id !== "string" || typeof data.analysis_status !== "string" || typeof data.workflow_status !== "string" || typeof data.action_executed !== "boolean") throw new Error("Unexpected API response");
-    renderInvestigation(data, mcp, agentic);
+    renderInvestigation(data, mcp);
   } catch (_) { setMessage("soc-result", "Investigation could not complete. Check FastAPI, MCP (if selected), and Ollama.", "bad"); }
   finally { button.disabled = false; }
 }
@@ -606,7 +929,7 @@ async function submitReview(decision) {
     byId("review-preview").hidden = true;
     byId("fetch-review").disabled = true;
     reviewLoaded = false;
-    addCopilotMessage("The analyst " + (decision === "approve" ? "approved" : "rejected") + " the SOC-001 analysis. No containment action executed.", "assistant");
+    addCopilotMessage("The analyst " + (decision === "approve" ? "approved" : "rejected") + " the " + latestInvestigation.alert_id + " analysis. No containment action executed.", "assistant");
   } catch (_) { setMessage("review-message", "Review request failed or returned an unexpected response. Confirm state before retrying.", "bad"); }
   finally { if (latestInvestigation?.workflow_status === "awaiting_human_review") { approve.disabled = false; reject.disabled = false; } }
 }
@@ -632,7 +955,7 @@ function describeQuarantine(data) {
 }
 function answerStatus(question) {
   const d = latestInvestigation;
-  if (!d) return "Run an authenticated SOC-001 investigation first. No case result is available in this browser session.";
+  if (!d) return "Run an authenticated case investigation first. No case result is available in this browser session.";
   const q = question.toLowerCase();
   if (q.includes("quarantin") || q.includes("blocked") || q.includes("why") || q.includes("evidence")) return d.analysis_status === "quarantined" ? describeQuarantine(d) : "Analysis: " + d.analysis_status + ". Guardrail blocked: " + d.guardrail_blocked + ".";
   if (q.includes("review") || q.includes("approv")) return "Workflow: " + friendlyStatus(d.workflow_status) + ". Review required: " + d.requires_human_review + ".";
@@ -660,11 +983,16 @@ async function sendCopilotQuestion(question) {
   } catch (_) { addCopilotMessage("Copilot request failed. Check backend connectivity and the local Ollama service.", "assistant"); }
   finally { copilotBusy = false; button.disabled = false; }
 }
+document.querySelectorAll(".case-row").forEach(row => {
+  row.addEventListener("click", () => selectCase(row.dataset.case));
+  row.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") { event.preventDefault(); selectCase(row.dataset.case); }
+  });
+});
+selectCase(selectedCase);
 byId("refresh").addEventListener("click", checkHealth);
 byId("soc-investigate").addEventListener("click", investigateAlert);
-byId("agentic-mode").addEventListener("change", updateInvestigationMode);
-byId("mcp-preflight").addEventListener("change", updateInvestigationMode);
-updateInvestigationMode();
+byId("mcp-preflight").addEventListener("change", () => setPill("investigation-mode", byId("mcp-preflight").checked ? "MCP preflight enabled" : "Standard evidence route", byId("mcp-preflight").checked ? "blue" : ""));
 byId("copy-thread").addEventListener("click", async () => {
   if (!latestInvestigation) return;
   try { await navigator.clipboard.writeText(latestInvestigation.investigation_id); byId("copy-thread").textContent = "Copied"; } catch (_) { byId("copy-thread").textContent = "Copy unavailable"; }
