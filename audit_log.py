@@ -46,6 +46,7 @@ ALLOWED_EVENTS = {
     "investigation_plan_selected",
     "investigation_plan_completed",
     "investigation_plan_denied",
+    "investigation_plan_retry",
 }
 
 

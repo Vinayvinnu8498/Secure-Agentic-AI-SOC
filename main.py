@@ -21,7 +21,7 @@ from review_service import (
     resume_review,
 )
 from soc_graph import soc_graph, MAX_PLANNER_CATEGORIES
-from tool_gateway import SIMULATED_ALERTS, EVIDENCE_CATEGORY_EVENT_TYPES
+from tool_gateway import SIMULATED_ALERTS, APPROVED_LAB_ALERTS, EVIDENCE_CATEGORY_EVENT_TYPES
 from triage import triage_alert
 from persistent_state import PersistentInvestigationOwners
 
@@ -53,6 +53,7 @@ class SecurityAlert(BaseModel):
         "sentinel-sim",
         "identity-sim",
         "endpoint-sim",
+        "windows-eventlog-replay",
     ]
     severity: Literal[
         "low",
@@ -276,11 +277,20 @@ def investigate_with_agent(
         )
 
     if evidence_mode:
-        registered = SIMULATED_ALERTS.get(alert.alert_id)
+        if alert.alert_id == "SOC-LAB-001":
+            # The existing AI planner only supports synthetic login/device/
+            # file categories. Do not claim agentic or MCP lab retrieval.
+            if agentic_mode or mcp_preflight:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Historical Windows replay requires standard evidence mode",
+                )
+            registered = APPROVED_LAB_ALERTS["SOC-LAB-001"]
+        else:
+            registered = SIMULATED_ALERTS.get(alert.alert_id)
 
         if (
-            alert.alert_id != "SOC-001"
-            or registered is None
+            registered is None
             or registered["source"] != alert.source
             or registered["severity"] != alert.severity
         ):

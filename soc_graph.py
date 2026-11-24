@@ -865,10 +865,23 @@ def evidence_investigation_node(
             "action_executed": False,
         }
 
-    # This function sends only the validated case to Ollama.
-    raw_report = analyze_evidence_case_with_ollama(
-        case
-    )
+    # Invalid, incomplete or unreachable model output must never bypass
+    # review or surface as an uncaught FastAPI error. Do not silently
+    # synthesize findings to make the investigation look successful.
+    try:
+        raw_report = analyze_evidence_case_with_ollama(case)
+    except (ValueError, TypeError, OSError):
+        return {
+            "evidence_integrity_check": {
+                "passed_automatic_checks": False,
+                "reason": "llm_report_generation_failed",
+            },
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
 
     # Validate the report structure again
     # at the graph boundary.

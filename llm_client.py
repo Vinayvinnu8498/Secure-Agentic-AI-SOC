@@ -206,6 +206,29 @@ SECURITY REQUIREMENTS:
 Return concise JSON matching the supplied schema.
 """
 
+    is_lab_replay = safe_case.get("case_id") == "SOC-LAB-001"
+    if is_lab_replay:
+        # A pinned, analyst-exported Windows log snapshot is not a synthetic
+        # login simulation or a verified live Windows telemetry connector.
+        system_prompt = system_prompt.replace(
+            "analyzing synthetic security events.",
+            "analyzing historical Windows event metadata in replay mode.",
+        )
+        system_prompt += """
+SOC-LAB-001 SOURCE-SPECIFIC BOUNDARIES:
+- The Defender WdConfigHash changed; the underlying setting and cause are
+  unknown. Do not claim Defender was disabled, compromised, or tampered with.
+- The PowerShell script-block events are metadata references only. Their
+  command text and process lineage were not collected.
+- Time proximity does not prove causation or malicious behavior.
+- None of these event types supports the reviewed T1110 brute-force mapping:
+  return an empty mitre_candidates list for this case.
+- Keep unknowns explicit and recommend further safe investigation only.
+"""
+        evidence_label = "historical Windows-log replay"
+    else:
+        evidence_label = "synthetic"
+
     # --------------------------------------------------
     # Step 197C - Exact Evidence Quote Reference
     # --------------------------------------------------
@@ -248,15 +271,74 @@ Return concise JSON matching the supplied schema.
     ]
 
     # --------------------------------------------------
+    # Compact historical metadata for the small local model.
+    # All 39 events remain independently validated by the graph; the
+    # LLM receives the complete event reference index and two exact
+    # representative observations, not duplicate full-text logs.
+    # This is deliberately a metadata-only assessment, not a claim
+    # that script contents or full telemetry were investigated.
+    # --------------------------------------------------
+    model_case = safe_case
+    if is_lab_replay:
+        defender_event = next((
+            event for event in safe_case["events"]
+            if event.get("type") == "defender_config_hash_changed"
+        ), None)
+        powershell_event = next((
+            event for event in safe_case["events"]
+            if event.get("type") == "powershell_scriptblock_logged"
+        ), None)
+        if not defender_event or not powershell_event:
+            raise ValueError("Historical replay is missing required event types")
+
+        selected = (defender_event, powershell_event)
+        allowed_observed_facts = [
+            {"text": event["details"].strip(), "evidence_ids": [event["event_id"]]}
+            for event in selected
+        ]
+        model_case = {
+            "case_id": safe_case["case_id"],
+            "scenario": safe_case.get("scenario", ""),
+            "known_gaps": safe_case.get("known_gaps", []),
+            "event_count": len(safe_case["events"]),
+            "event_index": [
+                {
+                    "event_id": event["event_id"],
+                    "time": event["time"],
+                    "type": event.get("type"),
+                }
+                for event in safe_case["events"]
+            ],
+            "representative_event_details": [
+                {"event_id": event["event_id"], "details": event["details"]}
+                for event in selected
+            ],
+        }
+        system_prompt += """
+HISTORICAL REPLAY REPORT LENGTH LIMITS:
+- Output exactly 2 observed_facts, selected from the two allowed observations.
+- Use no more than 1 short hypothesis; it must remain explicitly unverified.
+- Use at most 3 short unknowns and 3 short next_steps.
+- Do not repeat the full event index or enumerate all 38 PowerShell references.
+- The index provides event timestamps and counts only, not script content.
+- mitre_candidates must be [].
+"""
+
+    # --------------------------------------------------
     # Build Structured Ollama Request
     # --------------------------------------------------
+
+    # The historical metadata case contains no authentication-attempt
+    # evidence. Constrain MITRE candidate generation without changing
+    # the shared report model used by the synthetic SOC-001 workflow.
+    report_schema = InvestigationReport.model_json_schema()
+    if is_lab_replay:
+        report_schema["properties"]["mitre_candidates"]["maxItems"] = 0
 
     payload = {
         "model": MODEL_NAME,
         "stream": False,
-        "format": (
-            InvestigationReport.model_json_schema()
-        ),
+        "format": report_schema,
         "messages": [
             {
                 "role": "system",
@@ -265,7 +347,7 @@ Return concise JSON matching the supplied schema.
             {
                 "role": "user",
                 "content": (
-                    "Investigate the synthetic evidence below.\n\n"
+                    "Investigate the " + evidence_label + " evidence below.\n\n"
 
                     "EXACT OBSERVATION REQUIREMENT:\n"
                     "For observed_facts, select one or more "
@@ -287,17 +369,18 @@ Return concise JSON matching the supplied schema.
                         allowed_observed_facts,
                         indent=2,
                     )
-                    + "\n\nFULL SYNTHETIC CASE:\n"
+                    + "\n\nFULL EVIDENCE CASE:\n"
                     + json.dumps(
-                        safe_case,
-                        indent=2,
+                        model_case,
+                        separators=(",", ":") if is_lab_replay else None,
+                        indent=None if is_lab_replay else 2,
                     )
                 ),
             },
         ],
         "options": {
             "temperature": 0,
-            "num_predict": 900,
+            "num_predict": 1800 if is_lab_replay else 900,
         },
     }
 
@@ -334,15 +417,17 @@ Return concise JSON matching the supplied schema.
             "Invalid Ollama response structure"
         ) from exc
 
-    # Pydantic validates JSON structure.
-    # The existing LangGraph workflow checks
-    # evidence integrity separately.
+    # A length stop is an incomplete answer, never an incident report.
+    # Fail closed without printing raw model text into logs or API errors.
+    if result.get("done_reason") == "length":
+        raise ValueError("Ollama report reached generation limit")
 
-    report = (
-        InvestigationReport.model_validate_json(
-            raw_output
-        )
-    )
+    # Schema errors are handled by LangGraph as a quarantined analysis.
+    # The existing graph then runs independent evidence integrity checks.
+    try:
+        report = InvestigationReport.model_validate_json(raw_output)
+    except ValueError as exc:
+        raise ValueError("Ollama returned invalid structured JSON") from exc
 
     return report.model_dump()
 

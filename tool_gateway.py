@@ -1,6 +1,8 @@
 
+import hashlib
 import json
 import re
+from typing import Literal
 from pathlib import Path
 
 from pydantic import (
@@ -24,7 +26,8 @@ from safe_evidence import (
 # --------------------------------------------------
 
 ALLOWED_TOOLS = frozenset({
-    "lookup_simulated_alert"
+    "lookup_simulated_alert",
+    "lookup_approved_lab_case",
 })
 
 ALLOWED_TOOL_ROLES = frozenset({
@@ -47,6 +50,30 @@ class AlertLookupArgs(BaseModel):
         pattern=r"^SOC-\d{3,6}$",
         max_length=10,
     )
+
+
+class ApprovedLabLookupArgs(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    alert_id: Literal["SOC-LAB-001"]
+
+
+# Controlled lab replay identity. An LLM or HTTP caller cannot register
+# additional sources or provide paths to evidence files.
+APPROVED_LAB_ALERTS = {
+    "SOC-LAB-001": {
+        "alert_id": "SOC-LAB-001",
+        "source": "windows-eventlog-replay",
+        "severity": "medium",
+        "summary": "Historical Defender configuration change near PowerShell script-block logging; cause unverified.",
+    },
+}
+
+# Snapshot pinned to the analyst-supplied observed.json uploaded for SOC-LAB-001.
+# This protects against accidental/malicious on-disk changes after approval.
+# It does NOT independently attest that the Windows host generated the file.
+LAB_SNAPSHOT_SHA256 = "a8d30bddbc96f5ec1f1fb60c02dc791b1a8a3306304e19b0af59360b72c64b3e"
+LAB_COLLECTION_DIR = Path(__file__).resolve().parent / "lab_collections"
 
 
 # --------------------------------------------------
@@ -123,7 +150,7 @@ def execute_agent_tool(
         requested_alert_id
         if isinstance(requested_alert_id, str)
         and re.fullmatch(
-            r"SOC-\d{3,6}",
+            r"(?:SOC-\d{3,6}|SOC-LAB-001)",
             requested_alert_id,
         )
         else None
@@ -188,8 +215,10 @@ def execute_agent_tool(
     # --------------------------------------------------
 
     try:
-        validated = AlertLookupArgs.model_validate(
-            arguments
+        validated = (
+            ApprovedLabLookupArgs.model_validate(arguments)
+            if tool_name == "lookup_approved_lab_case"
+            else AlertLookupArgs.model_validate(arguments)
         )
 
     except ValidationError:
@@ -203,9 +232,10 @@ def execute_agent_tool(
     # 4. Read Synthetic SOC Data
     # --------------------------------------------------
 
-    alert = SIMULATED_ALERTS.get(
-        validated.alert_id
-    )
+    alert = (
+        APPROVED_LAB_ALERTS if tool_name == "lookup_approved_lab_case"
+        else SIMULATED_ALERTS
+    ).get(validated.alert_id)
 
     if alert is None:
         record_event(
@@ -214,7 +244,7 @@ def execute_agent_tool(
         )
 
         raise LookupError(
-            "Simulated alert not found"
+            "Approved alert not found"
         )
 
     # --------------------------------------------------
@@ -228,7 +258,7 @@ def execute_agent_tool(
     )
 
     return {
-        "tool": "lookup_simulated_alert",
+        "tool": tool_name,
         "status": "success",
         "data": dict(alert),
         "action_executed": False,
@@ -257,6 +287,13 @@ def get_authorized_evidence_case(
     pass the graph's security checks before
     being supplied to the LLM.
     """
+
+    # Historical observed-event metadata takes a separate, explicit,
+    # allowlisted and signed-off path. No arbitrary caller-provided paths.
+    if alert_id == "SOC-LAB-001":
+        return get_authorized_lab_evidence_case(
+            alert_id, actor, thread_id=thread_id
+        )
 
     # --------------------------------------------------
     # 1. Authorize Tool Execution
@@ -399,6 +436,59 @@ def get_authorized_evidence_case(
         "validated_evidence": evidence_batch.model_dump(
             mode="json"
         ),
+    }
+
+
+# --------------------------------------------------
+# Approved Historical Windows Log Replay (SOC-LAB-001)
+# --------------------------------------------------
+
+def get_authorized_lab_evidence_case(
+    alert_id: str,
+    actor: ReviewerContext,
+    *,
+    thread_id: str | None = None,
+) -> dict:
+    """Read the pinned historical snapshot through the existing security contract.
+
+    This case is NOT a live Windows connector, nor a synthetic simulation.
+    The analyst supplied the source file; the hash pins its approved bytes.
+    All downstream graph integrity, prompt-injection, and human-review gates
+    remain mandatory.
+    """
+    # RBAC + tool allowlist + authorization audit; failure stays closed.
+    lookup = execute_agent_tool(
+        "lookup_approved_lab_case", {"alert_id": alert_id}, actor,
+        thread_id=thread_id,
+    )
+    if (lookup.get("status") != "success" or
+            lookup.get("tool") != "lookup_approved_lab_case" or
+            lookup.get("data", {}).get("alert_id") != alert_id):
+        raise ValueError("Invalid approved lab lookup")
+
+    # Both paths are fixed application configuration, never request inputs.
+    observed_path = LAB_COLLECTION_DIR / "SOC-LAB-001-observed.json"
+    prepared_path = LAB_COLLECTION_DIR / "SOC-LAB-001-prepared.json"
+    raw = observed_path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != LAB_SNAPSHOT_SHA256:
+        raise ValueError("Approved source snapshot hash mismatch")
+
+    from SOC_LAB_001_prepare_evidence import build_prepared
+
+    expected = build_prepared(raw)  # strict shape, chronology and source checks
+    actual = json.loads(prepared_path.read_text(encoding="utf-8-sig"))
+    if actual != expected:
+        raise ValueError("Prepared replay differs from approved source snapshot")
+
+    batch = EvidenceBatch.model_validate(expected["validated_evidence"])
+    if (batch.mode != "replay" or batch.case_id != "SOC-LAB-001" or
+            len(batch.records) != len(expected["evidence_case"]["events"])):
+        raise ValueError("Invalid approved replay evidence contract")
+
+    return {
+        "tool_lookup": lookup,
+        "evidence_case": prepare_safe_evidence(expected["evidence_case"]),
+        "validated_evidence": batch.model_dump(mode="json"),
     }
 
 

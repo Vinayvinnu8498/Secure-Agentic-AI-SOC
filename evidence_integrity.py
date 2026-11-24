@@ -51,8 +51,11 @@ def evaluate_evidence_integrity(
                 "expected_ids": expected_ids,
             })
 
-    # MITRE candidates must be reviewed IDs only.
-    # Explanatory sentences are not valid technique IDs.
+    # MITRE candidates must be reviewed and supported by the case.
+    # SOC-LAB-001 contains Defender/PowerShell metadata only, with no
+    # basis for the local allowlist's T1110 brute-force mapping.
+    # Do not silently remove unsupported model output: quarantine it.
+    is_lab_replay = case.get("case_id") == "SOC-LAB-001"
     invalid_mitre_candidates = [
         candidate
         for candidate in report.get(
@@ -61,6 +64,7 @@ def evaluate_evidence_integrity(
         if (
             not isinstance(candidate, str)
             or candidate not in REVIEWED_TECHNIQUES
+            or is_lab_replay
         )
     ]
 
