@@ -180,15 +180,18 @@ def validate_human_correction(
     # Check prompt injection
     # ----------------------------------------------
 
+    # Scan editable *values*, not JSON keys. Serializing the whole
+    # report as JSON always matched the detector's "next_steps" pattern
+    # and incorrectly blocked every corrected report.
+    correction_text = (
+        [finding["text"] for finding in corrected["hypotheses"]]
+        + corrected["unknowns"]
+        + corrected["next_steps"]
+    )
     injection_check = inspect_prompt_injection({
         "events": [
-            {
-                "event_id": "HUMAN-CORRECTION",
-                "details": json.dumps(
-                    corrected,
-                    ensure_ascii=False,
-                ),
-            }
+            {"event_id": f"HUMAN-CORRECTION-{i}", "details": item}
+            for i, item in enumerate(correction_text)
         ]
     })
 

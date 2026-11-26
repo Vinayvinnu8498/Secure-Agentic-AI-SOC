@@ -47,6 +47,13 @@ ALLOWED_EVENTS = {
     "investigation_plan_completed",
     "investigation_plan_denied",
     "investigation_plan_retry",
+
+    # Independently authorized simulated remediation (never real endpoints).
+    "lab_remediation_proposed",
+    "lab_remediation_approved",
+    "lab_remediation_rejected",
+    "lab_remediation_executed",
+    "lab_remediation_rolled_back",
 }
 
 

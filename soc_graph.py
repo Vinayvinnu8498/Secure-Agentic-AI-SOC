@@ -38,6 +38,8 @@ class SOCState(TypedDict):
 
     priority: NotRequired[str]
     ai_analysis: NotRequired[str | None]
+    original_ai_analysis: NotRequired[str | None]
+    report_correction_applied: NotRequired[bool]
     mitre_reference_check: NotRequired[dict]
     analysis_status: NotRequired[str]
 
@@ -1045,43 +1047,62 @@ def quarantine_node(
 # Existing Human Review
 # --------------------------------------------------
 
-def review_pending_node(
-    state: SOCState
-) -> dict:
-
+def review_pending_node(state: SOCState) -> dict:
     decision = interrupt({
-        "message": (
-            "Human review required before "
-            "approving AI analysis"
-        ),
+        "message": "Human review required before approving AI analysis",
         "alert_id": state["alert"]["alert_id"],
         "analysis_status": "unverified",
         "ai_analysis": state["ai_analysis"],
-        "allowed_decisions": [
-            "approve",
-            "reject",
-        ],
+        "allowed_decisions": ["approve", "reject"],
     })
 
-    approved = decision == "approve"
+    correction = None
+    if isinstance(decision, dict):
+        if (
+            set(decision) != {"decision", "corrected_report"}
+            or decision["decision"] != "approve"
+        ):
+            raise ValueError("Invalid correction review decision")
+        if (
+            state.get("use_evidence_case") is not True
+            or not isinstance(state.get("alert"), dict)
+            or state["alert"].get("alert_id") != "SOC-001"
+            or state["alert"].get("source") != "identity-sim"
+            or state["alert"].get("severity") != "high"
+            or state.get("guardrail_blocked") is not False
+            or not isinstance(state.get("ai_analysis"), str)
+            or not isinstance(state.get("validated_evidence_case"), dict)
+        ):
+            raise ValueError("No valid evidence report for correction")
+        # Revalidate at the graph boundary. Never trust a corrected report
+        # merely because the HTTP handler checked it earlier.
+        from report_corrections import validate_human_correction
+        correction = validate_human_correction(
+            json.loads(state["ai_analysis"]),
+            decision["corrected_report"],
+            state["validated_evidence_case"],
+        )
+        approved = True
+    elif decision in ("approve", "reject"):
+        approved = decision == "approve"
+    else:
+        raise ValueError("Invalid human review decision")
 
-    return {
+    result = {
         "workflow_route": "review_pending",
-        "analysis_status": (
-            "human_approved"
-            if approved
-            else "human_rejected"
-        ),
+        "analysis_status": "human_approved" if approved else "human_rejected",
         "ai_analysis": (
-            state["ai_analysis"]
-            if approved
-            else None
+            json.dumps(correction, ensure_ascii=False)
+            if correction is not None
+            else (state["ai_analysis"] if approved else None)
         ),
-        "requires_human_review": (
-            False if approved else True
-        ),
+        "requires_human_review": not approved,
         "action_executed": False,
     }
+    if correction is not None:
+        result["original_ai_analysis"] = state["ai_analysis"]
+        result["report_correction_applied"] = True
+    return result
 
 
 # --------------------------------------------------

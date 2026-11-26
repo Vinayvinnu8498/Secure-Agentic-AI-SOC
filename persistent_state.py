@@ -152,3 +152,17 @@ class PersistentInvestigationOwners(MutableMapping[str, str]):
             return connection.execute(
                 "SELECT COUNT(*) FROM investigation_owners"
             ).fetchone()[0]
+
+    def list_owned(self, owner_id: str, limit: int = 25) -> list[str]:
+        """Recent owned investigation IDs only; never expose other users' IDs."""
+        if not isinstance(owner_id, str) or not owner_id.strip():
+            raise ValueError("Valid owner required")
+        if not isinstance(limit, int) or not 1 <= limit <= 50:
+            raise ValueError("Invalid history limit")
+        with closing(self._connect()) as connection:
+            rows = connection.execute(
+                "SELECT thread_id FROM investigation_owners "
+                "WHERE owner_id=? ORDER BY rowid DESC LIMIT ?",
+                (owner_id, limit),
+            ).fetchall()
+        return [row[0] for row in rows]

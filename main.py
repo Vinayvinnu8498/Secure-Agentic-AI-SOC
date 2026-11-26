@@ -1,8 +1,11 @@
 
 import asyncio
+import hashlib
+import json
 from pathlib import Path
 from threading import Lock
-from typing import Literal
+from functools import lru_cache
+from typing import Any, Literal
 from urllib.error import URLError
 from uuid import UUID, uuid4
 
@@ -20,10 +23,17 @@ from review_service import (
     ReviewerContext,
     resume_review,
 )
-from soc_graph import soc_graph, MAX_PLANNER_CATEGORIES
+from soc_graph import (
+    soc_graph, MAX_PLANNER_CATEGORIES, _build_validated_ollama_case,
+)
 from tool_gateway import SIMULATED_ALERTS, APPROVED_LAB_ALERTS, EVIDENCE_CATEGORY_EVENT_TYPES
 from triage import triage_alert
 from persistent_state import PersistentInvestigationOwners
+from report_corrections import (CorrectionValidationError, validate_human_correction)
+from lab_remediation import (
+    ACTION_NAME, LAB_CASE_ID, LAB_TARGET_ID, LabActor, LabConflict,
+    LabRemediationService,
+)
 
 
 # --------------------------------------------------
@@ -65,6 +75,30 @@ class SecurityAlert(BaseModel):
 
 
 class AgentReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "reject"]
+    # Optional analyst-corrected evidence report. Never action approval.
+    corrected_report: dict[str, Any] | None = None
+    original_sha256: str | None = Field(
+        default=None, pattern=r"^[a-f0-9]{64}$",
+    )
+
+
+class CorrectionPreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    corrected_report: dict[str, Any]
+
+
+class LabRemediationProposalRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    case_id: Literal["SOC-001"]
+    thread_id: UUID
+    action_name: Literal["disable_lab_account"]
+    target_id: Literal["lab-account-001"]
+    request_id: UUID
+
+
+class LabRemediationDecisionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     decision: Literal["approve", "reject"]
 
@@ -671,6 +705,80 @@ def preview_pending_review(
 
 
 # --------------------------------------------------
+# Validated human correction preview (no graph changes)
+# --------------------------------------------------
+
+def _reviewable_evidence_state(thread_id: str, reviewer: ReviewerContext) -> dict:
+    require_owned_review(thread_id, reviewer)
+    snapshot = soc_graph.get_state({"configurable": {"thread_id": thread_id}})
+    state = snapshot.values or {}
+    if (
+        snapshot.next != ("review_pending",)
+        or state.get("analysis_status") != "unverified"
+        or state.get("guardrail_blocked") is not False
+        or state.get("requires_human_review") is not True
+        or state.get("action_executed") is not False
+        or state.get("use_evidence_case") is not True
+        or not isinstance(state.get("ai_analysis"), str)
+        or not isinstance(state.get("validated_evidence_case"), dict)
+    ):
+        raise HTTPException(status_code=409, detail="No correctable pending evidence report")
+
+    # The corrections route is limited to the synthetic SOC-001 case.
+    # SOC-LAB-001's rejected/completed investigation must remain closed.
+    alert = state.get("alert")
+    if (
+        not isinstance(alert, dict)
+        or alert.get("alert_id") != "SOC-001"
+        or alert.get("source") != "identity-sim"
+        or alert.get("severity") != "high"
+    ):
+        raise HTTPException(status_code=409, detail="Corrections not enabled for this case")
+    try:
+        rebuilt = _build_validated_ollama_case(state)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=409, detail="Evidence verification unavailable") from exc
+    if rebuilt != state["validated_evidence_case"]:
+        raise HTTPException(status_code=409, detail="Evidence verification mismatch")
+    return state
+
+
+def _validated_correction(state: dict, payload: dict) -> dict:
+    try:
+        original = json.loads(state["ai_analysis"])
+        return validate_human_correction(
+            original, payload, state["validated_evidence_case"],
+        )
+    except (ValueError, TypeError, CorrectionValidationError) as exc:
+        raise HTTPException(status_code=422, detail="Invalid human report correction") from exc
+
+
+@app.post("/alerts/agent/review/{thread_id}/validate-correction")
+def preview_human_report_correction(
+    thread_id: str,
+    request: CorrectionPreviewRequest,
+    response: Response,
+    reviewer: ReviewerContext = Depends(get_authenticated_reviewer),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    state = _reviewable_evidence_state(thread_id, reviewer)
+    validated = _validated_correction(state, request.corrected_report)
+    write_audit_event(
+        event_type="human_report_correction_submitted", outcome="pending",
+        alert_id="SOC-001", thread_id=thread_id, actor_id=reviewer.user_id,
+    )
+    return {
+        "thread_id": thread_id,
+        "status": "validated_not_approved",
+        "original_sha256": hashlib.sha256(
+            state["ai_analysis"].encode("utf-8")
+        ).hexdigest(),
+        "corrected_report": validated,
+        "action_executed": False,
+    }
+
+
+# --------------------------------------------------
 # Step 198D - Human Review with Denial Audit Logging
 # --------------------------------------------------
 
@@ -701,14 +809,33 @@ def review_agent_investigation(
             )
         raise
 
+    if request.corrected_report is not None:
+        if request.decision != "approve" or request.original_sha256 is None:
+            raise HTTPException(
+                status_code=422,
+                detail="Correction requires explicit approval and report hash",
+            )
+        state = _reviewable_evidence_state(thread_id, reviewer)
+        actual_sha = hashlib.sha256(state["ai_analysis"].encode("utf-8")).hexdigest()
+        if request.original_sha256 != actual_sha:
+            raise HTTPException(status_code=409, detail="Pending report has changed")
+        corrected = _validated_correction(state, request.corrected_report)
+    else:
+        if request.original_sha256 is not None:
+            raise HTTPException(status_code=422, detail="Report hash requires correction")
+        corrected = None
+
     # Only authorized case owners reach this step.
 
     try:
-        result = resume_review(
-            thread_id=thread_id,
-            decision=request.decision,
-            reviewer=reviewer,
-        )
+        review_args = {
+            "thread_id": thread_id,
+            "decision": request.decision,
+            "reviewer": reviewer,
+        }
+        if corrected is not None:
+            review_args["corrected_report"] = corrected
+        result = resume_review(**review_args)
 
     except PermissionError as exc:
         write_audit_event(
@@ -727,6 +854,13 @@ def review_agent_investigation(
             status_code=409,
             detail="No pending review available",
         ) from exc
+
+    if corrected is not None:
+        write_audit_event(
+            event_type="human_report_correction_submitted", outcome="success",
+            alert_id="SOC-001", thread_id=thread_id,
+            actor_id=reviewer.user_id,
+        )
 
     event_type = (
         "human_review_approved"
@@ -750,3 +884,269 @@ def review_agent_investigation(
         "requires_human_review": result["requires_human_review"],
         "action_executed": result["action_executed"],
     }
+
+
+# --------------------------------------------------
+# Separate human-approved LAB remediation API
+# --------------------------------------------------
+# A lab action changes only a local SQLite simulation. Investigation review
+# never triggers an action. This API does not expose OS or cloud credentials.
+
+@lru_cache(maxsize=1)
+def get_lab_remediation_service() -> LabRemediationService:
+    return LabRemediationService()
+
+
+def _lab_actor(reviewer: ReviewerContext) -> LabActor:
+    return LabActor(reviewer.user_id, reviewer.role)
+
+
+def _require_approved_synthetic_case(thread_id: str, owner_id: str) -> None:
+    """Fail closed unless the *owner's* grounded SOC-001 case is approved."""
+    with INVESTIGATION_OWNER_LOCK:
+        actual_owner = INVESTIGATION_OWNERS.get(thread_id)
+    if actual_owner is None or actual_owner != owner_id:
+        raise HTTPException(status_code=404, detail="Investigation not found")
+
+    snapshot = soc_graph.get_state({"configurable": {"thread_id": thread_id}})
+    state = snapshot.values or {}
+    alert = state.get("alert")
+    eligible = (
+        not snapshot.next
+        and isinstance(alert, dict)
+        and alert.get("alert_id") == LAB_CASE_ID
+        and alert.get("source") == "identity-sim"
+        and alert.get("severity") == "high"
+        and state.get("use_evidence_case") is True
+        and state.get("analysis_status") == "human_approved"
+        and state.get("guardrail_blocked") is False
+        and state.get("requires_human_review") is False
+        and state.get("action_executed") is False
+        and isinstance(state.get("ai_analysis"), str)
+        and bool(state["ai_analysis"].strip())
+    )
+    if not eligible:
+        raise HTTPException(
+            status_code=409,
+            detail="Approved synthetic investigation required for this lab action",
+        )
+
+
+def _lab_proposal_for_actor(
+    proposal_id: str, reviewer: ReviewerContext,
+    service: LabRemediationService,
+) -> dict:
+    proposal = service.get_proposal(proposal_id)
+    if (reviewer.user_id != proposal["requested_by"]
+            and reviewer.role != "incident_manager"):
+        raise HTTPException(status_code=404, detail="Proposal not found")
+    return proposal
+
+
+def _lab_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, PermissionError):
+        return HTTPException(status_code=403, detail="Lab action denied")
+    if isinstance(exc, LabConflict):
+        return HTTPException(status_code=409, detail=str(exc))
+    return HTTPException(status_code=422, detail="Invalid lab remediation request")
+
+
+@app.post("/lab/remediation/proposals")
+def propose_lab_remediation(
+    request: LabRemediationProposalRequest,
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store"
+    thread_id = str(request.thread_id)
+    _require_approved_synthetic_case(thread_id, reviewer.user_id)
+    try:
+        proposal = service.create_proposal(
+            case_id=request.case_id,
+            thread_id=thread_id,
+            target_id=request.target_id,
+            request_id=str(request.request_id),
+            actor=_lab_actor(reviewer),
+        )
+    except (PermissionError, LabConflict, ValueError) as exc:
+        raise _lab_error(exc) from exc
+    write_audit_event(
+        event_type="lab_remediation_proposed", outcome="pending",
+        alert_id=LAB_CASE_ID, thread_id=thread_id,
+        actor_id=reviewer.user_id, tool_name=ACTION_NAME,
+    )
+    return proposal
+
+
+@app.get("/lab/remediation/proposals/{proposal_id}")
+def get_lab_remediation_proposal(
+    proposal_id: str,
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return _lab_proposal_for_actor(proposal_id, reviewer, service)
+    except (PermissionError, LabConflict, ValueError) as exc:
+        raise _lab_error(exc) from exc
+
+
+@app.post("/lab/remediation/proposals/{proposal_id}/decision")
+def decide_lab_remediation(
+    proposal_id: str,
+    request: LabRemediationDecisionRequest,
+    response: Response,
+    reviewer: ReviewerContext = Depends(get_authenticated_reviewer),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store"
+    if reviewer.role != "incident_manager":
+        raise HTTPException(status_code=403, detail="Incident-manager role required")
+    try:
+        proposal = service.get_proposal(proposal_id)
+        _require_approved_synthetic_case(proposal["thread_id"], proposal["requested_by"])
+        decided = service.decision(
+            proposal_id, decision=request.decision, actor=_lab_actor(reviewer),
+        )
+    except (PermissionError, LabConflict, ValueError) as exc:
+        raise _lab_error(exc) from exc
+    write_audit_event(
+        event_type=("lab_remediation_approved" if request.decision == "approve"
+                    else "lab_remediation_rejected"),
+        outcome="success", alert_id=LAB_CASE_ID,
+        thread_id=proposal["thread_id"], actor_id=reviewer.user_id,
+        tool_name=ACTION_NAME,
+    )
+    return decided
+
+
+@app.post("/lab/remediation/proposals/{proposal_id}/execute")
+def execute_lab_remediation(
+    proposal_id: str,
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        proposal = service.get_proposal(proposal_id)
+        if proposal["requested_by"] != reviewer.user_id:
+            raise PermissionError("Only the original requester may execute")
+        _require_approved_synthetic_case(proposal["thread_id"], reviewer.user_id)
+        result = service.execute(proposal_id, actor=_lab_actor(reviewer))
+    except (PermissionError, LabConflict, ValueError) as exc:
+        raise _lab_error(exc) from exc
+    if not result["already_executed"]:
+        write_audit_event(
+            event_type="lab_remediation_executed", outcome="success",
+            alert_id=LAB_CASE_ID, thread_id=proposal["thread_id"],
+            actor_id=reviewer.user_id, tool_name=ACTION_NAME,
+        )
+    return result
+
+
+@app.post("/lab/remediation/proposals/{proposal_id}/rollback")
+def rollback_lab_remediation(
+    proposal_id: str,
+    response: Response,
+    reviewer: ReviewerContext = Depends(get_authenticated_reviewer),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store"
+    if reviewer.role != "incident_manager":
+        raise HTTPException(status_code=403, detail="Incident-manager role required")
+    try:
+        proposal = service.get_proposal(proposal_id)
+        result = service.rollback(proposal_id, actor=_lab_actor(reviewer))
+    except (PermissionError, LabConflict, ValueError) as exc:
+        raise _lab_error(exc) from exc
+    if not result["already_rolled_back"]:
+        write_audit_event(
+            event_type="lab_remediation_rolled_back", outcome="success",
+            alert_id=LAB_CASE_ID, thread_id=proposal["thread_id"],
+            actor_id=reviewer.user_id, tool_name=ACTION_NAME,
+        )
+    return result
+
+
+@app.get("/lab/remediation/target")
+def get_lab_remediation_target(
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store"
+    return service.get_target()
+
+# --------------------------------------------------
+# Authenticated local-lab workspace history (read-only)
+# --------------------------------------------------
+# These endpoints do not mint credentials or expose unapproved report text.
+# Authorization is still enforced by the same JWT dependencies used elsewhere.
+
+@app.get("/lab/workspace/session")
+def describe_lab_workspace_session(
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    return {"user_id": reviewer.user_id, "role": reviewer.role}
+
+
+@app.get("/lab/workspace/investigations")
+def list_owned_lab_investigations(
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    # Do not iterate across all owners or return protected AI text.
+    with INVESTIGATION_OWNER_LOCK:
+        thread_ids = INVESTIGATION_OWNERS.list_owned(reviewer.user_id, limit=25)
+    items = []
+    for thread_id in thread_ids:
+        snapshot = soc_graph.get_state({"configurable": {"thread_id": thread_id}})
+        state = snapshot.values or {}
+        alert = state.get("alert")
+        if not isinstance(alert, dict) or alert.get("alert_id") not in {"SOC-001", "SOC-LAB-001"}:
+            continue
+        status = state.get("analysis_status")
+        if status not in {"unverified", "human_approved", "human_rejected", "quarantined"}:
+            continue
+        items.append({
+            "thread_id": thread_id,
+            "alert_id": alert["alert_id"],
+            "priority": state.get("priority"),
+            "analysis_status": status,
+            "workflow_status": "awaiting_human_review" if snapshot.next == ("review_pending",) else "completed",
+            "requires_human_review": state.get("requires_human_review") is True,
+            "guardrail_blocked": state.get("guardrail_blocked") is True,
+            "action_executed": state.get("action_executed") is True,
+        })
+    return {"investigations": items}
+
+
+@app.get("/lab/remediation/proposals")
+def list_visible_lab_remediation_proposals(
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    return {"proposals": service.list_proposals(actor=_lab_actor(reviewer), limit=25)}
+
+
+@app.get("/lab/remediation/proposals/{proposal_id}/events")
+def list_visible_lab_remediation_events(
+    proposal_id: str,
+    response: Response,
+    reviewer: ReviewerContext = Depends(require_investigator),
+    service: LabRemediationService = Depends(get_lab_remediation_service),
+):
+    response.headers["Cache-Control"] = "no-store, private"
+    try:
+        _lab_proposal_for_actor(proposal_id, reviewer, service)
+        return {"proposal_id": proposal_id, "events": service.get_events(proposal_id)}
+    except (PermissionError, LabConflict, ValueError) as exc:
+        raise _lab_error(exc) from exc

@@ -20,7 +20,8 @@ class ReviewerContext:
 def resume_review(
     thread_id: str,
     decision: str,
-    reviewer: ReviewerContext
+    reviewer: ReviewerContext,
+    corrected_report: dict | None = None,
 ) -> dict:
 
     if not isinstance(reviewer, ReviewerContext):
@@ -50,7 +51,14 @@ def resume_review(
     if state.next != ("review_pending",):
         raise ValueError("No pending review for this thread")
 
+    if corrected_report is not None and decision != "approve":
+        raise ValueError("Corrections require explicit approval")
+
+    resume_payload = (
+        {"decision": "approve", "corrected_report": corrected_report}
+        if corrected_report is not None else decision
+    )
     return soc_graph.invoke(
-        Command(resume=decision),
+        Command(resume=resume_payload),
         config=config
     )

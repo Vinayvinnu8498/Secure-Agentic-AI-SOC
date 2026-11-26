@@ -476,6 +476,39 @@ body {
   .button {min-height:34px;}
 }
 
+
+/* UI V5 — Remediation workbench & protected correction editor */
+.rem-panel {margin-top:18px;scroll-margin-top:22px;background:#101f30;border-color:#365067}
+.rem-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.rem-card {min-width:0;background:#0b1929;border:1px solid #2d465d;border-radius:9px;padding:18px}
+.subhead {display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-bottom:16px}
+.subhead strong {font-size:13px;font-weight:750;color:#e7f0fa}
+.subhead p {font-size:11px;color:#93abc0;line-height:1.55;margin:4px 0 0}
+.rem-input-row {margin:12px 0 17px}
+.rem-kv {display:grid;grid-template-columns:minmax(92px,40%) minmax(0,1fr);gap:10px;border-top:1px solid #2c4156;padding-top:15px;font-size:11px}
+.rem-kv span {color:#95aabe}
+.rem-kv strong {font-weight:700;overflow-wrap:anywhere;color:#dbeaf9}
+.rem-message {background:#112438;border:1px solid #35526a;padding:12px 14px;border-radius:7px;white-space:pre-wrap}
+.correction-editor {margin-top:18px;padding:16px;border:1px solid #36536a;border-radius:8px;background:#0b192b}
+.correction-editor label {display:block;color:#bdd2e7;font-size:11px;font-weight:700;margin:13px 0 6px}
+.correction-editor textarea {width:100%;min-height:67px;resize:vertical;background:#071623;color:#e6f1ff;border:1px solid #354c62;border-radius:6px;font:12px/1.6 'Segoe UI',system-ui,sans-serif;padding:10px 12px}
+.correction-editor .edit-citation {font-size:10px;color:#83b4bc;margin:2px 0 8px}
+.correction-editor .action-row {align-items:stretch}
+@media(max-width:950px){.rem-grid{grid-template-columns:1fr}}
+
+/* Authenticated history and role connections — dashboard v5.2 */
+.workspace-history,.workspace-ledger{border:1px solid var(--border);border-radius:13px;background:rgba(8,26,41,.58);padding:19px;margin:18px 0}
+.workspace-heading{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.workspace-heading h3,.workspace-ledger h3{font-size:17px;margin:5px 0 0;color:var(--text)}
+.workspace-connect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.workspace-connect{min-width:0}
+.workspace-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.workspace-inline .input{flex:1 1 230px;min-width:120px}
+.workspace-lists{margin-top:12px}
+.workspace-lists .select{width:100%}
+.lab-action-ledger{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
+.lab-action-ledger li{padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:rgba(6,24,40,.52);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+@media(max-width:900px){.workspace-connect-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -489,10 +522,11 @@ body {
         <a href="#investigation"><span class="nav-symbol">⌕</span> Case investigation</a>
         <a href="#review"><span class="nav-symbol">◫</span> Analyst review</a>
         <a href="#copilot"><span class="nav-symbol">✧</span> AI copilot</a>
+        <a href="#remediation"><span class="nav-symbol">⛨</span> Lab remediation</a>
         <a href="#controls"><span class="nav-symbol">⬡</span> System status</a>
       </nav>
     </div>
-    <div class="sidebar-bottom"><span class="env-tag">LOCAL LAB · NO AUTO-ACTIONS</span><p>Synthetic scenarios and approved historical Windows-log replay. Not a production alert feed.</p><div class="version-note">SECURE ANALYST WORKSPACE · UI V4</div></div>
+    <div class="sidebar-bottom"><span class="env-tag">LOCAL LAB · APPROVED ACTIONS ONLY</span><p>Synthetic scenarios and approved historical Windows-log replay. Not a production alert feed.</p><div class="version-note">SECURE ANALYST WORKSPACE · UI V5</div></div>
   </aside>
 
   <div class="workspace">
@@ -605,17 +639,24 @@ body {
             <div id="review-empty" class="section-caption" style="margin:0 0 16px">Run an investigation that reaches <span class="mono">awaiting_human_review</span> to enable review.</div>
             <div id="review-active" hidden>
               <div class="field-label">Selected investigation</div><div class="field-value mono" id="review-thread" style="margin-bottom:15px">—</div>
-              <label class="form-label" for="review-token">Temporary analyst JWT</label>
+              <label class="form-label" for="review-token">Analyst JWT (optional when connected above)</label>
               <input id="review-token" class="input" type="password" placeholder="Paste reviewer JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
-              <p class="form-help">Paste before each preview or decision request; cleared immediately after use.</p>
+              <p class="form-help">Use a connected analyst role or paste a temporary JWT for this one request.</p>
               <div class="action-row" style="margin-top:13px"><button id="fetch-review" type="button" class="button">View protected AI report</button></div>
               <p id="review-message" class="status-text" role="status" aria-live="polite"></p>
             </div>
             <div id="review-preview" hidden>
               <div class="warning-note">AI-generated content is <b>unverified</b>. Evidence IDs indicate citations, not proof that every hypothesis is supported. Check assumptions before deciding.</div>
               <div id="report-sections" class="review-content"></div>
-              <div class="review-buttons"><button id="review-reject" class="button danger" type="button">Reject analysis</button><button id="review-approve" class="button" type="button">Approve after verification</button></div>
-              <p class="form-help">To decide, paste a valid JWT into the review field above again. Each decision is confirmed before submission.</p>
+              <div class="review-buttons"><button id="review-reject" class="button danger" type="button">Reject AI report</button><button id="review-approve" class="button" type="button">Approve original report</button></div>
+              <div id="correction-editor" class="correction-editor" hidden>
+                <div class="subhead"><div><strong>Analyst report correction</strong><p>Only SOC-001. Original evidence observations and MITRE candidates stay read-only.</p></div><span class="pill amber">Needs validation</span></div>
+                <div id="correction-hypotheses"></div>
+                <div id="correction-next-steps"></div>
+                <div class="action-row" style="margin-top:13px"><button id="validate-correction" type="button" class="button">Validate edited report</button><button id="approve-correction" type="button" class="button primary" disabled>Approve validated correction</button></div>
+                <p id="correction-status" class="status-text" role="status" aria-live="polite">Edit unsupported hypotheses, validate them, then separately approve.</p>
+              </div>
+              <p class="form-help">Each action requires an authenticated analyst (connected above, or a fresh JWT in this field). Validation alone does not approve the report or permit remediation.</p>
             </div>
             <div class="info-note" id="review-note">No report is loaded into the page until an authenticated reviewer explicitly requests its preview.</div>
           </section>
@@ -634,7 +675,55 @@ body {
           </section>
         </div>
       </div>
-      <footer class="footer">SECURE AGENTIC AI SOC <span>LOCAL LAB · SYNTHETIC + HISTORICAL REPLAY · HUMAN VERIFICATION REQUIRED · NO AUTOMATED REMEDIATION</span></footer>
+      <section class="panel panel-pad rem-panel" id="remediation" aria-labelledby="rem-heading">
+        <div class="section-title"><div><div class="section-overline">CONTROLLED RESPONSE</div><h2 id="rem-heading">Lab remediation workbench</h2></div><span class="pill amber" id="rem-status-pill">Not loaded</span></div>
+        <p class="section-caption">SOC-001 synthetic case only. All changes affect a local SQLite simulated account. Investigation approval, independent manager approval, and execution are separate operations.</p>
+        <div class="workspace-history" aria-label="Authenticated lab workspace">
+          <div class="workspace-heading"><div><div class="section-overline">LOCAL AUTHENTICATED WORKSPACE</div><h3>Connect roles &amp; open saved work</h3></div><span class="pill blue">IN-MEMORY TOKENS ONLY</span></div>
+          <p class="section-caption">Paste a locally issued JWT once per role. FastAPI verifies the identity; tokens stay only in this browser tab's memory and are cleared on refresh or Disconnect. This is lab authentication, not SSO or credential issuance.</p>
+          <div class="workspace-connect-grid">
+            <div class="workspace-connect"><label class="form-label" for="lab-analyst-session-input">Security analyst JWT</label><div class="workspace-inline"><input id="lab-analyst-session-input" class="input" type="password" placeholder="Locally issued analyst JWT" autocomplete="off"><button class="button small" type="button" id="lab-analyst-connect">Connect</button><button class="button small" type="button" id="lab-analyst-disconnect">Disconnect</button></div><p class="state-line" id="lab-analyst-session-status" role="status">Analyst not connected</p></div>
+            <div class="workspace-connect"><label class="form-label" for="lab-manager-session-input">Incident-manager JWT</label><div class="workspace-inline"><input id="lab-manager-session-input" class="input" type="password" placeholder="Locally issued manager JWT" autocomplete="off"><button class="button small" type="button" id="lab-manager-connect">Connect</button><button class="button small" type="button" id="lab-manager-disconnect">Disconnect</button></div><p class="state-line" id="lab-manager-session-status" role="status">Manager not connected</p></div>
+          </div>
+          <div class="workspace-connect-grid workspace-lists">
+            <div><label class="form-label" for="lab-investigation-list">My saved investigations (up to 25)</label><select class="select" id="lab-investigation-list"><option value="">Connect an analyst to load</option></select><button type="button" class="button small" id="lab-open-investigation" style="margin-top:9px">Open selected investigation</button></div>
+            <div><label class="form-label" for="lab-proposal-list">Authorized remediation proposals (up to 25)</label><select class="select" id="lab-proposal-list"><option value="">Connect a role to load</option></select><button type="button" class="button small" id="lab-open-proposal" style="margin-top:9px">Open selected proposal</button></div>
+          </div>
+          <div class="action-row" style="margin-top:12px"><button type="button" class="button small" id="lab-history-refresh">Refresh saved records</button><span class="state-line" id="lab-history-status" role="status">No authenticated history loaded</span></div>
+        </div>
+        <div class="rem-grid">
+          <div class="rem-card">
+            <div class="subhead"><div><strong>1 · Approved investigation &amp; proposal</strong><p>Use an existing approved SOC-001 thread, or approve one through Analyst review above.</p></div></div>
+            <label class="form-label" for="rem-thread">Approved SOC-001 thread ID</label>
+            <input class="input mono" type="text" id="rem-thread" placeholder="Approved investigation UUID" autocomplete="off" spellcheck="false">
+            <div class="action-row rem-input-row"><button class="button small" id="rem-use-latest" type="button">Use latest investigation</button><button class="button small" id="rem-check-approved" type="button">Verify approved thread</button></div>
+            <p id="rem-approved-state" class="state-line" aria-live="polite">No approved investigation verified in this browser session.</p>
+            <label class="form-label" for="rem-analyst-token">Analyst JWT · optional when connected above</label>
+            <input class="input" type="password" id="rem-analyst-token" placeholder="Temporary analyst JWT" autocomplete="off" spellcheck="false">
+            <div class="action-row rem-input-row"><button class="button" id="rem-target" type="button">Read lab target</button><button class="button primary" id="rem-propose" type="button" disabled>Propose disable action</button></div>
+            <div class="rem-kv"><span>Isolated target</span><strong class="mono">lab-account-001</strong><span>Reported state</span><strong id="rem-target-state">Not fetched</strong><span>State version</span><strong id="rem-target-version">—</strong></div>
+          </div>
+          <div class="rem-card">
+            <div class="subhead"><div><strong>2 · Manager approval &amp; authorized execution</strong><p>Every step requires a valid role-specific JWT. The UI does not issue credentials.</p></div></div>
+            <label class="form-label" for="rem-proposal-id">Proposal ID</label>
+            <input class="input mono" type="text" id="rem-proposal-id" placeholder="Proposal UUID, including prior approved proposals" autocomplete="off" spellcheck="false">
+            <div class="action-row rem-input-row"><button class="button small" id="rem-load-proposal" type="button">Load proposal</button><span id="rem-proposal-status" class="pill">Not loaded</span></div>
+            <div class="rem-kv"><span>Action</span><strong id="rem-action">—</strong><span>Requester</span><strong id="rem-requester">—</strong><span>Approver</span><strong id="rem-approver">—</strong><span>Expires</span><strong id="rem-expiry">—</strong></div>
+            <label class="form-label" for="rem-manager-token" style="margin-top:14px">Manager JWT · optional when connected above</label>
+            <input class="input" type="password" id="rem-manager-token" placeholder="Temporary incident-manager JWT" autocomplete="off" spellcheck="false">
+            <div class="action-row rem-input-row">
+              <button class="button" id="rem-manager-approve" type="button" disabled>Manager approve</button>
+              <button class="button danger" id="rem-manager-reject" type="button" disabled>Reject proposal</button>
+              <button class="button primary" id="rem-execute" type="button" disabled>Execute once</button>
+              <button class="button" id="rem-rollback" type="button" disabled>Rollback action</button>
+            </div>
+          </div>
+        </div>
+        <p id="rem-message" class="status-text rem-message" role="status" aria-live="polite">No lab action requested. Nothing has been changed by this page.</p>
+        <div class="workspace-ledger"><div class="section-overline">PERSISTED LAB ACTION HISTORY</div><h3>Proposal action ledger</h3><p class="form-help">Shown only for an authorized proposal; these are durable service events, not a complete security audit log.</p><ul id="lab-action-ledger" class="lab-action-ledger"><li>No proposal selected.</li></ul></div>
+        <div class="info-note" style="margin-top:12px">Only server-confirmed results appear here. A manager-role test identity is not a second human approver. This UI displays proposal metadata, not a complete backend audit ledger. Real Windows/cloud remediation is not connected.</div>
+      </section>
+      <footer class="footer">SECURE AGENTIC AI SOC <span>LOCAL LAB · HISTORICAL REPLAY + SYNTHETIC · HUMAN-APPROVED SIMULATED ACTIONS · NO PRODUCTION REMEDIATION</span></footer>
     </main>
   </div>
 </div>
@@ -663,6 +752,14 @@ let selectedCase = "SOC-LAB-001";
 let latestInvestigation = null;
 let reviewLoaded = false;
 let copilotBusy = false;
+let originalReviewReport = null;
+let correctedPreview = null;
+let verifiedRemediationThread = null;
+let currentRemediationProposal = null;
+let remBusy = false;
+// Role-specific bearer credentials are temporary, never persisted.
+const roleTokens = {analyst:null, manager:null};
+const savedWorkspace = {investigations:[], proposals:[]};
 const byId = id => document.getElementById(id);
 
 function setMessage(id, message, tone = "") {
@@ -689,17 +786,24 @@ function authError(status, context) {
 }
 function consumeToken(inputId) {
   const input = byId(inputId);
-  const token = input.value.trim();
+  const pasted = input.value.trim();
   input.value = "";
-  return token;
+  if (pasted) return pasted;
+  return inputId === "rem-manager-token" ? (roleTokens.manager || "") : (roleTokens.analyst || "");
 }
 async function authorizedFetch(url, token, options = {}) {
-  return fetch(url, {
+  const result = await fetch(url, {
     ...options,
     cache: "no-store",
     credentials: "omit",
     headers: { ...(options.headers || {}), "Authorization": "Bearer " + token }
   });
+  if (result.status === 401) {
+    for (const role of ["analyst", "manager"]) {
+      if (roleTokens[role] === token) disconnectRole(role, "JWT expired or invalid. Reconnect.");
+    }
+  }
+  return result;
 }
 async function checkHealth() {
   byId("api-status").textContent = "Checking backend…";
@@ -722,6 +826,7 @@ function selectCase(caseId) {
   const next = CASES[caseId];
   if (!next) return;
   selectedCase = caseId;
+
   document.querySelectorAll(".case-row").forEach(row => {
     const active = row.dataset.case === caseId;
     row.classList.toggle("selected", active);
@@ -740,6 +845,8 @@ function selectCase(caseId) {
 function resetCaseUI() {
   latestInvestigation = null;
   reviewLoaded = false;
+  originalReviewReport = null; correctedPreview = null;
+  byId("correction-editor").hidden = true;
   byId("soc-result-box").hidden = true;
   byId("review-active").hidden = true;
   byId("review-preview").hidden = true;
@@ -842,6 +949,9 @@ function makeReportSection(title) {
   return section;
 }
 function renderReviewPreview(rawAnalysis) {
+  correctedPreview = null;
+  originalReviewReport = null;
+  byId("correction-editor").hidden = true;
   const container = byId("report-sections"); container.replaceChildren();
   let analysis = rawAnalysis;
   if (typeof rawAnalysis === "string") { try { analysis = JSON.parse(rawAnalysis); } catch (_) { analysis = null; } }
@@ -860,6 +970,65 @@ function renderReviewPreview(rawAnalysis) {
     items.forEach(item => { const li = document.createElement("li"); li.textContent = String(item); ul.appendChild(li); });
     section.appendChild(ul);
   }
+  if (latestInvestigation?.alert_id === "SOC-001") {
+    originalReviewReport = JSON.parse(JSON.stringify(analysis));
+    buildCorrectionEditor();
+  }
+}
+function buildCorrectionEditor() {
+  if (!originalReviewReport) return;
+  const container = byId("correction-editor");
+  const hypotheses = byId("correction-hypotheses"), steps = byId("correction-next-steps");
+  hypotheses.replaceChildren(); steps.replaceChildren();
+  const addField = (parent, label, text, ids, listType, index) => {
+    const fieldLabel = document.createElement("label"); fieldLabel.textContent = label;
+    const input = document.createElement("textarea");
+    input.value = String(text); input.maxLength = 950; input.dataset.kind = listType;
+    input.dataset.index = String(index); input.setAttribute("aria-label", label);
+    parent.append(fieldLabel, input);
+    if (ids && ids.length) { const hint = document.createElement("div"); hint.className="edit-citation";
+      hint.textContent = "Preserved citations: " + ids.join(", "); parent.append(hint); }
+    input.addEventListener("input", () => {
+      correctedPreview = null; byId("approve-correction").disabled = true;
+      byId("review-approve").disabled = false;
+      setMessage("correction-status", "Edits changed; validate before approval.", "warn");
+    });
+  };
+  originalReviewReport.hypotheses.forEach((item,i)=>addField(hypotheses, "Hypothesis " + (i+1),item.text,item.evidence_ids,"hypotheses",i));
+  originalReviewReport.next_steps.forEach((item,i)=>addField(steps,"Analyst next step " + (i+1),item,[],"next_steps",i));
+  container.hidden = false;
+  setMessage("correction-status", "Correct unsupported explanations, then validate. Nothing has been approved.");
+}
+function correctionCandidate() {
+  if (!originalReviewReport) throw new Error("No report loaded");
+  const candidate = JSON.parse(JSON.stringify(originalReviewReport));
+  for (const input of byId("correction-editor").querySelectorAll("textarea")) {
+    const value = input.value.trim();
+    if (!value) throw new Error("A hypothesis or next step is empty");
+    const index = Number(input.dataset.index);
+    if (input.dataset.kind === "hypotheses") candidate.hypotheses[index].text = value;
+    else candidate.next_steps[index] = value;
+  }
+  return candidate;
+}
+async function validateCorrection() {
+  if (!latestInvestigation || !reviewLoaded || latestInvestigation.alert_id !== "SOC-001") return;
+  const token = consumeToken("review-token");
+  if (!token) { setMessage("correction-status", "Paste a fresh analyst JWT in the review field.", "warn"); return; }
+  const button = byId("validate-correction"); button.disabled = true;
+  correctedPreview = null; byId("approve-correction").disabled = true;
+  try {
+    const candidate = correctionCandidate();
+    const r = await authorizedFetch("/alerts/agent/review/" + encodeURIComponent(latestInvestigation.investigation_id) + "/validate-correction", token, {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({corrected_report:candidate})});
+    if (!r.ok) { setMessage("correction-status", authError(r.status,"Correction validation failed"),"bad"); return; }
+    const data = await r.json();
+    if (data.thread_id !== latestInvestigation.investigation_id || data.status !== "validated_not_approved" || data.action_executed !== false || !/^[a-f0-9]{64}$/.test(data.original_sha256) || !data.corrected_report) throw new Error("Invalid correction validation response");
+    correctedPreview = {original_sha256:data.original_sha256,corrected_report:data.corrected_report};
+    byId("approve-correction").disabled = false;
+    byId("review-approve").disabled = true;
+    setMessage("correction-status","Server validated the edited report. It is NOT approved. Explicit approval is still required.","ok");
+  } catch (e) { setMessage("correction-status", "Correction could not be validated: " + (e.message || "Invalid response"), "bad"); }
+  finally { button.disabled = false; }
 }
 async function fetchReview() {
   if (!latestInvestigation || latestInvestigation.workflow_status !== "awaiting_human_review") return;
@@ -884,16 +1053,17 @@ async function fetchReview() {
   } catch (_) { setMessage("review-message", "Could not safely display the review preview.", "bad"); }
   finally { button.disabled = false; }
 }
-async function submitReview(decision) {
+async function submitReview(decision, useCorrection = false) {
   if (!reviewLoaded || !latestInvestigation || latestInvestigation.workflow_status !== "awaiting_human_review") return;
+  if (useCorrection && (!correctedPreview || latestInvestigation.alert_id !== "SOC-001")) return;
   // A confirmation dialog is not a successful server-side review. Require
   // a fresh credential before asking the analyst to confirm the action.
-  if (!tidy(byId("review-token").value)) {
-    setMessage("review-message", "Paste a fresh reviewer JWT before submitting your decision.", "warn");
+  if (!tidy(byId("review-token").value) && !roleTokens.analyst) {
+    setMessage("review-message", "Connect an analyst or paste a reviewer JWT before submitting your decision.", "warn");
     byId("review-token").focus();
     return;
   }
-  const message = decision === "approve" ? "Approve this AI analysis? Only proceed if you independently verified the evidence and hypotheses." : "Reject this unverified AI analysis?";
+  const message = useCorrection ? "Approve the server-validated corrected SOC-001 report? This does not approve remediation." : decision === "approve" ? "Approve the original AI analysis as written? Only proceed if you independently verified every hypothesis. This is NOT remediation approval." : "Reject this unverified AI analysis?";
   if (!window.confirm(message)) return;
   const token = consumeToken("review-token");
   if (!token) { setMessage("review-message", "Paste a fresh reviewer JWT before submitting your decision.", "warn"); return; }
@@ -901,7 +1071,7 @@ async function submitReview(decision) {
   setMessage("review-message", "Submitting analyst decision…");
   try {
     const response = await authorizedFetch("/alerts/agent/review/" + encodeURIComponent(latestInvestigation.investigation_id), token, {
-      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision})
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(useCorrection ? {decision,original_sha256:correctedPreview.original_sha256,corrected_report:correctedPreview.corrected_report} : {decision})
     });
     if (!response.ok) { setMessage("review-message", authError(response.status, "Review decision failed"), "bad"); return; }
     const data = await response.json();
@@ -927,8 +1097,15 @@ async function submitReview(decision) {
     ].join("\n"), "ok");
     byId("review-note").textContent = "The authenticated review decision was accepted by the server. This page does not show a full audit log.";
     byId("review-preview").hidden = true;
+    correctedPreview = null; originalReviewReport = null;
     byId("fetch-review").disabled = true;
     reviewLoaded = false;
+    if (decision === "approve" && latestInvestigation.alert_id === "SOC-001") {
+      byId("rem-thread").value = latestInvestigation.investigation_id;
+      verifiedRemediationThread = null;
+      byId("rem-propose").disabled = true;
+      byId("rem-approved-state").textContent = "Report approved. Verify approved investigation using analyst JWT before proposing.";
+    }
     addCopilotMessage("The analyst " + (decision === "approve" ? "approved" : "rejected") + " the " + latestInvestigation.alert_id + " analysis. No containment action executed.", "assistant");
   } catch (_) { setMessage("review-message", "Review request failed or returned an unexpected response. Confirm state before retrying.", "bad"); }
   finally { if (latestInvestigation?.workflow_status === "awaiting_human_review") { approve.disabled = false; reject.disabled = false; } }
@@ -983,6 +1160,245 @@ async function sendCopilotQuestion(question) {
   } catch (_) { addCopilotMessage("Copilot request failed. Check backend connectivity and the local Ollama service.", "assistant"); }
   finally { copilotBusy = false; button.disabled = false; }
 }
+
+// Lab response integration — no credential or action data is persisted by the browser.
+const LAB_TARGET = "lab-account-001";
+const isUUID = value => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+const remInput = (id) => tidy(byId(id).value);
+function remMessage(message, tone="") { setMessage("rem-message", message, tone); }
+function resetProposalUI() {
+  currentRemediationProposal = null;
+  byId("rem-proposal-status").textContent = "Not loaded";
+  for(const [id,val] of [["rem-action","—"],["rem-requester","—"],["rem-approver","—"],["rem-expiry","—"]]) byId(id).textContent=val;
+  updateRemediationButtons();
+}
+function updateRemediationButtons() {
+  const p = currentRemediationProposal, status = p?.status || "";
+  const notExpired = !!p && Number.isFinite(p.expires_at) && Date.now()/1000 < p.expires_at;
+  byId("rem-propose").disabled = remBusy || !verifiedRemediationThread || !isUUID(remInput("rem-thread")) || verifiedRemediationThread !== remInput("rem-thread");
+  byId("rem-manager-approve").disabled = remBusy || status !== "proposed" || !notExpired;
+  byId("rem-manager-reject").disabled = remBusy || status !== "proposed" || !notExpired;
+  byId("rem-execute").disabled = remBusy || status !== "approved" || !notExpired;
+  byId("rem-rollback").disabled = remBusy || status !== "executed";
+}
+function showProposal(p) {
+  if (!p || !isUUID(p.proposal_id) || p.case_id !== "SOC-001" || p.action_name !== "disable_lab_account" || p.target_id !== LAB_TARGET) throw new Error("Unexpected proposal contract");
+  currentRemediationProposal = p;
+  byId("rem-proposal-id").value = p.proposal_id;
+  setPill("rem-proposal-status",p.status,p.status === "executed"?"amber":p.status==="rolled_back"?"teal":"blue");
+  setPill("rem-status-pill", p.status, p.status==="rolled_back"?"teal":"amber");
+  byId("rem-action").textContent = p.action_name;
+  byId("rem-requester").textContent = p.requested_by || "—";
+  byId("rem-approver").textContent = p.approved_by || "Pending";
+  byId("rem-expiry").textContent = Number.isFinite(p.expires_at) ? new Date(p.expires_at*1000).toLocaleString() : "—";
+  updateRemediationButtons();
+}
+function showTarget(data) {
+  if (!data || data.target_id !== LAB_TARGET || !["active","disabled"].includes(data.status) || !Number.isSafeInteger(data.version)) throw new Error("Unexpected lab target contract");
+  byId("rem-target-state").textContent = data.status;
+  byId("rem-target-version").textContent = String(data.version);
+}
+async function targetUsing(token) {
+  const response = await authorizedFetch("/lab/remediation/target",token);
+  if(!response.ok) throw new Error(authError(response.status,"Lab target query failed"));
+  showTarget(await response.json());
+}
+function remUseLatest() {
+  if (latestInvestigation?.alert_id !== "SOC-001") {
+    remMessage("Latest investigation is not SOC-001. Paste the approved SOC-001 thread ID.","warn"); return;
+  }
+  byId("rem-thread").value = latestInvestigation.investigation_id;
+  verifiedRemediationThread = null;
+  byId("rem-approved-state").textContent = "Thread selected. Verify approval with analyst JWT.";
+  updateRemediationButtons();
+}
+async function remOperation(kind) {
+  if(remBusy) return;
+  const analystKinds = new Set(["verify","target","propose","load","execute"]);
+  const needsManager = new Set(["approve","reject","rollback"]);
+  const useManager = needsManager.has(kind) || (kind === "load" && !roleTokens.analyst && !!roleTokens.manager);
+  const token = consumeToken(useManager ? "rem-manager-token" : "rem-analyst-token");
+  if (!token) { remMessage("Enter a fresh " + (useManager ? "incident-manager" : "analyst") + " JWT for this request.","warn"); return; }
+  remBusy = true; updateRemediationButtons();
+  remMessage("Requesting authenticated " + kind + " operation…");
+  try {
+    const thread = remInput("rem-thread");
+    if (kind === "verify") {
+      if (!isUUID(thread)) throw new Error("Valid approved SOC-001 thread UUID required");
+      verifiedRemediationThread = null;
+      const r = await authorizedFetch("/copilot/investigations/"+encodeURIComponent(thread),token);
+      if (!r.ok) throw new Error(authError(r.status,"Approved investigation verification failed"));
+      const data = await r.json();
+      if (data.thread_id !== thread || data.alert_id !== "SOC-001" || data.analysis_status !== "human_approved" || data.action_executed !== false) throw new Error("Not an approved SOC-001 investigation");
+      verifiedRemediationThread = thread;
+      byId("rem-approved-state").textContent = "Verified: human-approved SOC-001. No action executed by report review.";
+      await targetUsing(token);
+      remMessage("Approved synthetic investigation verified. Proposal may now be created.","ok");
+      return;
+    }
+    if (kind === "target") { await targetUsing(token); remMessage("Lab target state retrieved from authenticated API.","ok"); return; }
+    const pid = remInput("rem-proposal-id");
+    let path, method="POST", body;
+    if (kind === "propose") {
+      if (!isUUID(thread) || verifiedRemediationThread !== thread) throw new Error("Verify an approved SOC-001 investigation first");
+      if (!globalThis.crypto?.randomUUID) throw new Error("Browser cannot generate a secure request ID");
+      path="/lab/remediation/proposals";
+      body={case_id:"SOC-001",thread_id:thread,action_name:"disable_lab_account",target_id:LAB_TARGET,request_id:crypto.randomUUID()};
+      if(!window.confirm("Create a proposal to DISABLE a SIMULATED account? No action will execute now.")) return;
+    } else {
+      if (!isUUID(pid)) throw new Error("Valid proposal UUID required");
+      path="/lab/remediation/proposals/"+encodeURIComponent(pid);
+      if(kind==="load") method="GET";
+      else if(kind==="approve" || kind==="reject") {
+        if (!currentRemediationProposal || currentRemediationProposal.proposal_id !== pid || currentRemediationProposal.status !== "proposed") throw new Error("Load a pending proposal first");
+        if (!window.confirm("Manager " + kind.toUpperCase() + " of exact proposal " + pid + "? No account state changes at approval.")) return;
+        path += "/decision"; body={decision:kind};
+      } else if(kind==="execute") {
+        if(currentRemediationProposal?.status!=="approved" || currentRemediationProposal.proposal_id !== pid) throw new Error("Load an approved proposal first");
+        if(!window.confirm("EXECUTE approved simulated account disable now? This changes local SQLite lab state.")) return;
+        path += "/execute";
+      } else if(kind==="rollback") {
+        if(currentRemediationProposal?.status!=="executed" || currentRemediationProposal.proposal_id !== pid) throw new Error("Load an executed proposal first");
+        if(!window.confirm("ROLL BACK this specific simulated account disable?")) return;
+        path += "/rollback";
+      }
+    }
+    const options = {method};
+    if(body) {options.headers={"Content-Type":"application/json"};options.body=JSON.stringify(body);}
+    const response=await authorizedFetch(path,token,options);
+    if(!response.ok) throw new Error(authError(response.status,"Lab " + kind + " denied"));
+    const result=await response.json();
+    showProposal(result);
+    if (kind === "execute" && (result.status !== "executed" || result.verified_status !== "disabled")) throw new Error("Execution verification failed; inspect backend state");
+    if (kind === "rollback" && (result.status !== "rolled_back" || result.verified_status !== "active")) throw new Error("Rollback verification failed; inspect backend state");
+    await targetUsing(token);
+    await loadActionLedger(result.proposal_id,token);
+    remMessage("Backend confirmed " + (kind==="propose"?"proposal created":kind==="load"?"proposal loaded":kind==="execute"?"simulated execution and state verification":kind==="rollback"?"simulated rollback and state verification":"manager decision") + ". No real account was modified.","ok");
+  } catch(e) {remMessage(e.message || "Action failed. Verify backend state before retrying.","bad");}
+  finally {remBusy=false;updateRemediationButtons();}
+}
+
+// This isn't an identity provider: it verifies caller-supplied JWTs with FastAPI.
+function disconnectRole(role, message="Disconnected") {
+  roleTokens[role] = null;
+  byId("lab-"+role+"-session-input").value = "";
+  byId("lab-"+role+"-session-status").textContent = message;
+  if (role === "analyst") {
+    savedWorkspace.investigations = [];
+    verifiedRemediationThread = null;
+    renderWorkspaceChoices("investigations");
+    updateRemediationButtons();
+  }
+  if (!roleTokens.analyst && !roleTokens.manager) {
+    savedWorkspace.proposals=[];
+    renderWorkspaceChoices("proposals");
+  }
+}
+async function connectRole(role) {
+  const field = byId("lab-"+role+"-session-input");
+  const token = field.value.trim(); field.value="";
+  if (!token) {byId("lab-"+role+"-session-status").textContent="Enter a locally issued JWT first.";return;}
+  try {
+    const r = await authorizedFetch("/lab/workspace/session",token);
+    if (!r.ok) throw new Error(authError(r.status,"Authentication failed"));
+    const result=await r.json();
+    if (result.role !== (role === "analyst" ? "security_analyst" : "incident_manager") || !result.user_id) {
+      throw new Error("JWT role does not match the requested session");
+    }
+    roleTokens[role]=token;
+    byId("lab-"+role+"-session-status").textContent="Connected as " + result.user_id + " (" + result.role + ")";
+    await refreshWorkspaceHistory();
+  } catch(e) {
+    disconnectRole(role, e.message || "Authentication failed");
+  }
+}
+function renderWorkspaceChoices(kind) {
+  const list = byId(kind === "investigations" ? "lab-investigation-list" : "lab-proposal-list");
+  const current=list.value;
+  list.replaceChildren();
+  const records=savedWorkspace[kind];
+  const placeholder=new Option(records.length ? "Select a saved record" : "No available records", "");
+  list.add(placeholder);
+  for (const item of records) {
+    const id=kind === "investigations" ? item.thread_id : item.proposal_id;
+    const text=kind === "investigations"
+      ? (item.alert_id+" · "+item.analysis_status+" · "+id.slice(0,8))
+      : (item.status+" · "+item.target_id+" · "+id.slice(0,8));
+    list.add(new Option(text,id));
+  }
+  if (records.some(item=>(kind === "investigations" ? item.thread_id : item.proposal_id)===current)) list.value=current;
+}
+async function refreshWorkspaceHistory() {
+  byId("lab-history-status").textContent="Loading authorized records…";
+  let failed=0;
+  const analyst=roleTokens.analyst || roleTokens.manager;
+  const proposalsToken=roleTokens.manager || roleTokens.analyst;
+  if (analyst) {
+    try {
+      const r=await authorizedFetch("/lab/workspace/investigations",analyst);
+      if(!r.ok) throw new Error(authError(r.status,"Investigation history"));
+      const payload=await r.json();
+      if (!Array.isArray(payload.investigations)) throw new Error("Invalid investigation history response");
+      savedWorkspace.investigations=payload.investigations.filter(x=>isUUID(x.thread_id) && ["SOC-001","SOC-LAB-001"].includes(x.alert_id));
+      renderWorkspaceChoices("investigations");
+    } catch(e) {failed++;byId("lab-history-status").textContent=e.message;}
+  }
+  if (proposalsToken) {
+    try {
+      const r=await authorizedFetch("/lab/remediation/proposals",proposalsToken);
+      if(!r.ok) throw new Error(authError(r.status,"Remediation history"));
+      const payload=await r.json();
+      if (!Array.isArray(payload.proposals)) throw new Error("Invalid remediation history response");
+      savedWorkspace.proposals=payload.proposals.filter(x=>isUUID(x.proposal_id) && x.case_id==="SOC-001" && x.target_id===LAB_TARGET);
+      renderWorkspaceChoices("proposals");
+    } catch(e) {failed++;byId("lab-history-status").textContent=e.message;}
+  }
+  if (!analyst && !proposalsToken) {byId("lab-history-status").textContent="Connect a role to load existing records.";return;}
+  if (!failed) byId("lab-history-status").textContent=savedWorkspace.investigations.length+" owned investigations · "+savedWorkspace.proposals.length+" visible proposals";
+}
+function openSavedInvestigation() {
+  const id=byId("lab-investigation-list").value;
+  const entry=savedWorkspace.investigations.find(x=>x.thread_id===id);
+  if (!entry) {byId("lab-history-status").textContent="Select an investigation first.";return;}
+  selectCase(entry.alert_id);
+  resetCaseUI();
+  renderInvestigation(entry,false);
+  if (entry.alert_id==="SOC-001" && entry.analysis_status==="human_approved") {
+    byId("rem-thread").value=id;
+    verifiedRemediationThread=null;
+    byId("rem-approved-state").textContent="Saved approved thread selected. Verify eligibility with FastAPI before proposing.";
+    updateRemediationButtons();
+  }
+  byId("lab-history-status").textContent="Loaded saved investigation status. Protected report contents remain server-gated.";
+}
+async function loadActionLedger(pid,token) {
+  const ul=byId("lab-action-ledger"); ul.replaceChildren();
+  const response=await authorizedFetch("/lab/remediation/proposals/"+encodeURIComponent(pid)+"/events",token);
+  if(!response.ok) {ul.appendChild(Object.assign(document.createElement("li"),{textContent:authError(response.status,"Ledger unavailable")}));return;}
+  const data=await response.json();
+  if (!Array.isArray(data.events)) throw new Error("Invalid action ledger");
+  if (!data.events.length) {ul.appendChild(Object.assign(document.createElement("li"),{textContent:"No ledger events found"}));return;}
+  for(const ev of data.events) {
+    const li=document.createElement("li");
+    const text=document.createElement("strong");text.textContent=ev.event_type;
+    const meta=document.createElement("span");meta.textContent=(ev.actor_id || "Unknown actor")+" · version "+(ev.target_version ?? "—");
+    li.append(text,meta); ul.appendChild(li);
+  }
+}
+async function openSavedProposal() {
+  const pid=byId("lab-proposal-list").value;
+  if(!isUUID(pid)) {byId("lab-history-status").textContent="Select a proposal first.";return;}
+  const token=roleTokens.manager || roleTokens.analyst;
+  if(!token) {byId("lab-history-status").textContent="Connect a role before opening a proposal.";return;}
+  try {
+    const r=await authorizedFetch("/lab/remediation/proposals/"+encodeURIComponent(pid),token);
+    if(!r.ok) throw new Error(authError(r.status,"Proposal lookup failed"));
+    showProposal(await r.json());
+    await targetUsing(token);
+    await loadActionLedger(pid,token);
+    byId("lab-history-status").textContent="Proposal loaded from SQLite. No state-changing operation submitted.";
+  } catch(e) {byId("lab-history-status").textContent=e.message || "Could not load proposal";}
+}
 document.querySelectorAll(".case-row").forEach(row => {
   row.addEventListener("click", () => selectCase(row.dataset.case));
   row.addEventListener("keydown", event => {
@@ -1000,9 +1416,29 @@ byId("copy-thread").addEventListener("click", async () => {
 byId("fetch-review").addEventListener("click", fetchReview);
 byId("review-reject").addEventListener("click", () => submitReview("reject"));
 byId("review-approve").addEventListener("click", () => submitReview("approve"));
+byId("validate-correction").addEventListener("click",validateCorrection);
+byId("approve-correction").addEventListener("click",()=>submitReview("approve",true));
+byId("rem-use-latest").addEventListener("click",remUseLatest);
+byId("rem-check-approved").addEventListener("click",()=>remOperation("verify"));
+byId("rem-target").addEventListener("click",()=>remOperation("target"));
+byId("rem-propose").addEventListener("click",()=>remOperation("propose"));
+byId("rem-load-proposal").addEventListener("click",()=>remOperation("load"));
+byId("rem-manager-approve").addEventListener("click",()=>remOperation("approve"));
+byId("rem-manager-reject").addEventListener("click",()=>remOperation("reject"));
+byId("rem-execute").addEventListener("click",()=>remOperation("execute"));
+byId("rem-rollback").addEventListener("click",()=>remOperation("rollback"));
+byId("rem-thread").addEventListener("input",()=>{verifiedRemediationThread=null;updateRemediationButtons();byId("rem-approved-state").textContent="Thread changed. Reverify approval.";});
+byId("rem-proposal-id").addEventListener("input",()=>{if(currentRemediationProposal?.proposal_id!==remInput("rem-proposal-id"))resetProposalUI();});
 byId("copilot-mode").addEventListener("change", () => { byId("copilot-approved-fields").hidden = byId("copilot-mode").value !== "approved"; byId("copilot-ask-token").value = ""; });
 byId("copilot-form").addEventListener("submit", ev => { ev.preventDefault(); const input=byId("copilot-question"); const q=input.value; input.value=""; sendCopilotQuestion(q); });
 document.querySelectorAll(".suggestion-button").forEach(button => button.addEventListener("click", () => sendCopilotQuestion(button.dataset.question || "")));
+for (const role of ["analyst", "manager"]) {
+  byId("lab-"+role+"-connect").addEventListener("click",()=>connectRole(role));
+  byId("lab-"+role+"-disconnect").addEventListener("click",()=>disconnectRole(role));
+}
+byId("lab-history-refresh").addEventListener("click",refreshWorkspaceHistory);
+byId("lab-open-investigation").addEventListener("click",openSavedInvestigation);
+byId("lab-open-proposal").addEventListener("click",openSavedProposal);
 checkHealth();
 </script>
 </body>
