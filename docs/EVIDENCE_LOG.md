@@ -33,3 +33,272 @@ Warning: pytest cache write permission denied.
 Secret pattern scan: exit code 1, no matches.
 Scope: Existing local development environment.
 Limitation: Clean installation and comprehensive secret scanning remain unverified.
+
+## E-P1-002 - Baseline Commit
+
+Date: 2026-11-26
+
+- Commit: 3e1304d
+- Branch: milestone-207-unified-evidence
+- Message: P1: Consolidate verified SOC platform baseline
+- Clean working tree observed before P2 implementation.
+- Clean installation and comprehensive secret scanning remain open.
+
+## E-P2-001 - Live Agentic Baseline
+
+Date: 2026-11-26
+Alert: SOC-001
+Thread: 7142d2f4-a7d0-4c7c-a35e-a853ad0202a1
+
+Configuration:
+- Evidence mode: enabled.
+- Agentic mode: enabled.
+- MCP preflight: disabled.
+
+Observed:
+- Three evidence categories selected.
+- Five evidence records collected.
+- Maximum investigation limit respected.
+- Mandatory human review preserved.
+- No automatic remediation executed.
+
+Limitations:
+- Evidence retrieval used the direct Python gateway.
+- Adaptive decision-making was not conclusively demonstrated.
+- Report contained unsupported semantic inferences.
+
+## E-P2-002 - Authenticated MCP Server
+
+Date: 2026-11-26
+
+Implementation:
+- Added lookup_evidence_category MCP tool.
+- Restricted retrieval to SOC-001.
+- Approved categories: authentication, device, file.
+- Preserved JWT authentication, role authorization,
+  strict argument validation and existing evidence gateway.
+
+Verification:
+- Targeted suite: 21 passed.
+- Failed: 0.
+- Warnings: 1.
+- Duration: 2.33 seconds.
+
+Verified:
+- Exact MCP tool inventory.
+- Authenticated category retrieval.
+- Unauthenticated execution denial.
+- Invalid category and alert rejection.
+- Role, actor and path argument injection rejection.
+- Underlying gateway audit logging.
+
+Scope:
+Real MCP HTTP application using in-memory transport.
+
+## E-P2-003 - MCP Client Validation
+
+Date: 2026-11-26
+
+Verification:
+- Client adapter suite: 39 passed.
+- Failed: 0.
+- Warnings: 1.
+- Duration: 2.23 seconds.
+
+Verified:
+- Authenticated category retrieval.
+- Strict request and response validation.
+- Alert and case identity checks.
+- Category consistency.
+- Duplicate and missing record rejection.
+- Evidence content and timestamp reconciliation.
+- Unauthorized action status rejection.
+- No credential leakage detected in tested output.
+
+Limitations:
+Consistency validation does not independently establish
+evidence provenance or authenticity.
+
+## E-P2-004 - Secure Execution and Graph Integration
+
+Date: 2026-11-26
+
+Executed regression suites:
+- Secure MCP execution and client tests:
+  50 passed in 2.62 seconds.
+- LangGraph integration regression tests:
+  45 passed in 4.26 seconds.
+
+Implementation:
+- Asynchronous MCP category lookup.
+- Deterministic routing.
+- Direct gateway bypass prevention in agentic MCP mode.
+- Fail-closed quarantine.
+- Investigation-correlated audit events.
+
+Targeted regression suites overlap.
+Their counts must not be combined into a unique test total.
+
+## E-P2-005 - Live Integration Defect and Resolution
+
+Date: 2026-11-26
+Failed investigation:
+ea434ad3-cb37-426b-91c8-0bdbe83c2d4f
+
+Observed:
+- API authentication succeeded.
+- Ollama selected authentication.
+- Investigation quarantined before evidence collection.
+- No remediation executed.
+
+Root cause:
+New MCP audit event names were absent from the existing
+audit event allowlist.
+
+Exception:
+ValueError: Unsupported audit event type
+
+Resolution:
+Registered:
+- investigation_mcp_category_retrieved
+- investigation_mcp_category_denied
+
+Verification:
+- 70 targeted tests passed.
+- Failed: 0.
+- Warnings: 1.
+- Duration: 3.28 seconds.
+
+Audit validation and fail-closed handling were preserved.
+Authentication changes were not required to resolve the defect.
+
+## E-P2-006 - Successful Live Authenticated MCP Investigation
+
+Date: 2026-11-26
+Alert: SOC-001
+Case: CASE-001
+Thread: 8eefbb4d-c67e-4178-87f6-0e07e15c0e72
+
+Runtime:
+- FastAPI: localhost port 8765.
+- MCP HTTP: localhost port 8766.
+- Ollama local model: llama3.2:1b.
+
+Evidence retrieval:
+1. Authentication: EV-001, EV-002, EV-003.
+2. Device: EV-004.
+3. File: EV-005.
+
+Correlated audit evidence:
+- Three investigation_plan_selected events.
+- Three investigation_mcp_category_retrieved events.
+- One investigation_plan_completed event.
+- One human_review_requested event.
+
+Observed results:
+- Planner steps: 3.
+- Evidence records: 5.
+- Successful category retrievals: 3 of 3.
+- Guardrail blocked: false.
+- Analysis status: unverified.
+- Workflow: awaiting_human_review.
+- Action executed: false.
+
+Observed UTC timestamps:
+- Investigation start: 20:13:10.811177.
+- Planning complete: 20:13:28.376330.
+- Human review requested: 20:14:30.373673.
+
+Measured durations:
+- Planning and retrieval: 17.565153 seconds.
+- Total investigation: 79.562496 seconds.
+- Authentication selection-to-retrieval: 25.812 ms.
+- Device selection-to-retrieval: 53.278 ms.
+- File selection-to-retrieval: 36.296 ms.
+
+Timing values are derived from application audit timestamps.
+They are not isolated MCP network latency benchmarks.
+
+Limitations:
+- Single synthetic investigation.
+- No live production data connectors.
+- Sequential retrieval does not conclusively establish adaptation.
+- Deterministic evidence sufficiency policy remains pending.
+- Early termination remains unverified.
+- Final report semantic accuracy requires evaluation.
+- Server-side thread correlation and broader integrated security
+  testing remain pending.
+
+P2.3 integration accepted based on observed runtime evidence.
+P2 remains incomplete.
+
+## E-P2-007 - Outstanding Verification
+
+- Full regression suite after P2 modifications.
+- Controlled adaptive planning scenarios.
+- Premature finish handling.
+- Sufficient-evidence early termination.
+- Hard-limit termination with unresolved gaps.
+- MCP failure without direct retrieval fallback.
+- Evidence manipulation and prompt injection across the
+  integrated investigation.
+- Final evidence-backed report review.
+- Reviewed P2 commit.
+
+Repeated pytest cache write permission warnings remain
+non-blocking for the executed test suites.
+
+## E-P2-008 - Deterministic termination and planner comparison
+
+Date: 2026-11-26. Thread `3d5bdb26-a618-40cd-8458-0af08b2f8e29`.
+- Three categories, five events; hard_limit_sufficient; pending human review; no action executed.
+- Planner regression: 35 passed after sufficiency policy changes; 39 passed in 3.32 seconds after single-field decision interface.
+- Controlled direct-client scenarios A (failed logins only), B (successful login), C (device context): original 1B and 3B models both selected device/device/file. Simplified 1B interface returned finish/finish/finish (6.073/2.602/2.436 seconds). B was premature under policy. No independent adaptation demonstrated. Retained 1B; no general latency or accuracy benchmark claimed.
+- Deterministic graph remains authoritative. Specific live policy override not conclusively identified in audit records.
+
+## E-P2-009 - Live early termination and citation defect
+
+Thread `18d2f8fa-d523-425e-bd7b-a82f78c18e4d`.
+- Device then authentication; four evidence records; sufficient_evidence; two steps.
+- Planning start-to-completion approximately 7.109 seconds from audit timestamps.
+- Quarantined due to unknown evidence ID T1110 (MITRE technique identifier used as evidence ID).
+- Dynamic generation schema separates collected evidence IDs from MITRE candidates. Independent integrity checks preserved.
+- Targeted regression: 69 passed in 3.03 seconds.
+- Direct local Ollama replay of same four events: four exact observations, zero unknown IDs or mismatches; automatic checks initially passed despite four unsupported definitive compromise hypotheses.
+
+## E-P2-010 - Bounded semantic safety
+
+- Added narrow pattern-based detection of definitive unsupported compromise claims using existing quarantine diagnostics.
+- Full local regression: 344 passed in 9.56 seconds, cache provider disabled.
+- Direct Ollama replay: same four unsafe hypotheses, detection improved from 0/4 to 4/4. This is a single-case comparison, not general recall.
+- Live API thread `43a8f0bd-a180-4401-8d11-85ea830bc453`: two categories, four unverified claims, zero unknown IDs/mismatches; quarantined; no action executed.
+- Six selected test files collected 16 scenarios already included in the regression suite. Reviewed three test implementations: four unsafe MCP requests rejected over in-memory ASGI; evidence injection blocked before Ollama in standalone baseline; real MCP application and JWT/tool gateway integration with in-memory transport and mocked AI. No separate live network attack campaign claimed.
+
+## E-P2-011 - Live trace and diagnostics
+
+Thread `997b3964-151e-4723-a78d-c602ae634941`.
+- Authentication then device, four records, two steps; sufficient_evidence; coverage sufficient, successful login and post-login context observed, no needed categories.
+- Two unverified claims flagged; zero unknown evidence IDs, mismatches or invalid MITRE candidates; quarantined; action_executed false.
+- Existing reason code UNVERIFIED_OBSERVED_FACTS retained with label "Unverified evidence claims (facts or hypotheses)".
+- Full local regression: 345 passed, zero failed, 9.29 seconds, cache provider disabled.
+
+## E-P2-012 - Human-corrected agentic investigation and Copilot
+
+Thread `3d5bdb26-a618-40cd-8458-0af08b2f8e29` (earlier P2.4 run reused).
+- Authenticated workspace history returned nine owned investigations: five quarantined, three pending, one approved at that point.
+- Pending report contained five exact observations and three hypotheses, two with unsupported MFA/account-age inferences.
+- Analyst correction retained all five observations, replaced hypotheses with cautious evidence-linked assessment, and preserved known gaps. Validation returned validated_not_approved and original SHA-256 `c3b41770ce17d92d88508f6d0458326e254af95c7a61db1af635ea6833f57149`.
+- Explicit approval returned human_approved/completed, requires_human_review false, action_executed false. Approved report retrieval returned corrected content.
+- Live Copilot answer preserved uncertainty about compromise, MFA, IP reputation, ownership and exfiltration. Device omitted; answer repetitive; model_output_verified false; action_executed false.
+- Twelve correlated audit records (UTC): start 21:12:59.633214; three plan selections and three MCP retrievals; plan complete 21:13:09.254008; review requested 21:14:14.030415; correction pending 21:45:21.339265; correction success 21:45:46.456745; approval 21:45:46.457819.
+- Initial investigation elapsed 74.397201 seconds (start to review request); excludes human review time. No actor attribution on start/review request; no Copilot audit events in supplied records.
+- Successful workflow uses human correction, not a fresh independently accurate AI report. Separate quarantine runs verified fail-closed behavior.
+
+## E-P2-013 - Milestone checkpoint (pending commit)
+
+- Branch milestone-207-unified-evidence; HEAD 3e1304d (P1).
+- Reported working tree: 14 modified files, one new semantic safety test.
+- P2.1–P2.7 accepted within tested scope; P2.8 pending documentation, diff/security review and commit.
+- Earlier open items in E-P2-007 are historical: full regression, early termination and human report review now verified; independent adaptation and broader live adversarial evaluation remain open for P3/P4. Live policy override not conclusively verified.
+- P1 clean installation and comprehensive secret scanning remain open; proposed P6 carry-forward must be confirmed.
+- Suggested screenshot names P2.5_Integrated_Semantic_Quarantine.png, P2.6_Live_Trace_And_Diagnostics.png, P2.7_Human_Corrected_Report_Approved.png are not verified filenames.

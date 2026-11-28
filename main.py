@@ -270,6 +270,7 @@ def build_safe_diagnostics(state: dict) -> dict | None:
             "missing_collected_evidence": "PLANNER_EVIDENCE_INVALID",
             "missing_final_evidence": "PLANNER_EVIDENCE_INVALID",
             "invalid_final_evidence": "PLANNER_EVIDENCE_INVALID",
+            "insufficient_evidence_at_limit": "PLANNER_COVERAGE_INSUFFICIENT",
         }
         code = planner_reason_codes.get(planner_decision.get("reason"))
         if code:
@@ -280,8 +281,43 @@ def build_safe_diagnostics(state: dict) -> dict | None:
 
     return {
         "reason_codes": list(dict.fromkeys(reasons)),
+        # Legacy code includes both observed facts and hypotheses.
+        "reason_labels": {
+            "UNVERIFIED_OBSERVED_FACTS": "Unverified evidence claims (facts or hypotheses)"
+        } if "UNVERIFIED_OBSERVED_FACTS" in reasons else {},
         "evidence_issue_counts": counts,
     }
+
+
+def build_safe_planner_summary(state: dict, steps: int, trace_valid: bool) -> dict:
+    """Expose only bounded policy metadata, never a model's rationale."""
+    result = {"termination_reason": None, "coverage": None}
+    if not trace_valid or steps == 0:
+        return result
+    reason = state.get("planner_termination_reason")
+    coverage = state.get("planner_coverage")
+    if not isinstance(reason, str) or reason not in (
+        "sufficient_evidence", "hard_limit_sufficient", "hard_limit_insufficient"
+    ) or not isinstance(coverage, dict):
+        return result
+    keys = ("sufficient", "successful_login_observed", "post_login_context_observed")
+    if any(type(coverage.get(key)) is not bool for key in keys):
+        return result
+    needed = coverage.get("needed_categories")
+    if (not isinstance(needed, list) or len(needed) > MAX_PLANNER_CATEGORIES
+            or any(type(c) is not str or c not in EVIDENCE_CATEGORY_EVENT_TYPES for c in needed)
+            or len(set(needed)) != len(needed)):
+        return result
+    sufficient = coverage["sufficient"]
+    if sufficient != (not needed) or sufficient != (reason != "hard_limit_insufficient"):
+        return result
+    if reason.startswith("hard_limit_") and steps != MAX_PLANNER_CATEGORIES:
+        return result
+    if reason == "sufficient_evidence" and steps >= MAX_PLANNER_CATEGORIES:
+        return result
+    result["termination_reason"] = reason
+    result["coverage"] = {**{key: coverage[key] for key in keys}, "needed_categories": list(needed)}
+    return result
 
 
 # --------------------------------------------------
@@ -456,6 +492,7 @@ def investigate_with_agent(
             "trace_available": trace_valid,
             "steps": steps if trace_valid else 0,
             "selections": selections if trace_valid else [],
+            **build_safe_planner_summary(state, steps, trace_valid),
         }
 
     if (

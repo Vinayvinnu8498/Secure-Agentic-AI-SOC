@@ -71,6 +71,8 @@ class SOCState(TypedDict):
     planner_steps: NotRequired[int]
     planner_collected: NotRequired[dict]
     planner_trace: NotRequired[list[dict]]
+    planner_coverage: NotRequired[dict]
+    planner_termination_reason: NotRequired[str | None]
 
 
 # --------------------------------------------------
@@ -215,10 +217,15 @@ async def mcp_lookup_node(
         secure_mcp_lookup_node
     )
 
-    return await secure_mcp_lookup_node(
-        state,
-        runtime,
-    )
+    try:
+        return await secure_mcp_lookup_node(
+            state,
+            runtime,
+        )
+    except Exception:
+        if state.get("use_agentic_planner") is True:
+            return _planner_quarantine("mcp_preflight_denied")
+        raise
 
 
 # --------------------------------------------------
@@ -228,10 +235,13 @@ async def mcp_lookup_node(
 def route_after_mcp_lookup(state: SOCState) -> str:
     """Require a consistent MCP alert before multi-event evidence lookup.
 
-    The legacy single-alert MCP route stays unchanged. For evidence-mode
-    investigations, MCP is a read-only metadata preflight, not an evidence
-    source for the LLM. The trusted gateway still provides the evidence.
+    The legacy single-alert MCP route stays unchanged. Standard evidence
+    mode uses MCP only for metadata preflight. Agentic MCP mode also
+    retrieves selected evidence categories over authenticated MCP.
     """
+    if state.get("guardrail_blocked") is True:
+        return "quarantine"
+
     if state.get("use_evidence_case") is not True:
         return "investigate"
 
@@ -354,6 +364,26 @@ def _planner_audit(event_type, outcome, state, actor, thread_id, category=None):
     )
 
 
+def _planner_evidence_coverage(verified_case: dict | None) -> dict:
+    """Lab-specific coverage, not a compromise verdict or proof of absence."""
+    events = (verified_case or {}).get("events", [])
+    event_types = {event.get("type") for event in events}
+    authentication = bool(event_types & {"failed_logins", "successful_login"})
+    successful_login = "successful_login" in event_types
+    post_login = bool(event_types & {"new_device", "file_access"})
+    required = []
+    if not authentication:
+        required.append("authentication")
+    elif successful_login and not post_login:
+        required.extend(["device", "file"])
+    return {
+        "sufficient": not required,
+        "needed_categories": required,
+        "successful_login_observed": successful_login,
+        "post_login_context_observed": post_login,
+    }
+
+
 def evidence_planner_node(
     state: SOCState,
     runtime: Runtime[ToolRuntimeContext],
@@ -407,7 +437,16 @@ def evidence_planner_node(
 
     remaining = [c for c in EVIDENCE_CATEGORY_EVENT_TYPES if c not in categories]
     try:
-        if not remaining or steps >= MAX_PLANNER_CATEGORIES:
+        # Reconcile category coverage against the actual validated event types.
+        observed = {c for c, types in EVIDENCE_CATEGORY_EVENT_TYPES.items()
+                    if any(e.get("type") in types
+                           for e in (verified_case or {}).get("events", []))}
+        if observed != set(categories):
+            raise ValueError("Planner category coverage mismatch")
+        coverage = _planner_evidence_coverage(verified_case)
+        hard_stop = not remaining or steps >= MAX_PLANNER_CATEGORIES
+        termination_reason = None
+        if hard_stop:
             # Hard stop, independent of model availability or model wishes.
             decision = {"action": "finish", "category": None}
         else:
@@ -451,6 +490,22 @@ def evidence_planner_node(
         elif category is not None or not categories:
             # The model may not finish an investigation without evidence.
             raise ValueError("Early finish or invalid category")
+        if action == "finish":
+            if hard_stop:
+                termination_reason = ("hard_limit_sufficient" if coverage["sufficient"]
+                                      else "hard_limit_insufficient")
+            elif coverage["sufficient"]:
+                termination_reason = "sufficient_evidence"
+            else:
+                # A valid but premature finish is corrected by policy, not
+                # treated as a tool authorization failure. No extra model call.
+                category = next((c for c in coverage["needed_categories"]
+                                 if c in remaining), None)
+                if category is None:
+                    raise ValueError("No authorized coverage path")
+                _planner_audit("investigation_plan_retry", "pending",
+                               state, actor, thread_id)
+                action = "select"
         _planner_audit(
             "investigation_plan_selected" if action == "select" else "investigation_plan_completed",
             "success", state, actor, thread_id, category,
@@ -458,6 +513,8 @@ def evidence_planner_node(
         return {
             "planner_decision": {"action": action, "category": category},
             "planner_phase": "retrieve" if action == "select" else "finalize",
+            "planner_coverage": coverage,
+            "planner_termination_reason": termination_reason,
             "action_executed": False,
         }
     except Exception:
@@ -474,6 +531,8 @@ def evidence_planner_node(
 def route_after_evidence_planner(state: SOCState) -> str:
     decision = state.get("planner_decision", {})
     if state.get("planner_phase") == "retrieve" and decision.get("action") == "select":
+        if state.get("use_mcp_lookup") is True:
+            return "planner_mcp_category_lookup"
         return "planner_category_lookup"
     if state.get("planner_phase") == "finalize" and decision.get("action") == "finish":
         return "planner_finalize"
@@ -501,6 +560,9 @@ def planner_category_lookup_node(
             or len(completed) >= MAX_PLANNER_CATEGORIES
         ):
             raise ValueError("Invalid selected category")
+        if state.get("use_mcp_lookup") is True:
+            raise PermissionError("Direct retrieval denied in MCP mode")
+
         # This is the existing 210A gateway: RBAC, case mapping, validated
         # batch, authorization audit. No direct LLM-to-tool execution.
         result = get_authorized_evidence_category(
@@ -510,6 +572,61 @@ def planner_category_lookup_node(
         return {**result, "planner_phase": "collect"}
     except Exception:
         return _planner_quarantine("category_lookup_denied")
+
+
+async def planner_mcp_category_lookup_node(
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext],
+) -> dict:
+    """Retrieve selected evidence through authenticated MCP."""
+    from tool_gateway import EVIDENCE_CATEGORY_EVENT_TYPES
+    from secure_mcp_node import secure_mcp_category_lookup
+
+    try:
+        actor, thread_id = _planner_runtime(runtime)
+        decision = state["planner_decision"]
+        category = decision["category"]
+        completed = state.get("planner_categories", [])
+
+        if (
+            state.get("use_agentic_planner") is not True
+            or state.get("use_evidence_case") is not True
+            or state.get("use_mcp_lookup") is not True
+            or state.get("request_tool_lookup") is not True
+            or state.get("planner_phase") != "retrieve"
+            or decision.get("action") != "select"
+            or type(category) is not str
+            or category not in EVIDENCE_CATEGORY_EVENT_TYPES
+            or not isinstance(completed, list)
+            or category in completed
+            or len(completed) >= MAX_PLANNER_CATEGORIES
+        ):
+            raise ValueError("Invalid MCP category selection")
+
+        result = await secure_mcp_category_lookup(
+            state, runtime, category=category,
+        )
+        _planner_audit(
+            "investigation_mcp_category_retrieved",
+            "success", state, actor, thread_id, category,
+        )
+        # The existing evidence security gate runs before collection.
+        return {
+            **result,
+            "planner_phase": "collect",
+            "action_executed": False,
+        }
+    except Exception:
+        # Fail closed: never fall back to the direct gateway.
+        try:
+            actor, thread_id = _planner_runtime(runtime)
+            _planner_audit(
+                "investigation_mcp_category_denied",
+                "denied", state, actor, thread_id,
+            )
+        except Exception:
+            pass
+        return _planner_quarantine("mcp_category_lookup_denied")
 
 
 def _merge_planner_evidence(collected: dict | None, incoming: dict) -> dict:
@@ -603,8 +720,25 @@ def planner_finalize_node(state: SOCState) -> dict:
     try:
         # Re-run all evidence and prompt-injection gates on the UNION
         # before report generation; previous partial gates are not enough.
-        _build_validated_ollama_case(collected)
-    except (ValueError, TypeError):
+        case = _build_validated_ollama_case(collected)
+        coverage = _planner_evidence_coverage(case)
+        reason = state.get("planner_termination_reason")
+        if coverage != state.get("planner_coverage"):
+            raise ValueError("Final coverage mismatch")
+        if reason == "sufficient_evidence":
+            if not coverage["sufficient"]:
+                raise ValueError("Premature finalization")
+        elif reason in {"hard_limit_sufficient", "hard_limit_insufficient"}:
+            if state.get("planner_steps") != MAX_PLANNER_CATEGORIES:
+                raise ValueError("Invalid hard stop")
+            if (reason == "hard_limit_sufficient") != coverage["sufficient"]:
+                raise ValueError("Invalid coverage reason")
+            # Do not generate a normal report when required coverage is absent.
+            if not coverage["sufficient"]:
+                return _planner_quarantine("insufficient_evidence_at_limit")
+        else:
+            raise ValueError("Missing termination reason")
+    except (ValueError, TypeError, KeyError):
         return _planner_quarantine("invalid_final_evidence")
     return {
         "evidence_case": copy.deepcopy(collected["evidence_case"]),
@@ -1147,6 +1281,7 @@ builder.add_node(
 for name, node in (
     ("evidence_planner", evidence_planner_node),
     ("planner_category_lookup", planner_category_lookup_node),
+    ("planner_mcp_category_lookup", planner_mcp_category_lookup_node),
     ("planner_collect", planner_collect_node),
     ("planner_finalize", planner_finalize_node),
 ):
@@ -1244,12 +1379,19 @@ builder.add_conditional_edges(
 builder.add_conditional_edges(
     "evidence_planner", route_after_evidence_planner, {
         "planner_category_lookup": "planner_category_lookup",
+        "planner_mcp_category_lookup": "planner_mcp_category_lookup",
         "planner_finalize": "planner_finalize",
         "quarantine": "quarantine",
     },
 )
 builder.add_conditional_edges(
     "planner_category_lookup",
+    lambda state: "quarantine" if state.get("planner_phase") == "blocked"
+    else "evidence_security_gate",
+    {"quarantine": "quarantine", "evidence_security_gate": "evidence_security_gate"},
+)
+builder.add_conditional_edges(
+    "planner_mcp_category_lookup",
     lambda state: "quarantine" if state.get("planner_phase") == "blocked"
     else "evidence_security_gate",
     {"quarantine": "quarantine", "evidence_security_gate": "evidence_security_gate"},

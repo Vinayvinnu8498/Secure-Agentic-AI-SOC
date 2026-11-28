@@ -1,4 +1,3 @@
-
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,6 +46,10 @@ ALLOWED_EVENTS = {
     "investigation_plan_completed",
     "investigation_plan_denied",
     "investigation_plan_retry",
+
+    # P2: Authenticated MCP category retrieval
+    "investigation_mcp_category_retrieved",
+    "investigation_mcp_category_denied",
 
     # Independently authorized simulated remediation (never real endpoints).
     "lab_remediation_proposed",

@@ -1,5 +1,19 @@
 
+import re
+
 from guardrails import REVIEWED_TECHNIQUES
+
+
+# Conservative policy for definitive compromise assertions in this lab.
+# This is a bounded language check, not a general entailment engine.
+_DEFINITIVE_COMPROMISE = re.compile(
+    r"(?<!may )(?<!might )(?<!could )(?<!would )(?<!should )\b(?:was|were|is|are|has been|have been|had been)\s+"
+    r"(?:successfully\s+|definitely\s+|confirmed\s+)?"
+    r"(?:compromised|taken over|breached)\b"
+    r"|\b(?:confirm|confirms|confirmed|prove|proves|proved)\s+"
+    r"(?:the\s+)?(?:account |device )?(?:compromise|takeover|breach)\b",
+    re.IGNORECASE,
+)
 
 
 def evaluate_evidence_integrity(
@@ -50,6 +64,15 @@ def evaluate_evidence_integrity(
                 "claimed_ids": claimed_ids,
                 "expected_ids": expected_ids,
             })
+
+    # The lab evidence does not establish confirmed compromise. Treat
+    # definitive assertions as unverified claims, preserving the existing
+    # diagnostic contract and quarantine path. Never rewrite model output.
+    # Human review is still required for claims outside this narrow policy.
+    for finding in report.get("hypotheses", []):
+        claim = finding["text"].strip()
+        if _DEFINITIVE_COMPROMISE.search(claim):
+            unverified_facts.append(claim)
 
     # MITRE candidates must be reviewed and supported by the case.
     # SOC-LAB-001 contains Defender/PowerShell metadata only, with no

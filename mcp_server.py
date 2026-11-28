@@ -1,4 +1,3 @@
-
 from collections.abc import Mapping
 
 from pydantic import AnyHttpUrl
@@ -15,7 +14,9 @@ from mcp_auth import SOCMCPTokenVerifier
 from review_service import ReviewerContext
 from tool_gateway import (
     ALLOWED_TOOL_ROLES,
+    EVIDENCE_CATEGORY_EVENT_TYPES,
     execute_agent_tool,
+    get_authorized_evidence_category,
 )
 
 
@@ -38,7 +39,7 @@ mcp = MCPServer(
 
 
 # --------------------------------------------------
-# Authenticated MCP Tool
+# Authenticated MCP Alert Lookup Tool
 # --------------------------------------------------
 
 @mcp.tool(
@@ -132,6 +133,138 @@ def lookup_simulated_alert(
         raise ToolError(
             "Tool request rejected by security gateway"
         ) from exc
+
+
+# --------------------------------------------------
+# P2: Authenticated MCP Evidence Category Tool
+# --------------------------------------------------
+
+@mcp.tool(
+    description=(
+        "Read-only retrieval of an approved SOC-001 "
+        "evidence category: authentication, device, or file. "
+        "Requires authenticated security analyst "
+        "or incident manager permissions."
+    )
+)
+def lookup_evidence_category(
+    alert_id: str,
+    category: str,
+    ctx: Context,
+) -> dict:
+    """Retrieve approved evidence using verified MCP identity."""
+
+    # 1. Require verified MCP HTTP authentication.
+    access_token = get_access_token()
+
+    if access_token is None:
+        raise ToolError(
+            "Authenticated MCP HTTP context required"
+        )
+
+    # 2. Enforce the required read-only permission.
+    if "alerts:read" not in access_token.scopes:
+        raise ToolError(
+            "MCP alerts:read permission required"
+        )
+
+    # 3. Derive actor identity from the verified token.
+    # Never accept identity or role from tool arguments.
+    user_id = access_token.subject
+    claims = access_token.claims or {}
+    role = claims.get("role")
+
+    if (
+        not isinstance(user_id, str)
+        or not user_id.strip()
+        or role not in ALLOWED_TOOL_ROLES
+    ):
+        raise ToolError(
+            "MCP actor is not authorized"
+        )
+
+    # 4. Inspect original MCP request arguments.
+    # Do not rely solely on SDK-processed arguments.
+    raw_params = ctx.request_context.params
+
+    if not isinstance(raw_params, Mapping):
+        raise ToolError(
+            "Invalid MCP request parameters"
+        )
+
+    raw_arguments = raw_params.get("arguments")
+
+    if not isinstance(raw_arguments, Mapping):
+        raise ToolError(
+            "Missing or invalid MCP tool arguments"
+        )
+
+    # Reject unexpected or missing arguments.
+    if set(raw_arguments) != {"alert_id", "category"}:
+        raise ToolError(
+            "Unexpected MCP tool arguments"
+        )
+
+    # Ensure strict types and agreement between the
+    # original request and SDK-processed arguments.
+    if (
+        type(raw_arguments["alert_id"]) is not str
+        or type(raw_arguments["category"]) is not str
+        or raw_arguments["alert_id"] != alert_id
+        or raw_arguments["category"] != category
+    ):
+        raise ToolError(
+            "MCP tool argument mismatch"
+        )
+
+    # 5. Restrict category retrieval to the approved
+    # synthetic case. Historical replay is outside P2.
+    if alert_id != "SOC-001":
+        raise ToolError(
+            "Alert is not approved for category retrieval"
+        )
+
+    # The model cannot select arbitrary evidence sources.
+    if category not in EVIDENCE_CATEGORY_EVENT_TYPES:
+        raise ToolError(
+            "Evidence category is not authorized"
+        )
+
+    actor = ReviewerContext(
+        user_id=user_id,
+        role=role,
+    )
+
+    # 6. Reuse the existing authorized evidence gateway.
+    # RBAC, approved file mapping, evidence validation,
+    # and record consistency remain enforced there.
+    try:
+        result = get_authorized_evidence_category(
+            alert_id=alert_id,
+            actor=actor,
+            category=category,
+        )
+
+    except (
+        PermissionError,
+        ValueError,
+        LookupError,
+    ) as exc:
+        raise ToolError(
+            "Evidence request rejected by security gateway"
+        ) from exc
+
+    # 7. Return evidence with explicit request identity.
+    # Downstream client and graph validation are mandatory.
+    # This tool never executes remediation actions.
+    return {
+        "tool": "lookup_evidence_category",
+        "status": "success",
+        "alert_id": alert_id,
+        "category": category,
+        "data": result,
+        "action_executed": False,
+    }
 
 
 if __name__ == "__main__":

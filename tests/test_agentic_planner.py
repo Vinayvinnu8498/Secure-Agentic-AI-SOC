@@ -121,6 +121,9 @@ def test_two_categories_are_validated_reconciled_then_reviewed(monkeypatch):
     assert state["action_executed"] is False
     assert state["planner_categories"] == ["authentication", "device"]
     assert state["planner_steps"] == 2
+    assert state["planner_termination_reason"] == "sufficient_evidence"
+    assert state["planner_coverage"]["sufficient"] is True
+    assert len(calls) == 3
     assert len(state["planner_trace"]) == 2
     assert calls[0]["case"] is None
     assert [e["event_id"] for e in calls[1]["case"]["events"]] == [
@@ -141,6 +144,7 @@ def test_two_categories_are_validated_reconciled_then_reviewed(monkeypatch):
     assert all(e.get("tool_name") not in ("secret", "jwt") for e in entries)
 
 
+
 def test_three_category_hard_limit_does_not_call_model_again(monkeypatch):
     calls = mock_planner(monkeypatch, [
         {"action": "select", "category": "file"},
@@ -152,11 +156,14 @@ def test_three_category_hard_limit_does_not_call_model_again(monkeypatch):
     assert "__interrupt__" in result
     state = graph_module.soc_graph.get_state({"configurable": {"thread_id": thread}}).values
     assert state["planner_steps"] == 3
+    assert state["planner_termination_reason"] == "hard_limit_sufficient"
+    assert state["planner_coverage"]["sufficient"] is True
     assert len(calls) == 3
     assert len(seen) == 1
     assert {e["event_id"] for e in seen[0]["events"]} == {
         "EV-001", "EV-002", "EV-003", "EV-004", "EV-005"
     }
+
 
 
 @pytest.mark.parametrize("bad", [
@@ -279,7 +286,7 @@ def test_planner_llm_rejects_invalid_json_and_unavailable_category(monkeypatch):
             return self.body
         def __exit__(self, *_):
             self.body.close()
-    response_content = [{"text": '{"action":"select","category":"mfa"}'}]
+    response_content = [{"text": '{"decision":"mfa"}'}]
     def urlopen(request, timeout):
         payloads.append(json.loads(request.data))
         assert timeout == 45
@@ -287,13 +294,13 @@ def test_planner_llm_rejects_invalid_json_and_unavailable_category(monkeypatch):
     monkeypatch.setattr(llm_client, "urlopen", urlopen)
     with pytest.raises(ValueError):
         llm_client.plan_next_evidence_category_with_ollama(ALERT, None, ["authentication"])
-    response_content[0]["text"] = '{"action":"select","category":"device"}'
+    response_content[0]["text"] = '{"decision":"device"}'
     with pytest.raises(ValueError):
         llm_client.plan_next_evidence_category_with_ollama(ALERT, None, ["authentication"])
-    response_content[0]["text"] = '{"action":"select","category":"authentication","extra":1}'
+    response_content[0]["text"] = '{"decision":"authentication","extra":1}'
     with pytest.raises(ValueError):
         llm_client.plan_next_evidence_category_with_ollama(ALERT, None, ["authentication"])
-    response_content[0]["text"] = '{"action":"select","category":"authentication"}'
+    response_content[0]["text"] = '{"decision":"authentication"}'
     assert llm_client.plan_next_evidence_category_with_ollama(ALERT, None, ["authentication"]) == {
         "action": "select", "category": "authentication"
     }
@@ -337,6 +344,7 @@ def test_http_opt_in_runs_planner_and_reaches_protected_review(monkeypatch):
     calls = mock_planner(monkeypatch, [
         {"action": "select", "category": "authentication"},
         {"action": "finish", "category": None},
+        {"action": "finish", "category": None},
     ])
     seen = mock_report(monkeypatch)
     now = int(time.time())
@@ -359,18 +367,38 @@ def test_http_opt_in_runs_planner_and_reaches_protected_review(monkeypatch):
     assert data["planner"] == {
         "mode": "agentic",
         "trace_available": True,
-        "steps": 1,
+        "steps": 2,
         "selections": [{
             "category": "authentication",
             "event_ids": ["EV-001", "EV-002", "EV-003"],
+        }, {
+            "category": "device",
+            "event_ids": ["EV-004"],
         }],
+        "termination_reason": "sufficient_evidence",
+        "coverage": {
+            "sufficient": True, "needed_categories": [],
+            "successful_login_observed": True,
+            "post_login_context_observed": True,
+        },
     }
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert [e["event_id"] for e in seen[0]["events"]] == [
-        "EV-001", "EV-002", "EV-003"
+        "EV-001", "EV-002", "EV-003", "EV-004"
     ]
     config = {"configurable": {"thread_id": data["thread_id"]}}
-    assert graph_module.soc_graph.get_state(config).values["planner_steps"] == 1
+    state = graph_module.soc_graph.get_state(config).values
+    assert state["planner_steps"] == 2
+    assert state["planner_termination_reason"] == "sufficient_evidence"
+    assert state["planner_coverage"]["sufficient"] is True
+    assert state["requires_human_review"] is True
+    assert [e["event_id"] for e in calls[2]["case"]["events"]] == [
+        "EV-001", "EV-002", "EV-003", "EV-004"
+    ]
+    entries = [json.loads(line) for line in audit_log.AUDIT_LOG_PATH.read_text().splitlines()]
+    assert sum(e["event_type"] == "investigation_plan_retry"
+               and e["thread_id"] == data["thread_id"] for e in entries) == 1
+
 
 
 def test_http_standard_route_does_not_expose_agentic_trace(monkeypatch):
@@ -407,18 +435,20 @@ def test_retry_first_early_finish_then_selects_evidence(monkeypatch):
     calls = mock_planner(monkeypatch, [
         {"action": "finish", "category": None},
         {"action": "select", "category": "authentication"},
+        {"action": "select", "category": "device"},
         {"action": "finish", "category": None},
     ])
     mock_report(monkeypatch)
     result, thread = invoke()
     assert "__interrupt__" in result
     state = graph_module.soc_graph.get_state({"configurable": {"thread_id": thread}}).values
-    assert state["planner_steps"] == 1
-    assert state["planner_categories"] == ["authentication"]
+    assert state["planner_steps"] == 2
+    assert state["planner_categories"] == ["authentication", "device"]
     assert state["action_executed"] is False
-    assert len(calls) == 3
+    assert len(calls) == 4
     events = [json.loads(line) for line in audit_log.AUDIT_LOG_PATH.read_text().splitlines()]
     assert [e["event_type"] for e in events].count("investigation_plan_retry") == 1
+
 
 
 def test_two_early_finishes_quarantine_without_gateway(monkeypatch):
@@ -460,14 +490,13 @@ def test_first_planner_schema_requires_category_before_evidence(monkeypatch):
     def serve(req, timeout):
         data = json.loads(req.data)
         seen.append(data)
-        return Response('{"action":"select","category":"authentication"}')
+        return Response('{"decision":"authentication"}')
     monkeypatch.setattr(llm_client, "urlopen", serve)
     decision = llm_client.plan_next_evidence_category_with_ollama(
         ALERT, None, ["authentication", "file"]
     )
     assert decision == {"action": "select", "category": "authentication"}
-    assert seen[0]["format"]["properties"]["action"]["enum"] == ["select"]
-    assert seen[0]["format"]["properties"]["category"]["enum"] == ["authentication", "file"]
+    assert seen[0]["format"]["properties"]["decision"]["enum"] == ["authentication", "file"]
 
 
 def test_planner_denial_has_safe_fixed_api_reason():
@@ -478,3 +507,74 @@ def test_planner_denial_has_safe_fixed_api_reason():
     })
     assert result["reason_codes"] == ["PLANNER_DECISION_DENIED"]
     assert "token" not in json.dumps(result).lower()
+
+
+@pytest.mark.parametrize("types, sufficient, needed", [
+    ([], False, ["authentication"]),
+    (["new_device"], False, ["authentication"]),
+    (["file_access"], False, ["authentication"]),
+    (["failed_logins"], True, []),
+    (["failed_logins", "successful_login"], False, ["device", "file"]),
+    (["successful_login", "new_device"], True, []),
+    (["successful_login", "file_access"], True, []),
+])
+def test_lab_evidence_coverage_policy(types, sufficient, needed):
+    # Unit-level coverage only; these are not authenticated gateway records.
+    case = {"events": [{"type": event_type} for event_type in types]}
+    coverage = graph_module._planner_evidence_coverage(case)
+    assert coverage["sufficient"] is sufficient
+    assert coverage["needed_categories"] == needed
+    assert coverage["successful_login_observed"] is ("successful_login" in types)
+
+
+def test_model_failure_after_policy_override_stays_quarantined(monkeypatch):
+    calls = mock_planner(monkeypatch, [
+        {"action": "select", "category": "authentication"},
+        {"action": "finish", "category": None},
+    ])
+    seen = mock_report(monkeypatch)
+    result, thread = invoke()
+    state = graph_module.soc_graph.get_state({"configurable": {"thread_id": thread}}).values
+    assert "__interrupt__" not in result
+    assert state["analysis_status"] == "quarantined"
+    assert state["guardrail_blocked"] is True
+    assert state["action_executed"] is False
+    assert state["planner_categories"] == ["authentication", "device"]
+    assert len(calls) == 3
+    assert not seen
+
+
+@pytest.mark.parametrize("events, choices, response, expected", [
+    ([], ["device"], {"decision": "finish"}, None),
+    ([{"type": "failed_logins"}], ["device", "file"], {"decision": "finish"}, {"action": "finish", "category": None}),
+    ([{"type": "successful_login"}], ["device", "file"], {"decision": "device"}, {"action": "select", "category": "device"}),
+    ([{"type": "successful_login"}], ["device"], {"decision": "authentication"}, None),
+])
+def test_single_choice_wire_contract(monkeypatch, events, choices, response, expected):
+    from contextlib import nullcontext
+    def serve(req, timeout):
+        schema = json.loads(req.data)["format"]
+        assert schema["properties"]["decision"]["enum"] == choices + (["finish"] if events else [])
+        assert schema["additionalProperties"] is False
+        return nullcontext(io.BytesIO(json.dumps({"message": {"content": json.dumps(response)}}).encode()))
+    monkeypatch.setattr(llm_client, "urlopen", serve)
+    if expected is None:
+        with pytest.raises(ValueError):
+            llm_client.plan_next_evidence_category_with_ollama(ALERT, {"events": events}, choices)
+    else:
+        assert llm_client.plan_next_evidence_category_with_ollama(ALERT, {"events": events}, choices) == expected
+
+
+def test_safe_planner_summary_rejects_untrusted_metadata():
+    from main import build_safe_planner_summary
+    state = {"planner_termination_reason": "secret prompt", "planner_coverage": {}}
+    assert build_safe_planner_summary(state, 2, True) == {"termination_reason": None, "coverage": None}
+    state = {"planner_termination_reason": "sufficient_evidence", "planner_coverage": {
+        "sufficient": True, "needed_categories": [], "successful_login_observed": True,
+        "post_login_context_observed": True, "secret": "do not expose"}}
+    result = build_safe_planner_summary(state, 2, True)
+    assert result["termination_reason"] == "sufficient_evidence"
+    assert "secret" not in result["coverage"]
+    assert build_safe_planner_summary(state, 2, False)["coverage"] is None
+    state["planner_coverage"]["needed_categories"] = ["secret prompt"]
+    assert build_safe_planner_summary(state, 2, True)["coverage"] is None
