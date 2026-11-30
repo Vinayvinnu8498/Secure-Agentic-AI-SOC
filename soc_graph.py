@@ -16,7 +16,7 @@ from llm_client import (
     privacy_audit_context,
     PrivacyProtectionError,
 )
-from guardrails import check_mitre_references
+from guardrails import check_mitre_references, check_standard_mitre_mapping
 from prompt_injection_gate import inspect_prompt_injection
 from evidence_integrity import evaluate_evidence_integrity
 
@@ -1140,25 +1140,16 @@ def guardrail_node(
     state: SOCState
 ) -> dict:
 
-    if state.get("guardrail_blocked") is True and state.get("analysis_status") == "quarantined":
+    if state.get("guardrail_blocked") is True or state.get("analysis_status") == "quarantined":
         return quarantine_node(state)
 
-    analysis = state["ai_analysis"]
+    analysis = state.get("ai_analysis")
 
-    if not isinstance(analysis, str):
-        raise ValueError(
-            "AI analysis is missing"
-        )
+    if not isinstance(analysis, str) or not analysis.strip():
+        return quarantine_node(state)
 
-    checks = check_mitre_references(
-        analysis
-    )
-
-    blocked = (
-        bool(checks["unverified_references"])
-        or bool(checks["mismatched_labels"])
-        or not bool(checks["candidate_references"])
-    )
+    checks = check_standard_mitre_mapping(analysis)
+    blocked = checks["blocked"]
 
     return {
         "mitre_reference_check": checks,

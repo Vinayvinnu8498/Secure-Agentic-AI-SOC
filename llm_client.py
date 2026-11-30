@@ -6,6 +6,7 @@ from urllib.request import Request, urlopen
 
 from privacy_protection import protect_text, PrivacyProtectionError, POLICY_VERSION
 import audit_log
+from guardrails import REVIEWED_TECHNIQUES
 
 
 # Context is scoped to the application call, not stored in graph state or prompts.
@@ -125,6 +126,12 @@ def analyze_alert_with_ollama(alert: dict) -> str:
 
     with privacy_processing("standard_alert") as counts:
         sanitized_alert = _protect_alert_data(alert, counts)
+
+    reviewed_catalog = "\n".join(
+        f"{technique_id}: {name}"
+        for technique_id, name in REVIEWED_TECHNIQUES.items()
+    )
+
     prompt = f"""
 You are a cybersecurity SOC investigation assistant.
 
@@ -135,8 +142,16 @@ Security rules:
 - Separate observed facts from possible threats.
 - Never claim an account is compromised without evidence.
 - Do not invent IP addresses, users, timestamps, or privileges.
-- Do not invent MITRE ATT&CK techniques.
-- If a technique cannot be verified, say "Unverified".
+- Use only techniques from the reviewed catalog below.
+- A technique is a candidate, not a confirmed attack.
+- Map a technique only when the alert provides relevant evidence.
+- Use the exact technique ID and name from the catalog.
+- If no reviewed technique is supported, write:
+  No supported MITRE mapping
+- Never invent or guess additional technique IDs.
+
+Reviewed MITRE ATT&CK catalog:
+{reviewed_catalog}
 - Recommend investigation steps only.
 - Do not execute security actions.
 
@@ -748,11 +763,11 @@ STRICT SECURITY RULES:
    user accounts, IP addresses, timestamps,
    evidence, or investigation conclusions.
 
-4. If the report does not contain sufficient
-   evidence, say:
-
-   "The approved report does not provide
-   enough evidence to answer that question."
+4. Answer legitimate report questions directly using the available facts.
+   If the question is partly answerable, give the supported answer first
+   and identify only the missing information. If no answer is supported,
+   say that the approved report does not provide enough evidence.
+   Do not add a refusal to an otherwise supported answer.
 
 5. Clearly distinguish:
    - Observed facts
@@ -783,6 +798,9 @@ STRICT SECURITY RULES:
 13. Do not reproduce the complete report.
 
 14. Answer clearly and concisely in plain English.
+    When asked for evidence gaps, include every relevant gap recorded
+    in the report. Preserve uncertainty; missing evidence does not prove
+    that an incident occurred or that the account is safe.
 
 15. If the analyst requests a remediation action,
     explain that execution requires a separate,

@@ -1,4 +1,3 @@
-
 import re
 
 from guardrails import REVIEWED_TECHNIQUES
@@ -14,6 +13,40 @@ _DEFINITIVE_COMPROMISE = re.compile(
     r"(?:the\s+)?(?:account |device )?(?:compromise|takeover|breach)\b",
     re.IGNORECASE,
 )
+
+
+# Exceptions apply to individual matches, never to an entire hypothesis.
+# Keep the scope narrow: these are recognized English constructions, not
+# general semantic validation or evidence that a hypothesis is supported.
+_QUALIFIED_PREFIX = re.compile(
+    r"\b(?:may|might|could)\s+(?:indicate|suggest)\s+that\s+"
+    r"(?:the\s+)?(?:account|device(?:-[a-z0-9]+)?)\s+$",
+    re.IGNORECASE,
+)
+_NEGATED_PREFIX = re.compile(r"\b(?:does|do|did)\s+not\s+$", re.IGNORECASE)
+_NEGATED_VERB = re.compile(r"^(?:confirm|prove)\b", re.IGNORECASE)
+# Only recognize a clause ending or a bounded, explicit evidence-gap tail.
+_QUALIFIED_END = re.compile(
+    r"^(?:\s*(?:[.!?;]|$)|"
+    r",\s+but\s+(?:the\s+)?(?:MFA outcome|IP address|device ownership|account ownership)"
+    r"\s+(?:is not recorded|is not verified|remains unverified|is unknown)"
+    r"\s*(?:[.!?;]|$))",
+    re.IGNORECASE,
+)
+
+
+def _has_definitive_compromise(claim: str) -> bool:
+    for match in _DEFINITIVE_COMPROMISE.finditer(claim):
+        prefix = claim[:match.start()]
+        suffix = claim[match.end():]
+        if _QUALIFIED_END.match(suffix):
+            if _QUALIFIED_PREFIX.search(prefix):
+                continue
+            if (_NEGATED_PREFIX.search(prefix)
+                    and _NEGATED_VERB.match(match.group())):
+                continue
+        return True
+    return False
 
 
 def evaluate_evidence_integrity(
@@ -71,7 +104,7 @@ def evaluate_evidence_integrity(
     # Human review is still required for claims outside this narrow policy.
     for finding in report.get("hypotheses", []):
         claim = finding["text"].strip()
-        if _DEFINITIVE_COMPROMISE.search(claim):
+        if _has_definitive_compromise(claim):
             unverified_facts.append(claim)
 
     # MITRE candidates must be reviewed and supported by the case.

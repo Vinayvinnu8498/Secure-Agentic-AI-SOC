@@ -54,3 +54,45 @@ def test_unknown_citation_still_rejected():
     result = evaluate("Possible brute force.", ["T1110"])
     assert not result["passed_automatic_checks"]
     assert result["unknown_evidence_ids"] == ["T1110"]
+
+
+@pytest.mark.parametrize("claim", [
+    "Repeated failed logins may indicate that the account has been compromised.",
+    "The successful login may indicate that the account has been compromised, but the MFA outcome is not recorded.",
+    "The device-77 observation may indicate that the account has been compromised, but the IP address is not verified.",
+    "Repeated failures might suggest that the account was compromised.",
+    "The evidence does not confirm account compromise.",
+    "The logs do not prove account takeover.",
+    "The evidence did not confirm device compromise.",
+])
+def test_bounded_uncertainty_and_negation(claim):
+    result = evaluate(claim, ["EV-001", "EV-003"])
+    assert result["passed_automatic_checks"]
+    assert result["unverified_facts"] == []
+    assert result["requires_human_review"]
+
+
+@pytest.mark.parametrize("claim", [
+    "The account has been compromised.",
+    "The evidence confirms account compromise.",
+    "The account may be compromised. The device has been compromised.",
+    "Repeated failures may indicate that the account has been compromised. The device was breached.",
+    "The evidence does not confirm account compromise; the device has been compromised.",
+    "Repeated failures may indicate that the account has been compromised, but the device has been compromised.",
+    "The device may be new, but the account has been compromised.",
+    "The evidence does not only confirm account compromise.",
+    "Repeated failures may indicate that the account has been compromised beyond doubt.",
+    "The account has been compromised; the evidence does not confirm device compromise.",
+    "Repeated failures may indicate that the account has been compromised, but the MFA outcome is not recorded. The device was breached.",
+])
+def test_qualification_does_not_exempt_other_assertions(claim):
+    result = evaluate(claim, ["EV-001", "EV-003"])
+    assert not result["passed_automatic_checks"]
+    assert result["unverified_facts"] == [claim]
+    assert result["requires_human_review"]
+
+
+def test_qualified_hypothesis_with_unknown_citation_still_blocked():
+    result = evaluate("The evidence does not confirm account compromise.", ["EV-999"])
+    assert not result["passed_automatic_checks"]
+    assert result["unknown_evidence_ids"] == ["EV-999"]

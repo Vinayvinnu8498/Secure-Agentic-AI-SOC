@@ -123,3 +123,25 @@ def check_mitre_references(ai_analysis: str) -> dict:
         "mismatched_labels": mismatched_labels,
         "requires_human_review": True
     }
+
+
+# Explicit abstention is a standard-alert policy, not evidence verification.
+MITRE_ABSTENTION = "No supported MITRE mapping"
+
+
+def check_standard_mitre_mapping(analysis: str) -> dict:
+    """Classify mapping or explicit abstention without approving the report."""
+    checks = check_mitre_references(analysis)
+    lines = [line.strip() for line in analysis.splitlines() if line.strip()]
+    marker_count = lines.count(MITRE_ABSTENTION)
+    has_references = bool(
+        checks["candidate_references"] or checks["unverified_references"]
+    )
+    abstained = marker_count == 1 and len(lines) > 1 and not has_references
+    blocked = (
+        bool(checks["unverified_references"])
+        or bool(checks["mismatched_labels"])
+        or (marker_count > 0 and not abstained)
+        or not (checks["candidate_references"] or abstained)
+    )
+    return {**checks, "explicit_abstention": abstained, "blocked": blocked}
