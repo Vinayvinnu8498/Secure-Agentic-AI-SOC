@@ -1,6 +1,112 @@
-
 import json
+from collections import Counter
+from contextlib import contextmanager
+from contextvars import ContextVar
 from urllib.request import Request, urlopen
+
+from privacy_protection import protect_text, PrivacyProtectionError, POLICY_VERSION
+import audit_log
+
+
+# Context is scoped to the application call, not stored in graph state or prompts.
+_PRIVACY_IDENTITY = ContextVar("privacy_identity", default=(None, None, None))
+
+
+@contextmanager
+def privacy_audit_context(*, alert_id=None, thread_id=None, actor_id=None):
+    token = _PRIVACY_IDENTITY.set((alert_id, thread_id, actor_id))
+    try:
+        yield
+    finally:
+        _PRIVACY_IDENTITY.reset(token)
+
+
+class EvidencePrivacyDenied(PrivacyProtectionError):
+    """Detected redaction would change canonical evidence."""
+
+
+@contextmanager
+def privacy_processing(workflow):
+    """Audit one preparation attempt, before any model transport."""
+    counts = Counter()
+    outcome = "success"
+    try:
+        yield counts
+    except EvidencePrivacyDenied:
+        outcome = "denied"
+        raise
+    except Exception:
+        outcome = "failed"
+        raise
+    finally:
+        alert_id, thread_id, actor_id = _PRIVACY_IDENTITY.get()
+        try:
+            audit_log.write_audit_event(
+                "privacy_protection_applied", outcome,
+                alert_id=alert_id, thread_id=thread_id, actor_id=actor_id,
+                privacy_metadata={
+                    "workflow": workflow, "policy_version": POLICY_VERSION,
+                    "redaction_count": sum(counts.values()),
+                    "entity_counts": dict(counts),
+                },
+            )
+        except Exception:
+            raise PrivacyProtectionError("Privacy audit unavailable") from None
+
+
+def _protect_counted(text, counts):
+    result = protect_text(text)
+    if counts is not None:
+        counts.update(dict(result.entity_counts))
+    return result.text
+
+
+def _protect_alert_data(value, counts=None):
+    """Build a model-only copy of JSON-compatible alert data."""
+    if isinstance(value, str):
+        return _protect_counted(value, counts)
+    if isinstance(value, list):
+        return [_protect_alert_data(item, counts) for item in value]
+    if isinstance(value, dict):
+        result = {}
+        for key, item in value.items():
+            if not isinstance(key, str) or _protect_counted(key, counts) != key:
+                raise PrivacyProtectionError("Unsafe alert field name")
+            # Detect explicitly named credentials before processing leaf values.
+            normalized = key.lower().replace("-", "_").replace(" ", "_")
+            if normalized in {
+                "password", "passwd", "pwd", "api_key", "apikey",
+                "client_secret", "access_token", "refresh_token",
+                "authorization", "token", "jwt", "secret", "ssn",
+                "social_security_number", "credit_card", "card_number",
+            }:
+                result[key] = "[REDACTED]"
+                if counts is not None:
+                    counts["SENSITIVE_FIELD"] += 1
+            else:
+                result[key] = _protect_alert_data(item, counts)
+        return result
+    if value is None or type(value) in (bool, int, float):
+        return value
+    raise PrivacyProtectionError("Invalid alert data type")
+
+
+def prepare_private_evidence_case(case: dict, counts=None) -> dict:
+    """Protect metadata while retaining exact canonical event citations.
+
+    Until a versioned redacted-observation contract is available, reject
+    changes to event records or case identity rather than weaken validation.
+    The original case is never modified.
+    """
+    if not isinstance(case, dict) or not isinstance(case.get("events"), list):
+        raise PrivacyProtectionError("Invalid evidence privacy input")
+    model_case = _protect_alert_data(case, counts)
+    if (
+        model_case["events"] != case["events"]
+        or model_case.get("case_id") != case.get("case_id")
+    ):
+        raise EvidencePrivacyDenied("Evidence requires private human review")
+    return model_case
 
 
 # --------------------------------------------------
@@ -17,6 +123,8 @@ MODEL_NAME = "llama3.2:1b"
 
 def analyze_alert_with_ollama(alert: dict) -> str:
 
+    with privacy_processing("standard_alert") as counts:
+        sanitized_alert = _protect_alert_data(alert, counts)
     prompt = f"""
 You are a cybersecurity SOC investigation assistant.
 
@@ -39,7 +147,7 @@ Provide:
 4. Investigation recommendations
 
 Simulated alert data:
-{json.dumps(alert, indent=2)}
+{json.dumps(sanitized_alert, indent=2)}
 """
 
     payload = {
@@ -106,6 +214,11 @@ def analyze_evidence_case_with_ollama(
         raise ValueError(
             "Valid synthetic evidence required"
         )
+
+    # Keep exact event records intact; block model access if redaction
+    # would change canonical observation text or event identity.
+    with privacy_processing("structured_evidence") as counts:
+        safe_case = prepare_private_evidence_case(safe_case, counts)
 
     # --------------------------------------------------
     # Step 200 - Improved Evidence-Grounded Instructions
@@ -477,6 +590,14 @@ def plan_next_evidence_category_with_ollama(
     if not isinstance(previous_events, list):
         raise ValueError("Invalid prior evidence")
 
+    # Protect model-facing copies without changing validated evidence.
+    with privacy_processing("agentic_planner") as counts:
+        safe_alert = _protect_alert_data(safe_alert, counts)
+        model_events = _protect_alert_data(previous_events, counts)
+        model_gaps = _protect_alert_data(
+            (verified_case or {}).get("known_gaps", []), counts
+        )
+
     # The model chooses one value; the graph retains final authority.
     choices = list(available_categories)
     if previous_events:
@@ -513,8 +634,8 @@ def plan_next_evidence_category_with_ollama(
             )},
             {"role": "user", "content": json.dumps({
                 "alert": safe_alert,
-                "verified_events": previous_events,
-                "known_gaps": (verified_case or {}).get("known_gaps", []),
+                "verified_events": model_events,
+                "known_gaps": model_gaps,
                 "available_categories": available_categories,
                 "has_verified_evidence": bool(previous_events),
             }, ensure_ascii=False)},
@@ -596,6 +717,10 @@ def answer_approved_report_with_ollama(
         raise ValueError(
             "Question must contain 1 to 300 characters"
         )
+
+    with privacy_processing("soc_copilot") as counts:
+        report = _protect_counted(report, counts)
+        user_question = _protect_counted(user_question, counts)
 
     # --------------------------------------------------
     # Read-Only SOC Copilot Instructions

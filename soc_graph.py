@@ -1,4 +1,3 @@
-
 import copy
 import json
 from datetime import datetime
@@ -14,6 +13,8 @@ from llm_client import (
     analyze_alert_with_ollama,
     analyze_evidence_case_with_ollama,
     plan_next_evidence_category_with_ollama,
+    privacy_audit_context,
+    PrivacyProtectionError,
 )
 from guardrails import check_mitre_references
 from prompt_injection_gate import inspect_prompt_injection
@@ -459,9 +460,13 @@ def evidence_planner_node(
             # failures after collection; those remain fail-closed.
             for attempt in range(2 if steps == 0 else 1):
                 try:
-                    decision = plan_next_evidence_category_with_ollama(
-                        state["alert"], verified_case, remaining,
-                    )
+                    with privacy_audit_context(
+                        alert_id=state["alert"]["alert_id"],
+                        thread_id=thread_id, actor_id=actor.user_id,
+                    ):
+                        decision = plan_next_evidence_category_with_ollama(
+                            state["alert"], verified_case, remaining,
+                        )
                 except (ModelValidationError, json.JSONDecodeError):
                     if attempt != 0 or steps:
                         raise
@@ -947,13 +952,34 @@ def route_after_evidence_security(
 # Existing Single-Alert Ollama Investigation
 # --------------------------------------------------
 
+def _investigation_privacy_context(state, runtime):
+    # Direct local node tests/calls may lack runtime; never invent attribution.
+    from review_service import ReviewerContext
+    context = runtime.context if runtime is not None else None
+    if context is None:
+        return privacy_audit_context()
+    if not isinstance(context, dict):
+        raise PrivacyProtectionError("Invalid privacy audit context")
+    actor = context.get("actor")
+    thread_id = context.get("thread_id")
+    if not isinstance(actor, ReviewerContext) or not thread_id:
+        raise PrivacyProtectionError("Invalid privacy audit context")
+    return privacy_audit_context(
+        alert_id=state["alert"]["alert_id"],
+        thread_id=thread_id, actor_id=actor.user_id,
+    )
+
+
 def investigation_node(
-    state: SOCState
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext] = None,
 ) -> dict:
 
-    analysis = analyze_alert_with_ollama(
-        state["alert"]
-    )
+    try:
+        with _investigation_privacy_context(state, runtime):
+            analysis = analyze_alert_with_ollama(state["alert"])
+    except PrivacyProtectionError:
+        return quarantine_node(state)
 
     return {
         "ai_analysis": analysis,
@@ -965,7 +991,8 @@ def investigation_node(
 # --------------------------------------------------
 
 def evidence_investigation_node(
-    state: SOCState
+    state: SOCState,
+    runtime: Runtime[ToolRuntimeContext] = None,
 ) -> dict:
 
     from evidence_baseline import (
@@ -1005,7 +1032,8 @@ def evidence_investigation_node(
     # review or surface as an uncaught FastAPI error. Do not silently
     # synthesize findings to make the investigation look successful.
     try:
-        raw_report = analyze_evidence_case_with_ollama(case)
+        with _investigation_privacy_context(state, runtime):
+            raw_report = analyze_evidence_case_with_ollama(case)
     except (ValueError, TypeError, OSError):
         return {
             "evidence_integrity_check": {
@@ -1111,6 +1139,9 @@ def evidence_investigation_node(
 def guardrail_node(
     state: SOCState
 ) -> dict:
+
+    if state.get("guardrail_blocked") is True and state.get("analysis_status") == "quarantined":
+        return quarantine_node(state)
 
     analysis = state["ai_analysis"]
 

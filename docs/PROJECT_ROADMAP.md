@@ -7,9 +7,9 @@ A reproducible, demo-ready local AI security engineering portfolio showing secur
 ## Fixed phase order
 | ID | Phase | Exit criteria |
 |---|---|---|
-| P1 | Engineering consolidation (CURRENT) | Preserve working tree, reconcile source and required data/configuration, verify dependencies and tests, commit reviewed baseline. |
+| P1 | Engineering consolidation | Preserve working tree, reconcile source and required data/configuration, verify dependencies and tests, commit reviewed baseline. |
 | P2 | Agentic integration | Demonstrate bounded planner and authenticated MCP on supported synthetic case; capture tool/evidence traces and denial behavior. |
-| P3 | AI red teaming and data protection | Inventory existing tests; evaluate Promptfoo, PyRIT and Presidio against original requirements; implement only missing justified capabilities. |
+| P3 | AI red teaming and data protection (CURRENT: P3.8) | Inventory existing tests; evaluate Promptfoo, PyRIT and Presidio against original requirements; implement only missing justified capabilities. |
 | P4 | Security evaluation | Versioned attack corpus, baseline/protected comparisons, scoring rules, measured results and limitations. |
 | P5 | SOC/cloud integrations | Verify historical Windows replay; assess live Sentinel, Defender and Entra integrations separately; Azure deployment optional. |
 | P6 | Deployment readiness | Reproducible dependencies, Docker, CI, safe configuration and regression execution. |
@@ -20,4 +20,7 @@ A reproducible, demo-ready local AI security engineering portfolio showing secur
 Before each action identify phase, requirement, existing implementation, reason and verification criterion. No new milestone numbering or phase changes without recording rationale. Update PROJECT_STATUS and EVIDENCE_LOG after each verified checkpoint. Do not equate test presence with passing tests or simulation with production integration. Do not commit secrets, raw personal telemetry, runtime databases, old patches or backup dashboards. Never delete working files without review.
 
 ## Immediate next checkpoint
-P1.1: install these tracking documents; P1.2: inspect dependency and configuration inventory without exposing secrets; P1.3: reconcile required source/data and review Git diff; P1.4: run local regression suite and commit explicit reviewed paths. Do not start P2 until P1 exit criteria are met or a documented exception is agreed.
+
+P3.8: reconcile tracking documents, execute final regression, review staged source and synthetic fixtures for private data/secrets, commit and verify clean working tree. P1 baseline 3e1304d and P2 baseline f4690d4 committed. P3.1–P3.7 executed within documented scope; P3 commit pending.
+
+Carry-forward decisions: P4 begins with diagnosis of repeat legitimate report quarantine and Copilot answer quality, then versioned corpus and comparable metrics. No guardrail weakening to improve scores. P6 retains clean installation, comprehensive secret scanning and deployment checks. Phase order unchanged; P5–P8 remain pending.

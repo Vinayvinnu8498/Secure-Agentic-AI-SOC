@@ -1,4 +1,3 @@
-
 import asyncio
 import hashlib
 import json
@@ -606,10 +605,15 @@ def ask_copilot_question(
     )
 
     try:
-        answer = answer_approved_report_with_ollama(
-            approved_report=approved_data["ai_analysis"],
-            question=question,
-        )
+        from llm_client import privacy_audit_context
+        with privacy_audit_context(
+            alert_id=approved_data["alert_id"],
+            thread_id=thread_id, actor_id=investigator.user_id,
+        ):
+            answer = answer_approved_report_with_ollama(
+                approved_report=approved_data["ai_analysis"],
+                question=question,
+            )
 
     except (URLError, TimeoutError, ValueError) as exc:
         raise HTTPException(

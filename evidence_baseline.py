@@ -1,4 +1,3 @@
-
 import json
 import sys
 
@@ -115,6 +114,18 @@ def run_investigation():
 
         # Stop before constructing or sending
         # a request to the LLM.
+        return
+
+    # Import locally: llm_client reuses the report schema from this module.
+    from llm_client import prepare_private_evidence_case, privacy_processing, privacy_audit_context
+    from privacy_protection import PrivacyProtectionError
+
+    try:
+        with privacy_audit_context(), privacy_processing("standalone_baseline") as counts:
+            safe_case = prepare_private_evidence_case(safe_case, counts)
+    except PrivacyProtectionError:
+        print("\nRESULT: BLOCKED BY EVIDENCE PRIVACY POLICY")
+        print("LLM invocation skipped; private human review required.")
         return
 
     print(

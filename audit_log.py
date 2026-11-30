@@ -2,6 +2,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import Lock
+import re
 
 
 # --------------------------------------------------
@@ -25,6 +26,7 @@ ALLOWED_EVENTS = {
     # SOC investigation events
     "investigation_started",
     "investigation_quarantined",
+    "privacy_protection_applied",
 
     # Human review events
     "human_review_requested",
@@ -79,6 +81,8 @@ def write_audit_event(
     thread_id: str | None = None,
     actor_id: str | None = None,
     tool_name: str | None = None,
+    *,
+    privacy_metadata: dict | None = None,
 ) -> dict:
 
     # Validate event type.
@@ -117,6 +121,20 @@ def write_audit_event(
     #
     # Do not store report content in audit logs.
 
+    if event_type == "privacy_protection_applied":
+        event.update(_validate_privacy_metadata(privacy_metadata, outcome))
+        # Correlation fields must come from authenticated application context.
+        for identifier in (alert_id, thread_id, actor_id):
+            if identifier is not None and (
+                type(identifier) is not str
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", identifier)
+            ):
+                raise ValueError("Invalid privacy audit identifier")
+        if tool_name is not None:
+            raise ValueError("Unexpected privacy audit tool name")
+    elif privacy_metadata is not None:
+        raise ValueError("Unexpected privacy audit metadata")
+
     # Ensure audit directory exists.
     AUDIT_LOG_PATH.parent.mkdir(
         parents=True,
@@ -134,3 +152,46 @@ def write_audit_event(
             )
 
     return event
+
+
+_PRIVACY_WORKFLOWS = frozenset({
+    "standard_alert", "soc_copilot", "agentic_planner",
+    "structured_evidence", "standalone_baseline",
+})
+_PRIVACY_ENTITIES = frozenset({
+    "EMAIL_ADDRESS", "PHONE_NUMBER", "US_SSN", "CREDIT_CARD",
+    "SOC_JWT", "SOC_BEARER_TOKEN", "SOC_CREDENTIAL",
+    "SENSITIVE_FIELD",
+})
+
+
+def _validate_privacy_metadata(metadata, outcome):
+    """Accept only bounded, count-only metadata from the privacy boundary."""
+    if type(metadata) is not dict or set(metadata) != {
+        "workflow", "policy_version", "redaction_count", "entity_counts"
+    }:
+        raise ValueError("Invalid privacy audit metadata")
+    workflow = metadata["workflow"]
+    version = metadata["policy_version"]
+    total = metadata["redaction_count"]
+    counts = metadata["entity_counts"]
+    if (
+        type(workflow) is not str or workflow not in _PRIVACY_WORKFLOWS
+        or version != "soc-privacy-v1"
+        or outcome not in {"success", "denied", "failed"}
+        or type(total) is not int or not 0 <= total <= 100000
+        or type(counts) is not dict
+    ):
+        raise ValueError("Invalid privacy audit metadata")
+    if any(
+        type(key) is not str or key not in _PRIVACY_ENTITIES
+        or type(count) is not int or not 1 <= count <= 100000
+        for key, count in counts.items()
+    ) or sum(counts.values()) != total:
+        raise ValueError("Invalid privacy audit counts")
+    return {
+        "workflow": workflow,
+        "policy_version": version,
+        "redaction_count": total,
+        "entity_counts": dict(counts),
+    }
