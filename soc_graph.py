@@ -647,6 +647,7 @@ def _merge_planner_evidence(collected: dict | None, incoming: dict) -> dict:
     if (
         {k: v for k, v in old_case.items() if k != "events"}
         != {k: v for k, v in new_case.items() if k != "events"}
+        or old_raw.get("contract_version") != new_raw.get("contract_version")
         or old_raw.get("mode") != new_raw.get("mode")
         or old_raw.get("case_id") != new_raw.get("case_id")
     ):
@@ -765,8 +766,8 @@ def _build_validated_ollama_case(state: SOCState) -> dict:
 
     Never let an unchecked evidence_case become LLM input. The
     gateway's replay batch is the source for event identity, time,
-    source, and details; the filtered case supplies case metadata
-    and the optional event type. Both representations must agree.
+    source, classification, and details; the filtered case supplies case
+    metadata. Both representations must agree.
     """
     from safe_evidence import EvidenceBatch, ALLOWED_CASE_FIELDS
 
@@ -775,6 +776,9 @@ def _build_validated_ollama_case(state: SOCState) -> dict:
 
     if not isinstance(case, dict) or not isinstance(raw_batch, dict):
         raise ValueError("Missing evidence or validated batch")
+
+    if raw_batch.get("contract_version") != "2.0":
+        raise ValueError("Unsupported evidence contract version")
 
     if set(case) - set(ALLOWED_CASE_FIELDS) - {"events"}:
         raise ValueError("Unexpected evidence case fields")
@@ -790,7 +794,7 @@ def _build_validated_ollama_case(state: SOCState) -> dict:
     # The gateway serializes these fields explicitly. Do not allow
     # Pydantic defaults to silently reconstruct missing transport data.
     required = {
-        "source_system", "mode", "source_event_id", "event_time",
+        "source_system", "mode", "source_event_id", "event_type", "event_time",
         "ingested_at", "case_id", "details",
     }
     if any(not isinstance(record, dict) or not required <= record.keys()
@@ -850,9 +854,8 @@ def _build_validated_ollama_case(state: SOCState) -> dict:
         ):
             raise ValueError("Source event differs from validated record")
 
-        event_type = event.get("type")
-        if event_type is not None and not isinstance(event_type, str):
-            raise ValueError("Invalid event type")
+        if event.get("type") != record.event_type:
+            raise ValueError("Source event classification mismatch")
 
         # Ollama and evidence_integrity.py expect this legacy event
         # structure. Populate security-relevant fields from Pydantic.
@@ -860,10 +863,9 @@ def _build_validated_ollama_case(state: SOCState) -> dict:
             "event_id": record.source_event_id,
             "time": record.event_time.isoformat().replace("+00:00", "Z"),
             "source": record.source_system,
+            "type": record.event_type,
             "details": record.details,
         }
-        if event_type is not None:
-            normalized["type"] = event_type
         normalized_events.append(normalized)
 
     canonical_case = {

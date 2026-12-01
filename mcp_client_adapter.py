@@ -306,6 +306,23 @@ def validate_category_response(
     # Reuse the existing unified evidence contract.
     raw_batch = data.validated_evidence
 
+    if raw_batch.get("contract_version") != "2.0":
+        raise ValueError("Unsupported MCP evidence contract version")
+
+    required = {
+        "source_system", "source_event_id", "event_type", "event_time",
+        "ingested_at", "case_id", "mode", "details",
+    }
+    records = raw_batch.get("records")
+    if not isinstance(records, list) or any(
+        not isinstance(record, dict)
+        or not required <= record.keys()
+        or not isinstance(record["event_time"], str)
+        or not isinstance(record["ingested_at"], str)
+        for record in records
+    ):
+        raise ValueError("Incomplete MCP evidence records")
+
     batch = EvidenceBatch.model_validate(
         raw_batch
     )
@@ -351,14 +368,17 @@ def validate_category_response(
     # corresponding validated evidence record.
     for event in case.events:
 
-        if event.type not in allowed_types:
-            raise ValueError(
-                "Evidence outside requested category"
-            )
-
         record = records_by_id[
             event.event_id
         ]
+
+        if event.type != record.event_type:
+            raise ValueError("MCP event classification mismatch")
+
+        if record.event_type not in allowed_types:
+            raise ValueError(
+                "Evidence outside requested category"
+            )
 
         event_time = datetime.fromisoformat(
             event.time.replace("Z", "+00:00")

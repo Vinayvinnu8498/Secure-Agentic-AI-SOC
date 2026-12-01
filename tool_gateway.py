@@ -375,6 +375,15 @@ def get_authorized_evidence_case(
     # 5. Validate Event Identity and Content
     # --------------------------------------------------
 
+    # Fixed synthetic fixture classification policy. This is not a
+    # general event classifier or proof that telemetry is genuine.
+    approved_classifications = {
+        "EV-001": ("identity-sim", "failed_logins"),
+        "EV-002": ("identity-sim", "failed_logins"),
+        "EV-003": ("identity-sim", "successful_login"),
+        "EV-004": ("identity-sim", "new_device"),
+        "EV-005": ("sentinel-sim", "file_access"),
+    }
     event_ids = []
 
     for event in events:
@@ -390,6 +399,12 @@ def get_authorized_evidence_case(
             raise ValueError(
                 "Invalid evidence event"
             )
+
+        expected_classification = approved_classifications.get(event_id)
+        if expected_classification is None or (
+            event.get("source"), event.get("type")
+        ) != expected_classification:
+            raise ValueError("Unexpected synthetic evidence classification")
 
         event_ids.append(event_id)
 
@@ -407,6 +422,7 @@ def get_authorized_evidence_case(
             source_system=event["source"],
             mode="replay",
             source_event_id=event["event_id"],
+            event_type=event["type"],
             event_time=event["time"],
             case_id=expected_case_id,
             details=event["details"],
@@ -415,6 +431,7 @@ def get_authorized_evidence_case(
     ]
 
     evidence_batch = EvidenceBatch(
+        contract_version="2.0",
         case_id=expected_case_id,
         mode="replay",
         records=records,
@@ -540,7 +557,7 @@ def get_authorized_evidence_category(
     events = case.get("events")
     records = raw_batch.get("records")
     required = {
-        "source_system", "source_event_id", "event_time",
+        "source_system", "source_event_id", "event_type", "event_time",
         "ingested_at", "case_id", "mode", "details",
     }
     if (
@@ -586,6 +603,7 @@ def get_authorized_evidence_category(
         record = by_id[event_id]
         if (
             event.get("source") != record.source_system
+            or event_type != record.event_type
             or event.get("details") != record.details
             or parse_utc(event.get("time")) != record.event_time
             or record.case_id != batch.case_id
@@ -594,7 +612,9 @@ def get_authorized_evidence_category(
             raise ValueError("Source event differs from validated record")
 
     types = EVIDENCE_CATEGORY_EVENT_TYPES[category]
-    selected_events = [e for e in events if e["type"] in types]
+    selected_events = [
+        e for e in events if by_id[e["event_id"]].event_type in types
+    ]
     if not selected_events:
         # Lack of MFA, IP reputation, or another record is an unknown,
         # not a synthetic substitute or proof of a negative outcome.

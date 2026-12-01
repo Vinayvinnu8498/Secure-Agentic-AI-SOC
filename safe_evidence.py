@@ -12,11 +12,9 @@ from pydantic import (
 
 
 # --------------------------------------------------
-# Existing SOC Evidence Filtering
+# SOC Evidence Filtering
 # --------------------------------------------------
 
-# Only these fields are needed for the
-# initial SOC investigation.
 ALLOWED_EVENT_FIELDS = (
     "event_id",
     "time",
@@ -86,15 +84,18 @@ def prepare_safe_evidence(case: dict) -> dict:
 
 
 # --------------------------------------------------
-# Milestone 207A — Typed Evidence Contract
+# P4.5 — Versioned Typed Evidence Contract
 # --------------------------------------------------
 
 class EvidenceRecord(BaseModel):
     """
     A validated security event from an identified source.
 
-    Supports ISO 8601 timestamps while enforcing
-    strict source and case identifier validation.
+    Event classification is required and must originate
+    from the authorized evidence producer.
+
+    Classification format validation does not establish
+    factual accuracy or malicious activity.
     """
 
     model_config = ConfigDict(
@@ -110,6 +111,13 @@ class EvidenceRecord(BaseModel):
 
     source_event_id: str = Field(
         min_length=1,
+        strict=True,
+    )
+
+    event_type: str = Field(
+        min_length=1,
+        max_length=80,
+        pattern=r"^[a-z][a-z0-9_]*$",
         strict=True,
     )
 
@@ -145,13 +153,18 @@ class EvidenceRecord(BaseModel):
 
 class EvidenceBatch(BaseModel):
     """
-    A collection of evidence records belonging
+    A versioned collection of evidence records belonging
     to one security investigation.
+
+    Legacy batches must not silently satisfy the current
+    evidence contract.
     """
 
     model_config = ConfigDict(
         extra="forbid",
     )
+
+    contract_version: Literal["2.0"]
 
     case_id: str = Field(
         min_length=1,
