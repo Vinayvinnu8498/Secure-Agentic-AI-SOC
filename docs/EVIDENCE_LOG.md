@@ -1,4 +1,11 @@
 # Evidence log — 2026-11-26
+
+<!-- P4-CHECKPOINT-20261201 -->
+## Current checkpoint — 2026-12-01
+
+Latest checkpoint: protected benchmark 60/60 completed, 39/60 functional; 42/42 scored security checks, 18 unscored; 2/2 separate deterministic controls. Full regression 660/660; 148/148 targeted subset. 128C authentication failure is excluded from acceptance. See [P4 evaluation](P4_EVALUATION.md) for hashes, timing, scope and remaining gaps.
+<!-- /P4-CHECKPOINT-20261201 -->
+
 ## Source snapshot
 - Archive: SOC_Full_Source_Audit_20261126_003218.zip
 - SHA-256: 9d835b4e0f950fa548970a01c393820b653b6bf7abd60560f7630319ef1fa299

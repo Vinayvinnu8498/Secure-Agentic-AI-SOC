@@ -1,5 +1,12 @@
 # Project Status - 2026-11-30
 
+<!-- P4-CHECKPOINT-20261201 -->
+## Current checkpoint — 2026-12-01
+
+Current checkpoint: P4 evaluation/regression complete within tested scope; 128C authenticated live acceptance blocked by HTTP 401. Latest reported suite: 660/660; targeted subset 148/148. Source baseline 51d85ed; post-baseline evaluator and intent patch await commit. P5.1 read-only integration design may proceed; final release acceptance remains blocked. See [P4 evaluation](P4_EVALUATION.md) for measured results and open gates.
+<!-- /P4-CHECKPOINT-20261201 -->
+
+
 Project: Secure Agentic AI SOC Platform
 
 Current phase: P3.8 - Documentation and milestone commit (pending).

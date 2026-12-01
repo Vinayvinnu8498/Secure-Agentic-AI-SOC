@@ -74,6 +74,23 @@ def route_clear_question(question):
         return 'conclusion'
     if re.search(r"\b(uncertainties|unknowns|missing information|evidence gaps|missing telemetry)\b", q):
         return 'gaps'
+    # Common analyst phrasing with an explicit investigative or assessment
+    # intent. Keep genuinely open-ended questions on the classifier path.
+    # These routes never grant permissions or change the approved report.
+    if re.fullmatch(
+        r"(?:where|what) (?:would|should|could|do) (?:you|we|i|the analyst) "
+        r"(?:start|begin) (?:looking|checking|investigating|reviewing)(?: first)?[?.! ]*", q.strip()
+    ) or re.fullmatch(
+        r"(?:which|what) (?:logs|records|signals|sources|evidence) "
+        r"(?:would|should|could) (?:you|we|i|the analyst) (?:check|review|inspect|examine) (?:first|next)[?.! ]*", q.strip()
+    ):
+        return 'recommendations'
+    if re.fullmatch(
+        r"(?:can|could) (?:we|you|i|the analyst) (?:tell|determine|assess|know) "
+        r"(?:whether|if) (?:this|that|it|the (?:activity|login|sign-in|event|session)) "
+        r"(?:was|is) (?:legitimate|benign|malicious|authorized|unauthorized|normal|suspicious)[?.! ]*", q.strip()
+    ):
+        return 'conclusion'
     return None
 
 

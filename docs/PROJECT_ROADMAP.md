@@ -1,4 +1,11 @@
 # Secure Agentic AI SOC Platform — Master roadmap
+
+<!-- P4-CHECKPOINT-20261201 -->
+## Current checkpoint — 2026-12-01
+
+Current phase handoff: P1–P3 complete within documented scope; P4 evaluation complete with open authenticated acceptance gate; P5.1 begins with existing adapter/provenance review. P5–P8 phase order unchanged. See [P4 evaluation](P4_EVALUATION.md) for P5 exit criteria. This checkpoint supersedes older CURRENT and next-action labels below; historical exit criteria remain intact.
+<!-- /P4-CHECKPOINT-20261201 -->
+
 Baseline: 2026-11-26 | Owner: project maintainer; assistant maintains status during collaboration.
 
 ## Objective

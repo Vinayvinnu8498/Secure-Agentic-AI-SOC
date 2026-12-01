@@ -1,5 +1,12 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+<!-- P4-CHECKPOINT-20261201 -->
+## Current checkpoint — 2026-12-01
+
+Current P4 architecture: versioned validated evidence and eligibility policy; bounded model focus/recommendation selection followed by deterministic evidence-grounded rendering; privacy and audit fail-closed processing; bounded Copilot sends only sanitized ambiguous questions to local model, explicit intents route deterministically; human review and approval retained, historical reports readable but legacy approval/Copilot policy restricted. No live corporate connector or generalized threat detector claimed. See [P4 evaluation](P4_EVALUATION.md).
+<!-- /P4-CHECKPOINT-20261201 -->
+
+
 ## Component flow
 
 ```mermaid
