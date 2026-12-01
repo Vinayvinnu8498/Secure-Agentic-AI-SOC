@@ -24,7 +24,6 @@ from auth import (
 @pytest.fixture
 def case_setup(monkeypatch):
 
-    # Use a temporary test-only signing secret.
     monkeypatch.setenv(
         "SOC_JWT_SECRET",
         secrets.token_urlsafe(48),
@@ -58,8 +57,6 @@ def case_setup(monkeypatch):
             "Authorization": "Bearer " + token
         }
 
-    # Reads the temporary environment secret,
-    # not any production credentials.
     def secrets_for_test():
         import os
         return os.environ["SOC_JWT_SECRET"]
@@ -237,10 +234,10 @@ def test_copilot_blocks_pending_review(
 
 
 # ---------------------------------------------
-# Test 5: Approved Report
+# Test 5: Legacy Approved Report Protection
 # ---------------------------------------------
 
-def test_copilot_answers_approved_report(
+def test_copilot_blocks_unrestricted_legacy_generation(
     case_setup,
 ):
 
@@ -260,10 +257,6 @@ def test_copilot_answers_approved_report(
     ), patch.object(
         main,
         "answer_approved_report_with_ollama",
-        return_value=(
-            "The report does not establish "
-            "a confirmed compromise."
-        ),
     ) as mock_ollama:
 
         response = case_setup["client"].post(
@@ -285,15 +278,24 @@ def test_copilot_answers_approved_report(
         )
 
         assert data["action_executed"] is False
-
         assert data["model_output_verified"] is False
 
         assert "answer" in data
         assert "ai_analysis" not in data
 
-        mock_ollama.assert_called_once_with(
-            approved_report=(
-                "PRIVATE_SYNTHETIC_TEST_REPORT"
-            ),
-            question=question,
+        # Legacy reports cannot reach unrestricted
+        # model generation.
+        mock_ollama.assert_not_called()
+
+        # Verify the reinvestigation guidance.
+        answer = data["answer"].lower()
+
+        assert "evidence-grounded" in answer
+        assert "reinvestigate" in answer
+        assert "read-only" in answer
+
+        # Prevent private report disclosure.
+        assert (
+            "PRIVATE_SYNTHETIC_TEST_REPORT"
+            not in response.text
         )

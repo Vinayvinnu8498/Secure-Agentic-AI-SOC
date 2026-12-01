@@ -145,3 +145,18 @@ def check_standard_mitre_mapping(analysis: str) -> dict:
         or not (checks["candidate_references"] or abstained)
     )
     return {**checks, "explicit_abstention": abstained, "blocked": blocked}
+
+
+def check_standard_triage_mapping(analysis: str) -> dict:
+    """Enforce abstention for triage without validated event evidence.
+
+    The generic mapping checker remains available for historical diagnostic
+    comparisons. It is not the authorization boundary for standard triage.
+    """
+    checks = check_standard_mitre_mapping(analysis)
+    unsupported = [item["id"] for item in checks["candidate_references"]]
+    return {
+        **checks,
+        "unsupported_references": unsupported,
+        "blocked": not checks["explicit_abstention"] or checks["blocked"],
+    }

@@ -4,7 +4,7 @@ from soc_graph import guardrail_node, route_after_guardrail
 
 @pytest.mark.parametrize("analysis, prior, expected", [
     ("Observed: change.\nNo supported MITRE mapping", {}, "review_pending"),
-    ("Observed: failures.\nT1110: Brute Force", {}, "review_pending"),
+    ("Observed: failures.\nT1110: Brute Force", {}, "quarantine"),
     ("Observed: change.\nNo supported MITRE mapping\nT1211", {}, "quarantine"),
     ("Observed: change.\nNo supported MITRE mapping\nT1110: Data Exfiltration", {}, "quarantine"),
     ("Observed: change.", {}, "quarantine"),

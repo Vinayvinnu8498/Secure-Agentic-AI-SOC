@@ -58,7 +58,8 @@ def test_copilot_report_access_controls(
         graph_module,
         "analyze_alert_with_ollama",
         lambda alert: (
-            "Possible T1110: Brute Force. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Further authentication evidence "
             "is required."
         ),
@@ -180,7 +181,9 @@ def test_copilot_report_access_controls(
             == "human_approved"
         )
 
-        assert "T1110" in data["ai_analysis"]
+        assert "No supported MITRE mapping" in data["ai_analysis"]
+
+        assert "T1110" not in data["ai_analysis"]
 
         assert data["action_executed"] is False
 

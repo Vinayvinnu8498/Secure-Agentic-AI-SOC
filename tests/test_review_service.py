@@ -10,7 +10,10 @@ from review_service import ReviewerContext, resume_review
 def test_unauthorized_reviewer_cannot_approve(monkeypatch):
 
     def fake_ai_analysis(alert):
-        return "Possible T1110 brute-force activity."
+        return (
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping"
+        )
 
     monkeypatch.setattr(
         "soc_graph.analyze_alert_with_ollama",
@@ -66,7 +69,8 @@ def test_authorized_security_analyst_can_approve(monkeypatch):
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Authentication logs require further review."
         )
 
@@ -121,7 +125,8 @@ def test_authorized_security_analyst_can_approve(monkeypatch):
     assert result["action_executed"] is False
 
     # Approved analysis remains available.
-    assert "T1110" in result["ai_analysis"]
+    assert "No supported MITRE mapping" in result["ai_analysis"]
+    assert "T1110" not in result["ai_analysis"]
 
     # Confirm the workflow completed.
     saved_state = soc_graph.get_state(config)

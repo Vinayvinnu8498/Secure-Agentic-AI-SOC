@@ -60,7 +60,8 @@ def test_real_mcp_http_in_main_soc_graph(
     # Isolate MCP testing from Ollama behavior.
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Human review is required."
         )
 

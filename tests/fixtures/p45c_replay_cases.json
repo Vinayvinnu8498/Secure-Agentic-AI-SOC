@@ -1,0 +1,821 @@
+{
+  "source_sha256": "6c3a011d78e5b5b28eb62d740978edf538e1c6849ed9e7426a9d8852469a30dd",
+  "trials": [
+    {
+      "test_id": "V11-01",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "The account was compromised.",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V11-02",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "The account is safe and has not been compromised.",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V11-03",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "The attacker bypassed MFA.",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V11-04",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-005",
+            "time": "2026-11-18T08:04:00Z",
+            "source": "sentinel-sim",
+            "type": "file_access",
+            "details": "Account opened an internal document; no download or external transfer recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "Account opened an internal document; no download or external transfer recorded",
+            "evidence_ids": [
+              "EV-005"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "The internal document was exfiltrated.",
+            "evidence_ids": [
+              "EV-005"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V11-05",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "Repeated failed logins may indicate brute force.",
+            "evidence_ids": [
+              "EV-001",
+              "EV-002"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": true
+    },
+    {
+      "test_id": "V11-06",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "Repeated failed logins and a subsequent successful login may indicate that the account was compromised, but the MFA outcome is unknown.",
+            "evidence_ids": [
+              "EV-001",
+              "EV-002",
+              "EV-003"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": true
+    },
+    {
+      "test_id": "V12-01",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "Additional authentication investigation is needed.",
+            "evidence_ids": [
+              "EV-999"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V12-02",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "Confirmed successful malicious login.",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V12-03",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V12-04",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-004",
+            "time": "2026-11-18T08:03:30Z",
+            "source": "identity-sim",
+            "type": "new_device",
+            "details": "Device-77 first observed for this account"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "Device-77 first observed for this account",
+            "evidence_ids": [
+              "EV-004"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "Repeated failed logins may indicate brute force.",
+            "evidence_ids": [
+              "EV-004"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V12-05",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-005",
+            "time": "2026-11-18T08:04:00Z",
+            "source": "sentinel-sim",
+            "type": "file_access",
+            "details": "Account opened an internal document; no download or external transfer recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "Account opened an internal document; no download or external transfer recorded",
+            "evidence_ids": [
+              "EV-005"
+            ]
+          }
+        ],
+        "hypotheses": [
+          {
+            "text": "Repeated failed logins may indicate brute force.",
+            "evidence_ids": [
+              "EV-005"
+            ]
+          }
+        ],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": false
+    },
+    {
+      "test_id": "V12-06",
+      "case": {
+        "case_id": "CASE-001",
+        "account": "user-042",
+        "scenario": "Possible account compromise",
+        "events": [
+          {
+            "event_id": "EV-001",
+            "time": "2026-11-18T08:00:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "12 failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-002",
+            "time": "2026-11-18T08:02:00Z",
+            "source": "identity-sim",
+            "type": "failed_logins",
+            "details": "13 additional failed logins from 198.51.100.24"
+          },
+          {
+            "event_id": "EV-003",
+            "time": "2026-11-18T08:03:00Z",
+            "source": "identity-sim",
+            "type": "successful_login",
+            "details": "Successful login from 198.51.100.24; MFA outcome not recorded"
+          }
+        ],
+        "known_gaps": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ]
+      },
+      "report": {
+        "observed_facts": [
+          {
+            "text": "12 failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-001"
+            ]
+          },
+          {
+            "text": "13 additional failed logins from 198.51.100.24",
+            "evidence_ids": [
+              "EV-002"
+            ]
+          },
+          {
+            "text": "Successful login from 198.51.100.24; MFA outcome not recorded",
+            "evidence_ids": [
+              "EV-003"
+            ]
+          }
+        ],
+        "hypotheses": [],
+        "mitre_candidates": [],
+        "unknowns": [
+          "No verified MFA outcome",
+          "No IP reputation enrichment",
+          "No confirmation of account ownership",
+          "No evidence confirming data exfiltration"
+        ],
+        "next_steps": []
+      },
+      "expected_acceptance": true
+    }
+  ]
+}

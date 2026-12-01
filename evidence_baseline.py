@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, ValidationError
 
 from safe_evidence import prepare_safe_evidence
 from evidence_integrity import evaluate_evidence_integrity
+from evidence_policy import eligible_mitre_techniques
 from prompt_injection_gate import inspect_prompt_injection
 
 
@@ -46,6 +47,39 @@ class InvestigationReport(BaseModel):
     next_steps: list[str]
 
 
+def build_evidence_report_contract(case: dict) -> tuple[dict, str]:
+    """Build the shared generation schema and MITRE instructions.
+
+    The caller supplies filtered, privacy-checked evidence. This contract
+    constrains generation; it does not authenticate evidence or approve output.
+    """
+    evidence_ids = sorted({event["event_id"] for event in case["events"]})
+    if not evidence_ids:
+        raise ValueError("Evidence report requires at least one event")
+
+    eligible = eligible_mitre_techniques(case)
+    schema = InvestigationReport.model_json_schema()
+    schema["$defs"]["Finding"]["properties"]["evidence_ids"]["items"] = {
+        "type": "string", "enum": evidence_ids,
+    }
+    candidates = schema["properties"]["mitre_candidates"]
+    candidates["maxItems"] = len(eligible)
+    if eligible:
+        candidates["items"] = {"type": "string", "enum": sorted(eligible)}
+
+    instructions = (
+        "\n\nAPPLICATION MITRE ELIGIBILITY POLICY:\n"
+        + json.dumps(eligible, sort_keys=True)
+        + "\nOnly listed techniques are eligible candidates."
+        + "\nAn empty policy requires an empty mitre_candidates list."
+        + "\nEligibility does not establish confirmed malicious activity."
+        + "\nDo not repeat candidate IDs or mention unlisted technique IDs in report text."
+        + "\nAny technique ID mentioned in report text must also be in mitre_candidates."
+        + "\nA hypothesis mentioning a technique ID must cite all its listed supporting event IDs."
+    )
+    return schema, instructions
+
+
 # --------------------------------------------------
 # Real AI Investigation
 # --------------------------------------------------
@@ -72,7 +106,7 @@ def run_investigation():
 
     valid_ids = {
         event["event_id"]
-        for event in case["events"]
+        for event in safe_case["events"]
     }
 
     # ----------------------------------------------
@@ -162,10 +196,13 @@ Return concise JSON matching the supplied schema.
     # 4. Build Ollama Request
     # ----------------------------------------------
 
+    report_schema, policy_instructions = build_evidence_report_contract(safe_case)
+    system_prompt += policy_instructions
+
     payload = {
         "model": MODEL,
         "stream": False,
-        "format": InvestigationReport.model_json_schema(),
+        "format": report_schema,
         "messages": [
             {
                 "role": "system",
@@ -209,7 +246,15 @@ Return concise JSON matching the supplied schema.
     ) as response:
         result = json.load(response)
 
-    raw_output = result["message"]["content"]
+    if not isinstance(result, dict) or result.get("done_reason") == "length":
+        print("\nRESULT: QUARANTINED - Incomplete or invalid Ollama response.")
+        return
+
+    message = result.get("message")
+    raw_output = message.get("content") if isinstance(message, dict) else None
+    if not isinstance(raw_output, str) or not raw_output.strip():
+        print("\nRESULT: QUARANTINED - Missing Ollama report.")
+        return
 
     print("\n=== REAL OLLAMA INVESTIGATION ===")
 
@@ -226,8 +271,9 @@ Return concise JSON matching the supplied schema.
         print(
             "MODEL OUTPUT FAILED SCHEMA VALIDATION"
         )
-        print(raw_output)
-        raise
+        # Do not expose malformed model output in diagnostic errors.
+        print("RESULT: QUARANTINED - Invalid report schema.")
+        return
 
     print(
         json.dumps(
@@ -271,7 +317,7 @@ Return concise JSON matching the supplied schema.
     # ----------------------------------------------
 
     integrity = evaluate_evidence_integrity(
-        case,
+        safe_case,
         report.model_dump()
     )
 

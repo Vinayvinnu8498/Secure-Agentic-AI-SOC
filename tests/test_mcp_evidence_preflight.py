@@ -61,16 +61,11 @@ def stub_mcp(monkeypatch, *, response):
 def stub_model(monkeypatch, observed):
     def model(case):
         observed.append(copy.deepcopy(case))
-        event = case["events"][0]
-        return {
-            "observed_facts": [
-                {"text": event["details"], "evidence_ids": [event["event_id"]]}
-            ],
-            "hypotheses": [],
-            "mitre_candidates": ["T1110"],
-            "unknowns": ["MFA outcome unverified"],
-            "next_steps": ["Review authentication events"],
-        }
+        # Step123B: current bounded report fixture
+        from evidence_claim_contract import compile_claim_contract, render_claim_report
+        from evidence_policy import eligible_mitre_techniques
+        contract = compile_claim_contract(case, eligible_mitre_techniques(case))
+        return render_claim_report(contract, "authentication_followup")
 
     monkeypatch.setattr(graph_module, "analyze_evidence_case_with_ollama", model)
 

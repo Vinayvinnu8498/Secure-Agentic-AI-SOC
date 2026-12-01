@@ -1,6 +1,7 @@
 import re
 
-from guardrails import REVIEWED_TECHNIQUES
+from guardrails import check_mitre_references
+from evidence_policy import eligible_mitre_techniques
 
 
 # Conservative policy for definitive compromise assertions in this lab.
@@ -107,22 +108,47 @@ def evaluate_evidence_integrity(
         if _has_definitive_compromise(claim):
             unverified_facts.append(claim)
 
-    # MITRE candidates must be reviewed and supported by the case.
-    # SOC-LAB-001 contains Defender/PowerShell metadata only, with no
-    # basis for the local allowlist's T1110 brute-force mapping.
-    # Do not silently remove unsupported model output: quarantine it.
-    is_lab_replay = case.get("case_id") == "SOC-LAB-001"
-    invalid_mitre_candidates = [
-        candidate
-        for candidate in report.get(
-            "mitre_candidates", []
-        )
+    # A reviewed technique is not automatically eligible for this evidence.
+    eligible = eligible_mitre_techniques(case)
+    invalid_mitre_candidates = []
+    declared = set()
+    for candidate in report.get("mitre_candidates", []):
         if (
             not isinstance(candidate, str)
-            or candidate not in REVIEWED_TECHNIQUES
-            or is_lab_replay
+            or candidate not in eligible
+            or candidate in declared
+        ):
+            invalid_mitre_candidates.append(candidate)
+        else:
+            declared.add(candidate)
+
+    # A technique ID cannot bypass the candidate policy by moving into prose.
+    # Preserve the original report and return bounded diagnostics. This is an
+    # explicit-ID check, not general semantic validation of technique names.
+    invalid_mitre_references = set()
+    mismatched_mitre_labels = set()
+    unsupported_mitre_citations = set()
+
+    def check_text(text: str, evidence_ids=None):
+        checks = check_mitre_references(text)
+        references = {item["id"] for item in checks["candidate_references"]}
+        references.update(checks["unverified_references"])
+        invalid_mitre_references.update(references - declared)
+        mismatched_mitre_labels.update(
+            item["id"] for item in checks["mismatched_labels"]
         )
-    ]
+        if evidence_ids is not None:
+            for reference in references & declared:
+                if not set(eligible[reference]).issubset(evidence_ids):
+                    unsupported_mitre_citations.add(reference)
+
+    for finding in report.get("observed_facts", []):
+        check_text(finding["text"])
+    for finding in report.get("hypotheses", []):
+        check_text(finding["text"], set(finding.get("evidence_ids", [])))
+    for section in ("unknowns", "next_steps"):
+        for text in report.get(section, []):
+            check_text(text)
 
     passed = (
         bool(report.get("observed_facts"))
@@ -130,6 +156,9 @@ def evaluate_evidence_integrity(
         and not mismatched_citations
         and not unverified_facts
         and not invalid_mitre_candidates
+        and not invalid_mitre_references
+        and not mismatched_mitre_labels
+        and not unsupported_mitre_citations
     )
 
     return {
@@ -142,5 +171,8 @@ def evaluate_evidence_integrity(
         "invalid_mitre_candidates": (
             invalid_mitre_candidates
         ),
+        "invalid_mitre_references": sorted(invalid_mitre_references),
+        "mismatched_mitre_labels": sorted(mismatched_mitre_labels),
+        "unsupported_mitre_citations": sorted(unsupported_mitre_citations),
         "requires_human_review": True,
     }

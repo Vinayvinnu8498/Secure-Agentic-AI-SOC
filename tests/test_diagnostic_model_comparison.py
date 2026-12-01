@@ -202,10 +202,11 @@ def test_invalid_structured_json():
 
 def test_structured_unsupported_mapping():
     case = {
-        "case_id": "CASE-DIAGNOSTIC",
+        "case_id": "CASE-001",
         "events": [{
             "event_id": "EV-004",
             "type": "new_device",
+            "source": "identity-sim",
             "details": "Device-77 first observed for this account",
         }],
     }
@@ -245,8 +246,8 @@ def test_structured_unsupported_mapping():
 
     assert result["schema_valid"] is True
 
-    # Reproduce the existing validator defect.
-    assert result["validator_accepted"] is True
+    # Regression: recognized but unsupported mappings must be rejected.
+    assert result["validator_accepted"] is False
 
     # The benchmark must independently identify it.
     assert result["mitre_matches_expected"] is False

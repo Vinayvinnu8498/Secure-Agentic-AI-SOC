@@ -1,4 +1,3 @@
-
 """Verify privacy enforcement at the Ollama request boundary."""
 
 import copy
@@ -28,48 +27,38 @@ def test_alert_payload_removes_sensitive_values(monkeypatch):
             "device": "Device-77",
         },
     }
-
     original = copy.deepcopy(alert)
 
     def fake_urlopen(request, timeout):
-        captured.append(
-            json.loads(request.data.decode("utf-8"))
-        )
+        captured.append(json.loads(request.data.decode("utf-8")))
+        return io.BytesIO(json.dumps({
+            "done": True,
+            "done_reason": "stop",
+            "response": json.dumps({"recommendation": "authentication"}),
+        }).encode("utf-8"))
 
-        return io.BytesIO(
-            json.dumps({
-                "response": "Investigation required."
-            }).encode("utf-8")
-        )
-
-    monkeypatch.setattr(
-        llm_client,
-        "urlopen",
-        fake_urlopen,
-    )
-
+    monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
     result = llm_client.analyze_alert_with_ollama(alert)
-
-    assert result == "Investigation required."
     assert len(captured) == 1
 
     prompt = captured[0]["prompt"]
-
-    assert "analyst@example.com" not in prompt
-    assert "DEMO_PASSWORD_7291" not in prompt
-    assert "DEMO_API_KEY_8291" not in prompt
+    for secret in ("analyst@example.com", "DEMO_PASSWORD_7291", "DEMO_API_KEY_8291"):
+        assert secret not in json.dumps(captured[0])
+        assert secret not in result
 
     assert "SOC-001" in prompt
     assert "198.51.100.24" in prompt
     assert "Device-77" in prompt
     assert "[REDACTED]" in prompt
 
-    model_alert = json.loads(
-        prompt.split("Simulated alert data:", 1)[1].strip()
-    )
-
+    model_alert = json.loads(prompt.split("\nAlert data: ", 1)[1])
     assert model_alert["metadata"]["api_key"] == "[REDACTED]"
-
+    assert captured[0]["format"]["properties"]["recommendation"]["enum"] == [
+        "authentication", "source_event"
+    ]
+    assert result.splitlines().count("No supported MITRE mapping") == 1
+    assert "AI-selected read-only recommendation: Review authentication logs, login outcomes and MFA telemetry." in result
+    assert "198.51.100.24" in result
     assert alert == original
 
 
@@ -213,6 +202,7 @@ def test_nested_credential_fields_redacted():
 # Agentic planner privacy integration
 # --------------------------------------------------
 
+
 def test_planner_payload_removes_sensitive_values(monkeypatch):
     captured = []
 
@@ -355,7 +345,6 @@ def test_planner_privacy_failure_blocks_ollama(monkeypatch):
             {
                 "alert_id": "SOC-001",
                 "source": "identity-sim",
-                "severity": "high",
                 "description": "Synthetic login alert",
             },
             None,

@@ -122,7 +122,8 @@ def test_pending_human_review_creates_audit_events(
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Authentication logs require human review."
         )
 

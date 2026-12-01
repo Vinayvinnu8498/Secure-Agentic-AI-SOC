@@ -66,16 +66,11 @@ def test_real_gateway_validated_events_feed_ollama_and_review(monkeypatch):
 
     def model(case):
         observed.append(copy.deepcopy(case))
-        first = case["events"][0]
-        return {
-            "observed_facts": [
-                {"text": first["details"], "evidence_ids": [first["event_id"]]}
-            ],
-            "hypotheses": [],
-            "mitre_candidates": ["T1110"],
-            "unknowns": ["MFA outcome unverified"],
-            "next_steps": ["Review the authentication events"],
-        }
+        # Step123B: current bounded report fixture
+        from evidence_claim_contract import compile_claim_contract, render_claim_report
+        from evidence_policy import eligible_mitre_techniques
+        contract = compile_claim_contract(case, eligible_mitre_techniques(case))
+        return render_claim_report(contract, "authentication_followup")
 
     result, snapshot = run_soc001(monkeypatch, model_callback=model)
     assert "__interrupt__" in result

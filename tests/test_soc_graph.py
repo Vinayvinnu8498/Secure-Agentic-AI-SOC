@@ -58,7 +58,8 @@ def test_langgraph_routes_to_human_review(monkeypatch):
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Additional authentication evidence is required."
         )
 
@@ -100,11 +101,12 @@ def test_langgraph_routes_to_human_review(monkeypatch):
     assert saved_state.values["requires_human_review"] is True
     assert saved_state.values["action_executed"] is False
 
-    assert "T1110" in saved_state.values["ai_analysis"]
+    assert "No supported MITRE mapping" in saved_state.values["ai_analysis"]
 
-    assert saved_state.values["mitre_reference_check"]["candidate_references"] == [
-        {"id": "T1110", "name": "Brute Force"}
-    ]
+    assert "T1110" not in saved_state.values["ai_analysis"]
+
+    assert saved_state.values["mitre_reference_check"]["candidate_references"] == []
+    assert saved_state.values["mitre_reference_check"]["explicit_abstention"] is True
 
     # Review node has not completed yet.
     assert "workflow_route" not in saved_state.values
@@ -115,7 +117,8 @@ def test_human_review_pauses_workflow(monkeypatch):
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "More evidence is required."
         )
 
@@ -166,7 +169,8 @@ def test_human_rejection_blocks_ai_analysis(monkeypatch):
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Further investigation is required."
         )
 
@@ -218,7 +222,8 @@ def test_human_approval_does_not_execute_actions(monkeypatch):
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Review authentication logs before remediation."
         )
 
@@ -260,7 +265,9 @@ def test_human_approval_does_not_execute_actions(monkeypatch):
     assert result["requires_human_review"] is False
     assert result["action_executed"] is False
 
-    assert "T1110" in result["ai_analysis"]
+    assert "No supported MITRE mapping" in result["ai_analysis"]
+
+    assert "T1110" not in result["ai_analysis"]
 
     saved_state = soc_graph.get_state(config)
     assert saved_state.next == ()

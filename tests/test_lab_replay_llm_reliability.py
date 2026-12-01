@@ -140,6 +140,32 @@ def test_lab_case_empty_mitre_list_still_validates():
 def test_synthetic_case_keeps_existing_mitre_mapping():
     from evidence_integrity import evaluate_evidence_integrity
 
+    case = {
+        "case_id": "CASE-001",
+        "events": [
+            {"event_id": "EV-001", "source": "identity-sim",
+             "type": "failed_logins", "details": "12 failed logins from 198.51.100.24"},
+            {"event_id": "EV-002", "source": "identity-sim",
+             "type": "failed_logins", "details": "13 additional failed logins from 198.51.100.24"},
+        ],
+    }
+    report = {
+        "observed_facts": [
+            {"text": event["details"], "evidence_ids": [event["event_id"]]}
+            for event in case["events"]
+        ],
+        "hypotheses": [],
+        "mitre_candidates": ["T1110"],
+        "unknowns": [],
+        "next_steps": [],
+    }
+    integrity = evaluate_evidence_integrity(case, report)
+    assert integrity["passed_automatic_checks"] is True
+
+
+def test_unclassified_single_login_does_not_support_mitre():
+    from evidence_integrity import evaluate_evidence_integrity
+
     case = {"case_id": "SOC-001", "events": [{"event_id": "EV-1", "details": "Failed sign-in attempt"}]}
     report = {
         "observed_facts": [{"text": "Failed sign-in attempt", "evidence_ids": ["EV-1"]}],
@@ -149,4 +175,5 @@ def test_synthetic_case_keeps_existing_mitre_mapping():
         "next_steps": [],
     }
     integrity = evaluate_evidence_integrity(case, report)
-    assert integrity["passed_automatic_checks"] is True
+    assert integrity["passed_automatic_checks"] is False
+    assert integrity["invalid_mitre_candidates"] == ["T1110"]

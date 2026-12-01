@@ -49,7 +49,8 @@ def test_mcp_investigation_reaches_human_review(
         execution_order.append("ai_investigation")
 
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Human review is required."
         )
 

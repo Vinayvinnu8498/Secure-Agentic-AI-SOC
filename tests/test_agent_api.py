@@ -109,7 +109,8 @@ def test_agent_api_pauses_for_human_review(
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Authentication evidence requires analyst review."
         )
 

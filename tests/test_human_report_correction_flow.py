@@ -22,34 +22,25 @@ def review_case(monkeypatch, tmp_path):
     monkeypatch.setenv("SOC_JWT_SECRET", secret)
     monkeypatch.setattr(audit_log, "AUDIT_LOG_PATH", tmp_path / "audit.jsonl")
     thread_id = str(uuid4())
-    original_case = {
-        "events": [
-            {"event_id": "EV-001", "details": "12 failed logins from 198.51.100.24"},
-            {"event_id": "EV-002", "details": "13 additional failed logins from 198.51.100.24"},
-            {"event_id": "EV-003", "details": "Successful login from 198.51.100.24; MFA outcome not recorded"},
-            {"event_id": "EV-004", "details": "Device-77 first observed for this account"},
-            {"event_id": "EV-005", "details": "Account opened an internal document; no download or external transfer recorded"},
-        ]
-    }
-    original = {
-        "observed_facts": [
-            {"text": item["details"], "evidence_ids": [item["event_id"]]}
-            for item in original_case["events"]
-        ],
-        "hypotheses": [
-            {"text": "Successful login proves MFA was enabled.", "evidence_ids": ["EV-003"]},
-        ],
-        "mitre_candidates": ["T1110"],
-        "unknowns": ["MFA result not recorded"],
-        "next_steps": ["Verify MFA outcome"],
-    }
-    corrected = copy.deepcopy(original)
-    corrected["hypotheses"] = [{
-        "text": "Login activity warrants account-owner verification; MFA outcome is not established.",
-        "evidence_ids": ["EV-001", "EV-002", "EV-003"],
-    }]
-    corrected["unknowns"] = ["Account ownership unknown", "MFA result unknown"]
-    corrected["next_steps"] = ["Verify session owner and MFA outcome"]
+    # Step123B: current bounded report fixture
+    from evidence_claim_contract import POLICY_VERSION, compile_claim_contract, render_claim_report
+    from evidence_policy import eligible_mitre_techniques
+    from review_service import ReviewerContext
+    from tool_gateway import get_authorized_evidence_case
+    import soc_graph as graph_module
+    # Preserve fixture audit records separately from endpoint audit assertions.
+    with monkeypatch.context() as setup_patch:
+        setup_patch.setattr(audit_log, "AUDIT_LOG_PATH", tmp_path / "gateway-setup-audit.jsonl")
+        gateway_state = get_authorized_evidence_case(
+            alert_id="SOC-001", actor=ReviewerContext("analyst-a", "security_analyst"),
+            thread_id=thread_id,
+        )
+    gated = graph_module.evidence_security_gate_node(gateway_state)
+    assert gated["evidence_security_check"]["blocked"] is False
+    original_case = gated["validated_evidence_case"]
+    contract = compile_claim_contract(original_case, eligible_mitre_techniques(original_case))
+    original = render_claim_report(contract, "authentication_followup")
+    corrected = render_claim_report(contract, "brute_force")
     state = {
         "alert": {"alert_id": "SOC-001", "source": "identity-sim", "severity": "high"},
         "analysis_status": "unverified",
@@ -60,10 +51,12 @@ def review_case(monkeypatch, tmp_path):
         "validated_evidence_case": original_case,
         "ai_analysis": json.dumps(original),
     }
+    state.update(gateway_state)
+    state.update(gated)
+    state.update(claim_contract_version=POLICY_VERSION, claim_focus="authentication_followup")
     snapshot = SimpleNamespace(next=("review_pending",), values=state)
     monkeypatch.setattr(main, "INVESTIGATION_OWNERS", {thread_id: "analyst-a"})
     monkeypatch.setattr(main.soc_graph, "get_state", lambda *_: snapshot)
-    monkeypatch.setattr(main, "_build_validated_ollama_case", lambda state: state["validated_evidence_case"])
 
     token_cache = {}
     def headers(user="analyst-a", role="security_analyst"):
@@ -201,3 +194,17 @@ def test_graph_boundary_preserves_original_ai_report(review_case, monkeypatch):
     assert json.loads(output["ai_analysis"]) == env.corrected
     assert output["report_correction_applied"] is True
     assert output["action_executed"] is False
+
+
+def test_legacy_pending_report_cannot_be_corrected_or_approved(review_case):
+    env = review_case
+    env.state.pop("claim_contract_version")
+    with TestClient(main.app) as client:
+        url = f"/alerts/agent/review/{env.thread_id}"
+        preview = client.post(url + "/validate-correction", headers=env.headers(),
+                              json={"corrected_report": env.corrected})
+        assert preview.status_code == 409
+        approved = client.post(url, headers=env.headers(), json={"decision": "approve"})
+        assert approved.status_code == 409
+    assert env.state["analysis_status"] == "unverified"
+    assert env.state["action_executed"] is False

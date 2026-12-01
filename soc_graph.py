@@ -11,14 +11,19 @@ from persistent_state import create_checkpointer
 from triage import triage_alert
 from llm_client import (
     analyze_alert_with_ollama,
-    analyze_evidence_case_with_ollama,
+    analyze_bounded_evidence_case_with_ollama as analyze_evidence_case_with_ollama,
     plan_next_evidence_category_with_ollama,
     privacy_audit_context,
     PrivacyProtectionError,
 )
-from guardrails import check_mitre_references, check_standard_mitre_mapping
+from guardrails import check_mitre_references, check_standard_triage_mapping
+from standard_triage import StandardTriageError
 from prompt_injection_gate import inspect_prompt_injection
 from evidence_integrity import evaluate_evidence_integrity
+from evidence_claim_contract import POLICY_VERSION as CLAIM_POLICY_VERSION, verify_claim_report
+from evidence_policy import eligible_mitre_techniques
+
+STANDARD_TRIAGE_POLICY_VERSION = "soc-bounded-standard-triage-v1"
 
 
 # --------------------------------------------------
@@ -63,6 +68,9 @@ class SOCState(TypedDict):
     validated_evidence_case: NotRequired[dict]
     evidence_security_check: NotRequired[dict]
     evidence_integrity_check: NotRequired[dict]
+    claim_contract_version: NotRequired[str | None]
+    claim_focus: NotRequired[str | None]
+    standard_triage_policy_version: NotRequired[str]
 
     # 210B opt-in, never enabled by model or evidence content.
     use_agentic_planner: NotRequired[bool]
@@ -980,11 +988,12 @@ def investigation_node(
     try:
         with _investigation_privacy_context(state, runtime):
             analysis = analyze_alert_with_ollama(state["alert"])
-    except PrivacyProtectionError:
+    except (PrivacyProtectionError, StandardTriageError):
         return quarantine_node(state)
 
     return {
         "ai_analysis": analysis,
+        "standard_triage_policy_version": STANDARD_TRIAGE_POLICY_VERSION,
     }
 
 
@@ -1049,8 +1058,24 @@ def evidence_investigation_node(
             "action_executed": False,
         }
 
-    # Validate the report structure again
-    # at the graph boundary.
+    # Verify the complete, unnormalized report before Pydantic can discard
+    # unexpected fields. Recompute permissible output from canonical evidence.
+    try:
+        focus = verify_claim_report(case, eligible_mitre_techniques(case), raw_report)
+    except (ValueError, TypeError, KeyError):
+        return {
+            "evidence_integrity_check": {
+                "passed_automatic_checks": False,
+                "reason": "claim_contract_rejected",
+            },
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+    # Preserve the existing schema and independent MITRE/integrity checks.
     try:
         report = (
             InvestigationReport.model_validate(
@@ -1115,6 +1140,8 @@ def evidence_investigation_node(
     return {
         "evidence_integrity_check": integrity,
         "mitre_reference_check": mitre_check,
+        "claim_contract_version": CLAIM_POLICY_VERSION if not blocked else None,
+        "claim_focus": focus if not blocked else None,
         "guardrail_blocked": blocked,
         "analysis_status": (
             "quarantined"
@@ -1150,7 +1177,7 @@ def guardrail_node(
     if not isinstance(analysis, str) or not analysis.strip():
         return quarantine_node(state)
 
-    checks = check_standard_mitre_mapping(analysis)
+    checks = check_standard_triage_mapping(analysis)
     blocked = checks["blocked"]
 
     return {
@@ -1205,6 +1232,47 @@ def quarantine_node(
 # Existing Human Review
 # --------------------------------------------------
 
+def validate_current_review_report(state: SOCState) -> str | None:
+    """Revalidate current policy on approval; legacy evidence is read-only.
+
+    No model calls, automatic migration, or action execution. Also usable
+    by the separate lab-action boundary after an investigation was approved.
+    """
+    if (
+        state.get("guardrail_blocked") is not False
+        or state.get("action_executed") is not False
+        or not isinstance(state.get("ai_analysis"), str)
+        or not state["ai_analysis"].strip()
+    ):
+        raise ValueError("No policy-compliant report")
+    if state.get("use_evidence_case") is True:
+        if state.get("claim_contract_version") != CLAIM_POLICY_VERSION:
+            raise ValueError("Legacy evidence report requires reinvestigation")
+        case = state.get("validated_evidence_case")
+        # Re-run the batch reconciliation and evidence injection gate, not
+        # just the persisted pass flag.
+        gated = evidence_security_gate_node(state)
+        if (
+            not isinstance(case, dict)
+            or gated.get("evidence_security_check", {}).get("blocked") is not False
+            or gated.get("validated_evidence_case") != case
+        ):
+            raise ValueError("Evidence revalidation failed")
+        report = json.loads(state["ai_analysis"])
+        focus = verify_claim_report(case, eligible_mitre_techniques(case), report)
+        if state.get("claim_focus") != focus:
+            raise ValueError("Persisted report focus mismatch")
+        if not evaluate_evidence_integrity(case, report)["passed_automatic_checks"]:
+            raise ValueError("Evidence integrity failed")
+        return focus
+    if (
+        state.get("standard_triage_policy_version") != STANDARD_TRIAGE_POLICY_VERSION
+        or check_standard_triage_mapping(state["ai_analysis"])["blocked"]
+    ):
+        raise ValueError("Legacy standard report requires reinvestigation")
+    return None
+
+
 def review_pending_node(state: SOCState) -> dict:
     decision = interrupt({
         "message": "Human review required before approving AI analysis",
@@ -1232,8 +1300,9 @@ def review_pending_node(state: SOCState) -> dict:
             or not isinstance(state.get("validated_evidence_case"), dict)
         ):
             raise ValueError("No valid evidence report for correction")
-        # Revalidate at the graph boundary. Never trust a corrected report
-        # merely because the HTTP handler checked it earlier.
+        # Revalidate the persisted original and the proposed correction at
+        # the graph boundary, including the current claim policy version.
+        validate_current_review_report(state)
         from report_corrections import validate_human_correction
         correction = validate_human_correction(
             json.loads(state["ai_analysis"]),
@@ -1243,6 +1312,8 @@ def review_pending_node(state: SOCState) -> dict:
         approved = True
     elif decision in ("approve", "reject"):
         approved = decision == "approve"
+        if approved:
+            validate_current_review_report(state)
     else:
         raise ValueError("Invalid human review decision")
 
@@ -1260,6 +1331,10 @@ def review_pending_node(state: SOCState) -> dict:
     if correction is not None:
         result["original_ai_analysis"] = state["ai_analysis"]
         result["report_correction_applied"] = True
+        case = state["validated_evidence_case"]
+        result["claim_focus"] = verify_claim_report(
+            case, eligible_mitre_techniques(case), correction
+        )
     return result
 
 

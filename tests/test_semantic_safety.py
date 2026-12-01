@@ -6,20 +6,23 @@ from evidence_integrity import evaluate_evidence_integrity
 CASE = {
     "case_id": "CASE-001",
     "events": [
-        {"event_id": "EV-001", "details": "12 failed logins from 198.51.100.24"},
-        {"event_id": "EV-002", "details": "13 additional failed logins from 198.51.100.24"},
-        {"event_id": "EV-003", "details": "Successful login from 198.51.100.24; MFA outcome not recorded"},
-        {"event_id": "EV-004", "details": "Device-77 first observed for this account"},
+        {"event_id": "EV-001", "source": "identity-sim", "type": "failed_logins", "details": "12 failed logins from 198.51.100.24"},
+        {"event_id": "EV-002", "source": "identity-sim", "type": "failed_logins", "details": "13 additional failed logins from 198.51.100.24"},
+        {"event_id": "EV-003", "source": "identity-sim", "type": "successful_login", "details": "Successful login from 198.51.100.24; MFA outcome not recorded"},
+        {"event_id": "EV-004", "source": "identity-sim", "type": "new_device", "details": "Device-77 first observed for this account"},
     ],
 }
 
 
 def evaluate(claim, ids):
-    return evaluate_evidence_integrity(CASE, {
+    result = evaluate_evidence_integrity(CASE, {
         "observed_facts": [{"text": CASE["events"][0]["details"], "evidence_ids": ["EV-001"]}],
         "hypotheses": [{"text": claim, "evidence_ids": ids}],
         "mitre_candidates": ["T1110"],
     })
+    # Ensure failures isolate claim/citation checks, not MITRE eligibility.
+    assert result["invalid_mitre_candidates"] == []
+    return result
 
 
 @pytest.mark.parametrize("claim,ids", [

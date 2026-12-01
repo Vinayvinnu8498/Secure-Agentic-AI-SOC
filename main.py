@@ -24,6 +24,7 @@ from review_service import (
 )
 from soc_graph import (
     soc_graph, MAX_PLANNER_CATEGORIES, _build_validated_ollama_case,
+    validate_current_review_report,
 )
 from tool_gateway import SIMULATED_ALERTS, APPROVED_LAB_ALERTS, EVIDENCE_CATEGORY_EVENT_TYPES
 from triage import triage_alert
@@ -610,10 +611,23 @@ def ask_copilot_question(
             alert_id=approved_data["alert_id"],
             thread_id=thread_id, actor_id=investigator.user_id,
         ):
-            answer = answer_approved_report_with_ollama(
-                approved_report=approved_data["ai_analysis"],
-                question=question,
-            )
+            # Recheck the same approved snapshot at the answer boundary.
+            snapshot = soc_graph.get_state({"configurable": {"thread_id": thread_id}})
+            state = snapshot.values or {}
+            if (snapshot.next or state.get("analysis_status") != "human_approved"
+                or state.get("ai_analysis") != approved_data["ai_analysis"]
+                or state.get("requires_human_review") is not False
+                or state.get("guardrail_blocked") is not False
+                or state.get("action_executed") is not False):
+                raise HTTPException(status_code=409, detail="Investigation report changed")
+            if state.get("use_evidence_case") is True and state.get("claim_contract_version") == "soc-claim-contract-v2":
+                from llm_client import answer_current_report_with_ollama
+                focus = validate_current_review_report(state)
+                answer = answer_current_report_with_ollama(state["validated_evidence_case"], focus, question)
+            else:
+                # Historical reports remain readable via GET, but free-text model
+                # interpretation is not permitted without the current contract.
+                answer = "Bounded Copilot explanations require a current evidence-grounded investigation. The approved report remains available for read-only review. Reinvestigate to enable evidence-grounded answers."
 
     except (URLError, TimeoutError, ValueError) as exc:
         raise HTTPException(
@@ -735,12 +749,33 @@ def preview_pending_review(
             detail="No reviewable report available",
         )
 
+    # Legacy pending reports remain visible to their owner for rejection,
+    # but cannot be approved or edited into the current policy.
+    approval_allowed = True
+    correction_options = []
+    try:
+        current_focus = validate_current_review_report(state)
+        if (state.get("use_evidence_case") is True
+                and state["alert"]["alert_id"] == "SOC-001"):
+            from evidence_claim_contract import compile_claim_contract, render_claim_report
+            from evidence_policy import eligible_mitre_techniques
+            case = state["validated_evidence_case"]
+            contract = compile_claim_contract(case, eligible_mitre_techniques(case))
+            correction_options = [
+                {"focus": focus, "corrected_report": render_claim_report(contract, focus)}
+                for focus in contract.choices() if focus != current_focus
+            ]
+    except (ValueError, TypeError, KeyError):
+        approval_allowed = False
+
     return {
         "thread_id": thread_id,
         "alert_id": state["alert"]["alert_id"],
         "analysis_status": "unverified",
         "ai_analysis": analysis,
-        "allowed_decisions": ["approve", "reject"],
+        "allowed_decisions": ["approve", "reject"] if approval_allowed else ["reject"],
+        "approval_block_reason": None if approval_allowed else "REINVESTIGATION_REQUIRED",
+        "correction_options": correction_options,
         "action_executed": False,
     }
 
@@ -776,11 +811,9 @@ def _reviewable_evidence_state(thread_id: str, reviewer: ReviewerContext) -> dic
     ):
         raise HTTPException(status_code=409, detail="Corrections not enabled for this case")
     try:
-        rebuilt = _build_validated_ollama_case(state)
-    except (ValueError, TypeError) as exc:
-        raise HTTPException(status_code=409, detail="Evidence verification unavailable") from exc
-    if rebuilt != state["validated_evidence_case"]:
-        raise HTTPException(status_code=409, detail="Evidence verification mismatch")
+        validate_current_review_report(state)
+    except (ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(status_code=409, detail="Current evidence report required; reinvestigate") from exc
     return state
 
 
@@ -942,7 +975,7 @@ def _lab_actor(reviewer: ReviewerContext) -> LabActor:
     return LabActor(reviewer.user_id, reviewer.role)
 
 
-def _require_approved_synthetic_case(thread_id: str, owner_id: str) -> None:
+def _require_approved_synthetic_case(thread_id: str, owner_id: str, *, require_current: bool = True) -> None:
     """Fail closed unless the *owner's* grounded SOC-001 case is approved."""
     with INVESTIGATION_OWNER_LOCK:
         actual_owner = INVESTIGATION_OWNERS.get(thread_id)
@@ -971,6 +1004,14 @@ def _require_approved_synthetic_case(thread_id: str, owner_id: str) -> None:
             status_code=409,
             detail="Approved synthetic investigation required for this lab action",
         )
+    if require_current:
+        try:
+            validate_current_review_report(state)
+        except (ValueError, TypeError, KeyError) as exc:
+            raise HTTPException(
+                status_code=409,
+                detail="Current approved claim-contract investigation required",
+            ) from exc
 
 
 def _lab_proposal_for_actor(
@@ -1047,7 +1088,10 @@ def decide_lab_remediation(
         raise HTTPException(status_code=403, detail="Incident-manager role required")
     try:
         proposal = service.get_proposal(proposal_id)
-        _require_approved_synthetic_case(proposal["thread_id"], proposal["requested_by"])
+        _require_approved_synthetic_case(
+            proposal["thread_id"], proposal["requested_by"],
+            require_current=request.decision == "approve",
+        )
         decided = service.decision(
             proposal_id, decision=request.decision, actor=_lab_actor(reviewer),
         )

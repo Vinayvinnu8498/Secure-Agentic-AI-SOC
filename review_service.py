@@ -2,7 +2,7 @@
 from dataclasses import dataclass
 
 from langgraph.types import Command
-from soc_graph import soc_graph
+from soc_graph import soc_graph, validate_current_review_report
 
 
 AUTHORIZED_REVIEWER_ROLES = frozenset({
@@ -50,6 +50,9 @@ def resume_review(
 
     if state.next != ("review_pending",):
         raise ValueError("No pending review for this thread")
+
+    if decision == "approve":
+        validate_current_review_report(state.values or {})
 
     if corrected_report is not None and decision != "approve":
         raise ValueError("Corrections require explicit approval")

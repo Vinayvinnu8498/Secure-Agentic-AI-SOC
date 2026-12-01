@@ -32,7 +32,7 @@ def test_alert_audit_precedes_transport(monkeypatch, isolated_audit):
         assert event['alert_id'] == 'SOC-001'
         assert b'analyst@example.com' not in request.data
         assert b'DEMO_KEY_1234' not in request.data
-        return io.BytesIO(b'{"response":"Review required"}')
+        return io.BytesIO(json.dumps({'done': True, 'done_reason': 'stop', 'response': json.dumps({'recommendation': 'source_event'})}).encode())
     monkeypatch.setattr(llm, 'urlopen', transport)
     with llm.privacy_audit_context(alert_id='SOC-001', thread_id='thread-001', actor_id='analyst-001'):
         llm.analyze_alert_with_ollama({'description': 'Contact analyst@example.com', 'api_key': 'DEMO_KEY_1234'})
@@ -41,7 +41,7 @@ def test_alert_audit_precedes_transport(monkeypatch, isolated_audit):
 
 
 def test_context_reset_and_zero_counts(monkeypatch, isolated_audit):
-    monkeypatch.setattr(llm, 'urlopen', lambda *a, **k: io.BytesIO(b'{"response":"Review"}'))
+    monkeypatch.setattr(llm, 'urlopen', lambda *a, **k: io.BytesIO(json.dumps({'done': True, 'done_reason': 'stop', 'response': json.dumps({'recommendation': 'source_event'})}).encode()))
     with llm.privacy_audit_context(actor_id='analyst-001'):
         llm.analyze_alert_with_ollama({'description': 'Failed login'})
     llm.analyze_alert_with_ollama({'description': 'Failed login'})

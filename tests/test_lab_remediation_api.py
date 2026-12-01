@@ -27,6 +27,24 @@ def env(monkeypatch, tmp_path):
     main.app.dependency_overrides[main.get_lab_remediation_service] = lambda: service
     thread_id = str(uuid4())
     monkeypatch.setattr(main, "INVESTIGATION_OWNERS", {thread_id: "analyst-a"})
+    # Step123B: current bounded report fixture
+    from evidence_claim_contract import POLICY_VERSION, compile_claim_contract, render_claim_report
+    from evidence_policy import eligible_mitre_techniques
+    from review_service import ReviewerContext
+    from tool_gateway import get_authorized_evidence_case
+    import soc_graph as graph_module
+    # Preserve fixture audit records separately from endpoint audit assertions.
+    with monkeypatch.context() as setup_patch:
+        setup_patch.setattr(audit_log, "AUDIT_LOG_PATH", tmp_path / "gateway-setup-audit.jsonl")
+        gateway_state = get_authorized_evidence_case(
+            alert_id="SOC-001", actor=ReviewerContext("analyst-a", "security_analyst"),
+            thread_id=thread_id,
+        )
+    gated = graph_module.evidence_security_gate_node(gateway_state)
+    assert gated["evidence_security_check"]["blocked"] is False
+    original_case = gated["validated_evidence_case"]
+    contract = compile_claim_contract(original_case, eligible_mitre_techniques(original_case))
+    original = render_claim_report(contract, "authentication_followup")
     case = {
         "alert": {
             "alert_id": "SOC-001",
@@ -40,6 +58,10 @@ def env(monkeypatch, tmp_path):
         "action_executed": False,
         "ai_analysis": "Approved synthetic report; no real account.",
     }
+    case.update(gateway_state)
+    case.update(gated)
+    case.update(ai_analysis=json.dumps(original), claim_contract_version=POLICY_VERSION,
+                claim_focus="authentication_followup")
     snapshot = SimpleNamespace(values=case, next=())
     monkeypatch.setattr(main.soc_graph, "get_state", lambda *args, **kwargs: snapshot)
 
@@ -224,3 +246,37 @@ def test_read_only_target_requires_auth_and_exposes_no_secrets(env):
     assert response.status_code == 200
     assert response.headers["Cache-Control"] == "no-store"
     assert response.json() == {"target_id": "lab-account-001", "status": "active", "version": 0}
+
+
+def test_legacy_approved_report_cannot_authorize_new_lab_action(env):
+    env.case.pop("claim_contract_version")
+    assert propose(env).status_code == 409
+    assert env.service.get_target()["status"] == "active"
+
+
+def test_legacy_report_cannot_authorize_existing_proposal_execution(env):
+    response = propose(env)
+    assert response.status_code == 200, response.text
+    path = "/lab/remediation/proposals/" + response.json()["proposal_id"]
+    version = env.case.pop("claim_contract_version")
+    assert env.client.post(path + "/decision", headers=env.manager,
+                           json={"decision": "approve"}).status_code == 409
+    env.case["claim_contract_version"] = version
+    assert env.client.post(path + "/decision", headers=env.manager,
+                           json={"decision": "approve"}).status_code == 200
+    env.case.pop("claim_contract_version")
+    assert env.client.post(path + "/execute", headers=env.analyst).status_code == 409
+    assert env.service.get_target()["status"] == "active"
+
+
+def test_legacy_report_does_not_block_authorized_rollback(env):
+    response = propose(env)
+    assert response.status_code == 200, response.text
+    path = "/lab/remediation/proposals/" + response.json()["proposal_id"]
+    assert env.client.post(path + "/decision", headers=env.manager,
+                           json={"decision": "approve"}).status_code == 200
+    assert env.client.post(path + "/execute", headers=env.analyst).status_code == 200
+    env.case.pop("claim_contract_version")
+    assert env.client.post(path + "/rollback", headers=env.other_manager).status_code == 403
+    assert env.client.post(path + "/rollback", headers=env.manager).status_code == 200
+    assert env.service.get_target()["status"] == "active"

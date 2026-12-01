@@ -88,7 +88,8 @@ def start_pending_investigation(monkeypatch):
 
     def fake_ai_analysis(alert):
         return (
-            "Possible T1110 brute-force activity. "
+            "The alert reports suspicious authentication activity.\n"
+            "No supported MITRE mapping\n"
             "Human review is required."
         )
 
@@ -618,7 +619,8 @@ def test_pending_review_preview_allows_owner(monkeypatch):
     assert data["thread_id"] == thread_id
     assert data["alert_id"] == "SOC-020"
     assert data["analysis_status"] == "unverified"
-    assert "T1110" in data["ai_analysis"]
+    assert "No supported MITRE mapping" in data["ai_analysis"]
+    assert "T1110" not in data["ai_analysis"]
     assert data["allowed_decisions"] == [
         "approve",
         "reject",
