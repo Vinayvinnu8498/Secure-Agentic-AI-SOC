@@ -18,7 +18,7 @@ def test_incorrect_mitre_label_is_quarantined(
 
     monkeypatch.setattr(
         graph_module,
-        "analyze_alert_with_ollama",
+        "analyze_standard_alert",
         fake_ai_analysis,
     )
 

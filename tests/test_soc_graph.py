@@ -12,7 +12,7 @@ def test_langgraph_quarantines_unreviewed_ai_output(monkeypatch):
         return "T1211 - Unauthorized Access detected."
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -64,7 +64,7 @@ def test_langgraph_routes_to_human_review(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -123,7 +123,7 @@ def test_human_review_pauses_workflow(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -175,7 +175,7 @@ def test_human_rejection_blocks_ai_analysis(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -228,7 +228,7 @@ def test_human_approval_does_not_execute_actions(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -292,7 +292,7 @@ def test_prompt_injection_blocked_before_tools_and_ai(
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         forbidden_ai_analysis
     )
 

@@ -37,7 +37,7 @@ def auth_headers(monkeypatch, tmp_path):
 
     # Keep the test independent of the running Ollama model.
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         lambda alert: (
             "Potential T1211 activity. "
             "Additional verification required."

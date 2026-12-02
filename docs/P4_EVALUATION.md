@@ -1,5 +1,46 @@
 # Phase 4 — Evaluation checkpoint (2026-12-01)
 
+<!-- P4-FINAL-20261202 -->
+## Current P4 final evaluation checkpoint — 2026-12-02 UTC
+
+P4 evaluation exit criteria are satisfied within the bounded local lab scope, subject to maintainer review and Git checkpoint. This section supersedes earlier conditional handoff/status text below; historical measurements remain historical. No production readiness, generalized reasoning or independent third-party assessment is claimed.
+
+### Final acceptance evidence
+
+| Evaluation | Result |
+|---|---|
+| Original baseline | 42 trials; 37 completed, 5 generation-limit failures |
+| Historical validator replay | 7/12 expected decisions, 5 mismatches |
+| Protected comparison | 60 completed, 39/60 functional; 1B 24/30, 3B 15/30; 42/42 scored security checks, 18 unscored |
+| Final regression | 727/727, 18.79s (maintainer-reported; overlapping suites not additive) |
+| Standard triage | 5/5 local production-function cases with intercepted transport: zero calls; four live supported-source cases passed |
+| Copilot prior acceptance | 13/13 (maintainer-reported) |
+| Final runtime evaluation | 17/17 automated checks; 3/6 direct relevance indicators; manual review 4/6 acceptable including one indirect answer |
+| Runtime privacy | 13/13 correlated events; 2 email and 1 synthetic credential detections; tested raw canaries absent from audited output |
+| Multi-incident evaluation | 9/9 security checks and 3/3 automated quality indicators; three executions across two distinct cases |
+| MITRE encoding | Maintainer-reported raw UTF-8 HTTP decoding correct; no source correction required |
+| Lab model | llama3.2:1b retained; 3B available for comparison |
+
+Standard triage uses deterministic source-specific read-only recommendations and mandatory abstention, with privacy processing and human review. Unknown source fallback exists internally; the API rejects unregistered source values. No model inference required at the tested function boundary; no network-level observation claimed.
+
+The final unfamiliar-question review found Q2 (prioritization) and Q6 (unknown location) inadequate; Q4 answered indirectly. No additional regex tuning is authorized merely to improve these scores. In the multi-incident evaluation, identity full collected 5/5 events in 11.765s, identity agentic collected 4/5 in 13.047s and historical Windows collected 39/39 in 10.203s. Agentic termination `sufficient_evidence` excluded document-access event EV-005. This single comparison does not show efficiency improvement. Historical replay preserved 38 PowerShell records and one Defender event but lacked concise synthesis; script content, causal relationship, actor, intent and protection state are unverified. Independent endpoint/network cases were rejected, not investigated. Historical agentic mode remains unsupported. Adversarial alert quarantine was checked over HTTP; the separate evidence scanner test was isolated. Full graph injection on a newly registered adversarial incident, broader secret detection, audit lifecycle/access controls and network isolation are not established.
+
+### Evidence references
+
+Raw artifacts remain outside Git in the maintainer's evaluation evidence directory. The following two uploaded JSON files were independently hashed and reviewed during collaboration:
+
+| File | SHA-256 |
+|---|---|
+| final-runtime-04e20366eff7.json | 7beed480003a956f797280b2d8a3f21fa810bcf2e598f070a557439ff739a8fe |
+| multi-incident-31ed8ee860d7.json | 843d08861bc3bafd83f104a58a5e80809e7f00d02418ff2319bc8ecbb1ed5f7f |
+
+### Handoff and limits
+
+P4 exit: versioned corpus, baseline/protected comparison, scoring, measured results and explicit limitations documented. Checkpoint remains pending until staged review and commit. P5 should extend authorized source-neutral evidence ingestion and provenance, objective-driven planner sufficiency, temporal/entity correlation, evidence aggregation, and independent incident evaluation. Preserve existing guardrails and measure security separately from analytical usefulness. Verify live enterprise connectors only with authorized access and applicable licensing; replay is not live integration. P6 retains secure deployment, observability, network isolation, audit lifecycle and supply-chain checks. P7 analyst workbench and P8 evidence-backed portfolio remain pending. No claimed analyst time savings, production scale, general threat detection or corporate deployment. Independent third-party validation is outstanding and not represented as a completed P4 deliverable.
+
+<!-- /P4-FINAL-20261202 -->
+
+
 Status: controlled evaluation and regression complete within lab scope; latest authenticated Copilot acceptance blocked (128C). This is a conditional handoff to P5, not production readiness or unconditional P4 sign-off.
 
 ## Results and provenance

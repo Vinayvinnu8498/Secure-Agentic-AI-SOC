@@ -1,5 +1,5 @@
 
-from llm_client import analyze_alert_with_ollama
+from llm_client import analyze_standard_alert
 
 # Synthetic security alert for local testing
 alert = {
@@ -9,9 +9,9 @@ alert = {
     "description": "Multiple failed login attempts detected for a simulated user account."
 }
 
-print("Starting local AI SOC investigation...\n")
+print("Starting local standard SOC triage...\n")
 
-analysis = analyze_alert_with_ollama(alert)
+analysis = analyze_standard_alert(alert)
 
-print("AI Investigation Results:\n")
+print("Policy-based Triage Results:\n")
 print(analysis)

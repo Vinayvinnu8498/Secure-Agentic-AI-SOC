@@ -16,7 +16,7 @@ def test_unauthorized_reviewer_cannot_approve(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -75,7 +75,7 @@ def test_authorized_security_analyst_can_approve(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 

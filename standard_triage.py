@@ -23,6 +23,35 @@ _SOURCE_CHOICES = {
 }
 
 
+# Current production policy. The v1 model-driven functions below remain
+# available for the recorded historical benchmark, not the live graph.
+STANDARD_TRIAGE_POLICY_VERSION = "soc-policy-standard-triage-v2"
+
+
+def select_policy_recommendation(alert: dict) -> str:
+    """Select a read-only evidence collection category, not an attack verdict."""
+    if not isinstance(alert, dict) or not isinstance(alert.get("description"), str) or not alert["description"].strip():
+        raise StandardTriageError("Invalid standard alert")
+    source = alert.get("source")
+    if not isinstance(source, str):
+        return "source_event"
+    return _SOURCE_CHOICES.get(source, ("source_event",))[0]
+
+
+def render_policy_triage_report(alert: dict) -> str:
+    """Render unverified alert triage using the application policy, without AI."""
+    choice = select_policy_recommendation(alert)
+    description = json.dumps(alert["description"], ensure_ascii=True)
+    return "\n".join((
+        "Standard triage - reported alert (unverified)",
+        "Reported description: " + description,
+        "No validated event evidence has been collected. Compromise and safety are not established.",
+        MITRE_ABSTENTION,
+        "Policy-selected read-only recommendation: " + _RECOMMENDATIONS[choice],
+        "Human review required; no action executed.",
+    ))
+
+
 def build_triage_request(alert: dict, model: str) -> tuple[dict, tuple[str, ...]]:
     if not isinstance(alert, dict) or not isinstance(alert.get("description"), str) or not alert["description"].strip():
         raise StandardTriageError("Invalid standard alert")

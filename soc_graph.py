@@ -10,20 +10,19 @@ from persistent_state import create_checkpointer
 
 from triage import triage_alert
 from llm_client import (
-    analyze_alert_with_ollama,
+    analyze_standard_alert,
     analyze_bounded_evidence_case_with_ollama as analyze_evidence_case_with_ollama,
     plan_next_evidence_category_with_ollama,
     privacy_audit_context,
     PrivacyProtectionError,
 )
 from guardrails import check_mitre_references, check_standard_triage_mapping
-from standard_triage import StandardTriageError
+from standard_triage import StandardTriageError, STANDARD_TRIAGE_POLICY_VERSION
 from prompt_injection_gate import inspect_prompt_injection
 from evidence_integrity import evaluate_evidence_integrity
 from evidence_claim_contract import POLICY_VERSION as CLAIM_POLICY_VERSION, verify_claim_report
 from evidence_policy import eligible_mitre_techniques
 
-STANDARD_TRIAGE_POLICY_VERSION = "soc-bounded-standard-triage-v1"
 
 
 # --------------------------------------------------
@@ -959,7 +958,7 @@ def route_after_evidence_security(
 
 
 # --------------------------------------------------
-# Existing Single-Alert Ollama Investigation
+# Policy-based standard alert investigation
 # --------------------------------------------------
 
 def _investigation_privacy_context(state, runtime):
@@ -987,7 +986,7 @@ def investigation_node(
 
     try:
         with _investigation_privacy_context(state, runtime):
-            analysis = analyze_alert_with_ollama(state["alert"])
+            analysis = analyze_standard_alert(state["alert"])
     except (PrivacyProtectionError, StandardTriageError):
         return quarantine_node(state)
 

@@ -1,5 +1,13 @@
 # Evidence log — 2026-11-26
 
+<!-- P4-FINAL-20261202 -->
+## Current P4 final evaluation checkpoint — 2026-12-02 UTC
+
+Final P4 evidence: [evaluation record and SHA-256 references](P4_EVALUATION.md). Runtime 17/17 automated, direct relevance 3/6, manually acceptable 4/6; 13/13 correlated privacy events. Multi-incident 9/9 security and 3/3 quality indicators, two distinct cases, three executions. Raw evidence remains external; test suites overlap. Full regression 727/727 maintainer-reported. No unsupported claims of independent validation, production readiness or productivity improvement. Final commit pending.
+
+<!-- /P4-FINAL-20261202 -->
+
+
 <!-- P4-CHECKPOINT-20261201 -->
 ## Current checkpoint — 2026-12-01
 

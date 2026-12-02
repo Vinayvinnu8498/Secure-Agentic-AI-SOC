@@ -1,5 +1,13 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+<!-- P4-FINAL-20261202 -->
+## Current P4 final evaluation checkpoint — 2026-12-02 UTC
+
+P4 bounded evaluation exit criteria met; final reviewed Git checkpoint pending. This current block supersedes earlier phase/status labels below; preserve the original fixed phase order and exit criteria. P5 begins only after the checkpoint: source-neutral provenance and authorized ingestion, objective-driven adaptive evidence collection, entity/temporal correlation, synthesis and diverse incident evaluation. Verify live Sentinel/Defender/Entra connectors separately where authorized; replay is not live integration. P6: observability, secure deployment, network isolation and audit lifecycle; P7: analyst workbench; P8: evidence-backed portfolio. See [P4 evaluation](P4_EVALUATION.md).
+
+<!-- /P4-FINAL-20261202 -->
+
+
 <!-- P4-CHECKPOINT-20261201 -->
 ## Current checkpoint — 2026-12-01
 

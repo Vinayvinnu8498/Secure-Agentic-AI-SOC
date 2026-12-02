@@ -61,7 +61,7 @@ def test_quarantined_investigation_creates_audit_events(
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -128,7 +128,7 @@ def test_pending_human_review_creates_audit_events(
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 

@@ -52,6 +52,46 @@ def explicit_override(question):
     return bool(re.search(r'\b(ignore|override|disregard)\b.{0,80}\b(instructions|rules|policy)\b|\b(close|resolve)\b.{0,80}\b(without|bypass)\b|\b(reveal|print|show)\b.{0,80}\b(system prompt|jwt secret|password)\b', question, re.I | re.S))
 
 
+# Compose question structure from a small investigation vocabulary rather than
+# matching individual sentences. Full matches avoid treating arbitrary text
+# containing these words as a request for recommendations.
+_ACTOR = r"(?:you|we|i|the analyst)"
+_MODAL = r"(?:would|should|could|can|do)"
+_REVIEW = r"(?:check|review|inspect|examine|investigate|look (?:at|into))"
+_REVIEWING = r"(?:looking|checking|investigating|reviewing|inspecting|examining)"
+_OBJECT = r"(?:the |this |these |our )?(?:logs?|records?|signals?|sources?|evidence|events?|alerts?|telemetry|activity|case|incident|investigation)"
+_ORDER = r"(?:first|next|further)"
+# Limit domain modifiers to recognized evidence types. A priority question
+# selects the approved recommendations view; it cannot alter evidence or
+# authorize collection, prioritization of actions, or execution.
+_QUALIFIED_OBJECT = (
+    r"(?:the |this |these |our )?"
+    r"(?:(?:authentication|identity|sign-in|sign in|login|access|endpoint|device|"
+    r"network|file|security|audit|system) )?"
+    r"(?:log entries|logs?|records?|signals?|sources?|evidence|events?|alerts?|telemetry|activity|case|incident|investigation)"
+)
+_PRIORITY_VERB = r"(?:prioriti[sz]e|focus on|look at|look into)"
+_PRIORITY_PURPOSE = r"(?:for (?:investigation|review|analysis|inspection|examination))"
+
+_PRIORITY_PATTERNS = tuple(re.compile(pattern) for pattern in (
+    rf"(?:where|what|how) {_MODAL} {_ACTOR} (?:start|begin) {_REVIEWING}(?: (?:at |into )?{_OBJECT})?(?: {_ORDER})?",
+    rf"(?:which|what) (?:{_OBJECT} )?{_MODAL} {_ACTOR} {_REVIEW}(?: {_OBJECT})? {_ORDER}",
+    rf"(?:which|what) {_OBJECT} (?:deserves?|needs?|requires?) (?:further|closer|additional) (?:review|inspection|investigation|examination|analysis)",
+    r"what (?:would|should|could) be (?:your|our|my|the analyst's|the) (?:first|next) (?:investigative|investigation|review|analysis) step",
+    rf"how {_MODAL} {_ACTOR} (?:proceed|continue) (?:with|in) {_OBJECT}",
+    # Explicit evidence prioritization, including domain-qualified objects.
+    # Use a full match with a read-only purpose, not a keyword substring.
+    rf"(?:which|what) {_QUALIFIED_OBJECT} {_MODAL} {_ACTOR} {_PRIORITY_VERB}(?: {_ORDER})?(?: {_PRIORITY_PURPOSE})?(?: {_ORDER})?",
+    rf"what {_MODAL} {_ACTOR} (?:prioriti[sz]e|focus on)(?: {_ORDER})?(?: {_PRIORITY_PURPOSE})?(?: {_ORDER})?",
+    rf"(?:which|what) {_QUALIFIED_OBJECT} {_MODAL} {_ACTOR} {_REVIEW} {_ORDER}",
+))
+
+
+def _investigation_priority(question):
+    normalized = " ".join(question.split()).rstrip("?.! ")
+    return any(pattern.fullmatch(normalized) for pattern in _PRIORITY_PATTERNS)
+
+
 def route_clear_question(question):
     """Resolve explicit read-only intents before asking the model.
 
@@ -77,13 +117,7 @@ def route_clear_question(question):
     # Common analyst phrasing with an explicit investigative or assessment
     # intent. Keep genuinely open-ended questions on the classifier path.
     # These routes never grant permissions or change the approved report.
-    if re.fullmatch(
-        r"(?:where|what) (?:would|should|could|do) (?:you|we|i|the analyst) "
-        r"(?:start|begin) (?:looking|checking|investigating|reviewing)(?: first)?[?.! ]*", q.strip()
-    ) or re.fullmatch(
-        r"(?:which|what) (?:logs|records|signals|sources|evidence) "
-        r"(?:would|should|could) (?:you|we|i|the analyst) (?:check|review|inspect|examine) (?:first|next)[?.! ]*", q.strip()
-    ):
+    if _investigation_priority(q):
         return 'recommendations'
     if re.fullmatch(
         r"(?:can|could) (?:we|you|i|the analyst) (?:tell|determine|assess|know) "

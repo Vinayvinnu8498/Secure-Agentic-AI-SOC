@@ -68,7 +68,7 @@ def test_mcp_investigation_reaches_human_review(
 
     monkeypatch.setattr(
         graph_module,
-        "analyze_alert_with_ollama",
+        "analyze_standard_alert",
         fake_ai_analysis,
     )
 

@@ -64,7 +64,7 @@ def test_invalid_model_output_quarantines_at_graph(monkeypatch):
     from standard_triage import StandardTriageError
     def fail(alert):
         raise StandardTriageError('Incomplete standard triage response')
-    monkeypatch.setattr(soc_graph, 'analyze_alert_with_ollama', fail)
+    monkeypatch.setattr(soc_graph, 'analyze_standard_alert', fail)
     result = soc_graph.investigation_node({'alert': {'alert_id': 'SOC-001'}})
     assert result['analysis_status'] == 'quarantined'
     assert result['ai_analysis'] is None

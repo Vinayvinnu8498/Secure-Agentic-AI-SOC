@@ -1,5 +1,13 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+<!-- P4-FINAL-20261202 -->
+## Current P4 final evaluation checkpoint — 2026-12-02 UTC
+
+Current implementation: deterministic privacy-audited standard triage (soc-policy-standard-triage-v2), source-specific read-only recommendations and mandatory MITRE abstention; versioned validated evidence and bounded claim rendering; question-only bounded model classification for ambiguous Copilot questions, deterministic explicit routing; authenticated MCP and bounded agentic planner; persistent human-controlled review and audit. Llama 3.2 1B retained as local lab model. Only two registered evidence cases demonstrated; historical Windows replay is not live telemetry. Objective-driven planning, correlation, synthesis, enterprise connectors, observability and secure deployment are future enhancements, not implemented architecture. See [P4 evaluation](P4_EVALUATION.md).
+
+<!-- /P4-FINAL-20261202 -->
+
+
 <!-- P4-CHECKPOINT-20261201 -->
 ## Current checkpoint — 2026-12-01
 

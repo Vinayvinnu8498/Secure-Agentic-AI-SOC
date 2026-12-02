@@ -56,7 +56,7 @@ def test_copilot_report_access_controls(
     # No real Ollama call is needed here.
     monkeypatch.setattr(
         graph_module,
-        "analyze_alert_with_ollama",
+        "analyze_standard_alert",
         lambda alert: (
             "The alert reports suspicious authentication activity.\n"
             "No supported MITRE mapping\n"

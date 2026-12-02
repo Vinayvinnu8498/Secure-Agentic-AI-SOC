@@ -44,7 +44,7 @@ def test_soc_viewer_cannot_start_investigation(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         unauthorized_ai_call
     )
 
@@ -115,7 +115,7 @@ def test_security_analyst_can_start_investigation(
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 

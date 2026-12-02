@@ -1,5 +1,13 @@
 # Project Status - 2026-11-30
 
+<!-- P4-FINAL-20261202 -->
+## Current P4 final evaluation checkpoint — 2026-12-02 UTC
+
+P1–P3 previously completed within lab scope. P4 evaluation executed; final reviewed commit pending. Latest maintainer-reported regression 727/727; runtime 17/17; multi-incident security 9/9 and quality indicators 3/3 across two cases. Copilot directly relevant 3/6, manually acceptable 4/6; agentic collection 4/5 and no demonstrated efficiency advantage. Deterministic standard triage and bounded privacy/audit acceptance verified. Generalized reasoning, diverse registered incidents, real enterprise connectors, secure deployment and production readiness remain unproven. See [P4 evaluation](P4_EVALUATION.md) for limitations and next phase priorities.
+
+<!-- /P4-FINAL-20261202 -->
+
+
 <!-- P4-CHECKPOINT-20261201 -->
 ## Current checkpoint — 2026-12-01
 

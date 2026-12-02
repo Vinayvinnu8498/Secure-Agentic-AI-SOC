@@ -124,8 +124,18 @@ MODEL_NAME = "llama3.2:1b"
 # Existing Single-Alert Investigation
 # --------------------------------------------------
 
+def analyze_standard_alert(alert: dict) -> str:
+    """Production standard triage: privacy-audited policy, no model transport."""
+    from standard_triage import render_policy_triage_report
+
+    with privacy_processing("standard_alert") as counts:
+        sanitized_alert = _protect_alert_data(alert, counts)
+        report = render_policy_triage_report(sanitized_alert)
+    return report
+
+
 def analyze_alert_with_ollama(alert: dict) -> str:
-    """Select a read-only recommendation; never delegate security decisions."""
+    """Historical v1 model-driven triage for diagnostic replay only."""
     with privacy_processing("standard_alert") as counts:
         sanitized_alert = _protect_alert_data(alert, counts)
 

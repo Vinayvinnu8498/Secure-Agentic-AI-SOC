@@ -15,7 +15,7 @@ def test_authorized_tool_lookup_in_main_soc_graph(monkeypatch):
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 

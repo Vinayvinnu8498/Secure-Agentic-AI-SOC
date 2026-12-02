@@ -59,7 +59,7 @@ def test_agent_api_quarantines_unreviewed_output(
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
@@ -115,7 +115,7 @@ def test_agent_api_pauses_for_human_review(
         )
 
     monkeypatch.setattr(
-        "soc_graph.analyze_alert_with_ollama",
+        "soc_graph.analyze_standard_alert",
         fake_ai_analysis
     )
 
