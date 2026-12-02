@@ -158,8 +158,27 @@ Complete P3.8 reviewed Git checkpoint, then begin P4. Keep evaluation inputs and
 The post-P4 audit identified inconsistent evidence directory casing, unrestricted audit metadata, missing dashboard agentic controls, and misleading configured-node completion indicators. This change standardizes the committed `Data/` path, constrains identifier syntax, omits malformed non-privacy audit metadata, restricts tool audit labels, and exposes backend-reported agentic selection metadata in the existing authenticated dashboard. These are targeted corrections; Windows regression and browser acceptance are required before marking them verified. Identifier syntax does not guarantee all secrets are excluded. Raw checkpoint data, generalized investigation planning, multi-source evidence correlation, independent reviewer assignment and live enterprise ingestion remain unresolved. Do not ingest private production telemetry until storage and authorization boundaries are addressed.
 
 
-## SR-02A — API alert ingress privacy (implementation; acceptance pending)
+## SR-02A — API alert ingress privacy (verified within tested scope)
 
 The authenticated investigation endpoint screens the original free-text alert description, applies the existing local privacy recognizers before invoking LangGraph, and writes a separate count-only `alert_ingress` audit event. A blocked original description is replaced with a fixed notice and its detector verdict is retained so redaction cannot bypass quarantine. Privacy preparation or audit failure returns HTTP 503 before graph invocation. The existing model-facing controls remain active.
 
-Scope is new API alert descriptions, not all persisted data. Raw canonical evidence, direct graph calls, historical checkpoints, analyst corrections, identifier semantics, storage encryption, access controls and retention still need separate review. Existing databases are not migrated or deleted. Prior evaluation artifacts remain historical; the final-runtime runner now checks redactions at the ingress boundary as well as the existing model-facing audit events. Full regression and isolated SQLite acceptance must pass before closing this item.
+Scope is new API alert descriptions, not all persisted data. Raw canonical evidence, direct graph calls, historical checkpoints, analyst corrections, identifier semantics, storage encryption, access controls and retention still need separate review. Existing databases are not migrated or deleted. Prior evaluation artifacts remain historical; the final-runtime runner now checks redactions at the ingress boundary as well as the existing model-facing audit events. Recorded regression and live SQLite acceptance passed within the documented scope.
+
+### SR-02A acceptance checkpoint - 2026-12-02
+
+- Implementation commit: `3b8a5cb`.
+- Recorded full regression: 747 passed in 18.85 seconds.
+- Live acceptance run: `15fb65f16c34`.
+- Ordinary alert: unverified, HTTP 200 preview, six checkpoints.
+- Injection alert: quarantined, HTTP 409 preview, five checkpoints.
+- Two redaction occurrences per alert.
+- Selected synthetic canaries absent from inspected checkpoints,
+  database bytes, API responses and new audit records.
+- Previous approved report remained unchanged.
+- Evidence: `sr02a-live-15fb65f16c34.json`.
+- Evidence SHA256:
+  `4efb014ea260b7eab3acb66c64020c04f7e1cfdcba36ca157267cc491e2523df`.
+
+Acceptance is limited to new synthetic API alert descriptions.
+It does not establish comprehensive storage protection,
+encryption, retention controls or production readiness.

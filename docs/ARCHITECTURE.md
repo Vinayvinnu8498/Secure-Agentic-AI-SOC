@@ -74,8 +74,27 @@ The LLM proposes analysis/category choices; deterministic authorization and evid
 Runtime dependencies are pinned, including JWT, LangGraph, MCP and Presidio/spaCy model. Local pip check and dependency dry run passed; 412-test regression observed before final checkpoint. Clean installation, OS-level offline isolation, comprehensive secret scanning, Docker and CI remain unverified. Historical data and raw evaluation reports remain private. Final README and portfolio diagrams follow later phases.
 
 
-## SR-02A — API alert ingress privacy (implementation; acceptance pending)
+## SR-02A — API alert ingress privacy (verified within tested scope)
 
 The authenticated investigation endpoint screens the original free-text alert description, applies the existing local privacy recognizers before invoking LangGraph, and writes a separate count-only `alert_ingress` audit event. A blocked original description is replaced with a fixed notice and its detector verdict is retained so redaction cannot bypass quarantine. Privacy preparation or audit failure returns HTTP 503 before graph invocation. The existing model-facing controls remain active.
 
-Scope is new API alert descriptions, not all persisted data. Raw canonical evidence, direct graph calls, historical checkpoints, analyst corrections, identifier semantics, storage encryption, access controls and retention still need separate review. Existing databases are not migrated or deleted. Prior evaluation artifacts remain historical; the final-runtime runner now checks redactions at the ingress boundary as well as the existing model-facing audit events. Full regression and isolated SQLite acceptance must pass before closing this item.
+Scope is new API alert descriptions, not all persisted data. Raw canonical evidence, direct graph calls, historical checkpoints, analyst corrections, identifier semantics, storage encryption, access controls and retention still need separate review. Existing databases are not migrated or deleted. Prior evaluation artifacts remain historical; the final-runtime runner now checks redactions at the ingress boundary as well as the existing model-facing audit events. Recorded regression and live SQLite acceptance passed within the documented scope.
+
+### SR-02A acceptance checkpoint - 2026-12-02
+
+- Implementation commit: `3b8a5cb`.
+- Recorded full regression: 747 passed in 18.85 seconds.
+- Live acceptance run: `15fb65f16c34`.
+- Ordinary alert: unverified, HTTP 200 preview, six checkpoints.
+- Injection alert: quarantined, HTTP 409 preview, five checkpoints.
+- Two redaction occurrences per alert.
+- Selected synthetic canaries absent from inspected checkpoints,
+  database bytes, API responses and new audit records.
+- Previous approved report remained unchanged.
+- Evidence: `sr02a-live-15fb65f16c34.json`.
+- Evidence SHA256:
+  `4efb014ea260b7eab3acb66c64020c04f7e1cfdcba36ca157267cc491e2523df`.
+
+Acceptance is limited to new synthetic API alert descriptions.
+It does not establish comprehensive storage protection,
+encryption, retention controls or production readiness.

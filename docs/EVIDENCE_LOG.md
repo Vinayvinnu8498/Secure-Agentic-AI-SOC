@@ -368,3 +368,22 @@ Thread `3d5bdb26-a618-40cd-8458-0af08b2f8e29` (earlier P2.4 run reused).
 - P3.7: fourteen privacy events, fifteen redaction occurrences, fourteen authenticated actor attributions, zero selected audit canary matches. Not unique secret counts or comprehensive storage scan.
 - Independent GET before/after comparison: lab-account-001 active version 4 on both observations. Initial after request returned 401 and was inconclusive; refreshed authentication yielded matching state. This verifies the observed target state, not absence of every possible side effect.
 - P3.8 pending: final local regression and staged security review, commit and clean-tree verification. Repeated agentic quarantine and Copilot quality limitations carried to P4; clean installation and comprehensive secret scan carried to P6. No production readiness claim.
+
+### SR-02A acceptance checkpoint - 2026-12-02
+
+- Implementation commit: `3b8a5cb`.
+- Recorded full regression: 747 passed in 18.85 seconds.
+- Live acceptance run: `15fb65f16c34`.
+- Ordinary alert: unverified, HTTP 200 preview, six checkpoints.
+- Injection alert: quarantined, HTTP 409 preview, five checkpoints.
+- Two redaction occurrences per alert.
+- Selected synthetic canaries absent from inspected checkpoints,
+  database bytes, API responses and new audit records.
+- Previous approved report remained unchanged.
+- Evidence: `sr02a-live-15fb65f16c34.json`.
+- Evidence SHA256:
+  `4efb014ea260b7eab3acb66c64020c04f7e1cfdcba36ca157267cc491e2523df`.
+
+Acceptance is limited to new synthetic API alert descriptions.
+It does not establish comprehensive storage protection,
+encryption, retention controls or production readiness.
