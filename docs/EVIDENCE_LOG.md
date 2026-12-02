@@ -1,5 +1,74 @@
 # Evidence log — 2026-11-26
 
+<!-- SR02B-CLOSURE-20261202 -->
+## Current security checkpoint - 2026-12-02
+
+SR-02A and SR-02B are complete within their documented
+acceptance scope. Implementation commits: 3b8a5cb and
+8e728d0 respectively.
+
+SR-02B verification:
+- Targeted persistence regression: 9 passed.
+- Full regression: 752 passed in 25.18 seconds.
+- Live synthetic workflow acceptance: 3/3 passed.
+- Direct, authenticated MCP and agentic investigations
+  reached mandatory human review.
+- No automatic remediation was reported.
+- Live evidence SHA256 matched the recorded value.
+
+P5 may begin with source-neutral evidence architecture
+and authorized ingestion design using synthetic or
+approved non-sensitive lab evidence.
+
+Historical status labels below are retained as records
+of earlier checkpoints and are superseded by this section.
+
+Production telemetry ingestion, comprehensive storage
+protection, retention, encryption and production readiness
+are not established.
+
+### E-SR02B-001 - Acceptance record
+
+- Implementation commit: 8e728d0.
+- Targeted suite: 9 passed in 10.77 seconds.
+- Full suite: 752 passed in 25.18 seconds.
+- Git whitespace validation: passed.
+- Runtime run: 20261202T212434Z-54f82385.
+- Evidence filename: sr02b-live.json.
+- SHA256:
+  84b039811f5cf48a3e6981e7f8300be83ff5b53be8f0fe5c8eeb4bad7309a720
+
+Live synthetic SOC-001 investigations:
+
+| Route | Thread ID | Result |
+|---|---|---|
+| Direct | 6f1bd0fc-3f30-47ab-9c40-b4dc163f4e55 | PASS |
+| MCP | 16fb2d3a-5668-4185-926f-47045b2ea330 | PASS |
+| Agentic | 61188ffb-1a11-4346-bd45-2dae98d15974 | PASS |
+
+All three returned HTTP 200, unverified analysis,
+awaiting_human_review, guardrail_blocked false,
+requires_human_review true and action_executed false.
+
+Agentic investigation:
+- Authentication: EV-001, EV-002, EV-003.
+- Device: EV-004.
+- Planner steps: 2.
+- Termination: sufficient_evidence.
+- Coverage sufficient under the existing bounded policy.
+
+Persistence security is supported by targeted executed
+tests. Live acceptance verifies workflow responses,
+not an independent comprehensive SQLite leakage scan.
+
+The unified launcher resolved the observed runtime
+integration blocker. Earlier failed attempts remain
+historical evidence and are not counted as passes.
+
+Raw runtime evidence remains outside the repository.
+<!-- /SR02B-CLOSURE-20261202 -->
+
+
 <!-- P4-FINAL-20261202 -->
 ## Current P4 final evaluation checkpoint — 2026-12-02 UTC
 

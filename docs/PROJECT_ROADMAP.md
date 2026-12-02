@@ -1,5 +1,47 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+<!-- SR02B-CLOSURE-20261202 -->
+## Current security checkpoint - 2026-12-02
+
+SR-02A and SR-02B are complete within their documented
+acceptance scope. Implementation commits: 3b8a5cb and
+8e728d0 respectively.
+
+SR-02B verification:
+- Targeted persistence regression: 9 passed.
+- Full regression: 752 passed in 25.18 seconds.
+- Live synthetic workflow acceptance: 3/3 passed.
+- Direct, authenticated MCP and agentic investigations
+  reached mandatory human review.
+- No automatic remediation was reported.
+- Live evidence SHA256 matched the recorded value.
+
+P5 may begin with source-neutral evidence architecture
+and authorized ingestion design using synthetic or
+approved non-sensitive lab evidence.
+
+Historical status labels below are retained as records
+of earlier checkpoints and are superseded by this section.
+
+Production telemetry ingestion, comprehensive storage
+protection, retention, encryption and production readiness
+are not established.
+
+### P5 implementation sequence
+
+1. Review existing evidence contracts and ingestion boundaries.
+2. Establish source-neutral authorized evidence adapters.
+3. Implement objective-driven adaptive investigation planning.
+4. Implement entity and temporal evidence correlation.
+5. Establish evidence-grounded investigation synthesis.
+6. Evaluate multiple distinct incident scenarios.
+7. Verify authorized live enterprise connectors separately.
+
+Preserve the original P1-P8 phase order.
+P6-P8 requirements remain unchanged.
+<!-- /SR02B-CLOSURE-20261202 -->
+
+
 ## Latest security checkpoint - 2026-12-02
 
 SR-02A ingress privacy is verified within its tested scope

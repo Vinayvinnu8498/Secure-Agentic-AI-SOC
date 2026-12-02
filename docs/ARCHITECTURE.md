@@ -1,5 +1,58 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+<!-- SR02B-CLOSURE-20261202 -->
+## Current security checkpoint - 2026-12-02
+
+SR-02A and SR-02B are complete within their documented
+acceptance scope. Implementation commits: 3b8a5cb and
+8e728d0 respectively.
+
+SR-02B verification:
+- Targeted persistence regression: 9 passed.
+- Full regression: 752 passed in 25.18 seconds.
+- Live synthetic workflow acceptance: 3/3 passed.
+- Direct, authenticated MCP and agentic investigations
+  reached mandatory human review.
+- No automatic remediation was reported.
+- Live evidence SHA256 matched the recorded value.
+
+P5 may begin with source-neutral evidence architecture
+and authorized ingestion design using synthetic or
+approved non-sensitive lab evidence.
+
+Historical status labels below are retained as records
+of earlier checkpoints and are superseded by this section.
+
+Production telemetry ingestion, comprehensive storage
+protection, retention, encryption and production readiness
+are not established.
+
+### Updated persistence and authorization boundary
+
+Authenticated API investigation ownership is registered
+before graph execution. Ownership storage failures deny
+investigation startup.
+
+Retrieval admission checks protect new direct and MCP
+retrieval outputs before graph checkpoint writes.
+Sensitive or unsafe retrieved representations are denied
+rather than silently modifying canonical evidence.
+
+Existing downstream validation, privacy processing,
+quarantine and human review controls remain active.
+
+The unified Windows launcher manages both local services
+with shared process-local signing configuration and
+short-lived credentials.
+
+General MCP transport exception handling remains a
+reliability improvement for P6. The observed runtime
+failure was resolved by consolidated service startup;
+its original protocol rejection was not independently
+isolated.
+<!-- /SR02B-CLOSURE-20261202 -->
+
+
 <!-- P4-FINAL-20261202 -->
 ## Current P4 final evaluation checkpoint — 2026-12-02 UTC
 

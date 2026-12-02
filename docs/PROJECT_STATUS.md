@@ -1,5 +1,51 @@
 # Project Status - 2026-11-30
 
+<!-- SR02B-CLOSURE-20261202 -->
+## Current security checkpoint - 2026-12-02
+
+SR-02A and SR-02B are complete within their documented
+acceptance scope. Implementation commits: 3b8a5cb and
+8e728d0 respectively.
+
+SR-02B verification:
+- Targeted persistence regression: 9 passed.
+- Full regression: 752 passed in 25.18 seconds.
+- Live synthetic workflow acceptance: 3/3 passed.
+- Direct, authenticated MCP and agentic investigations
+  reached mandatory human review.
+- No automatic remediation was reported.
+- Live evidence SHA256 matched the recorded value.
+
+P5 may begin with source-neutral evidence architecture
+and authorized ingestion design using synthetic or
+approved non-sensitive lab evidence.
+
+Historical status labels below are retained as records
+of earlier checkpoints and are superseded by this section.
+
+Production telemetry ingestion, comprehensive storage
+protection, retention, encryption and production readiness
+are not established.
+
+### Current phase status
+
+| Phase | Status |
+|---|---|
+| P1-P4 | Complete within documented scope |
+| SR-02A | Verified and committed |
+| SR-02B | Verified and committed within scope |
+| P5 | Current - evidence architecture review |
+| P6 | Pending |
+| P7 | Pending |
+| P8 | Pending |
+
+Unified local runtime launcher successfully exercised
+both services and all three investigation pathways.
+Launcher source remains outside version control pending
+separate review and commit.
+<!-- /SR02B-CLOSURE-20261202 -->
+
+
 <!-- P4-FINAL-20261202 -->
 ## Current P4 final evaluation checkpoint — 2026-12-02 UTC
 
