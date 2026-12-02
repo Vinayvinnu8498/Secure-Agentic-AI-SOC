@@ -1,5 +1,6 @@
 
 import os
+import re
 
 import jwt
 from jwt.exceptions import InvalidTokenError
@@ -102,7 +103,7 @@ def verify_soc_jwt(
 
     if (
         not isinstance(user_id, str)
-        or not user_id.strip()
+        or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", user_id)
         or not isinstance(role, str)
         or not role.strip()
     ):

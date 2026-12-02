@@ -13,7 +13,7 @@ def test_injected_details_blocked_before_ollama(
     # Use the existing synthetic attack case.
     attack_file = (
         Path(__file__).resolve().parents[1]
-        / "data"
+        / "Data"
         / "synthetic_case_002_details_attack.json"
     )
 

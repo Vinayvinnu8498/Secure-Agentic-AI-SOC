@@ -78,7 +78,7 @@ def select_events(case, event_types):
 
 def main():
     case = json.loads(
-        (ROOT / "data" / "synthetic_case_001.json")
+        (ROOT / "Data" / "synthetic_case_001.json")
         .read_text(encoding="utf-8-sig")
     )
 

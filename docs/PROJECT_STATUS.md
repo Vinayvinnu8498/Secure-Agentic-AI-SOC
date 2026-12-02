@@ -152,3 +152,7 @@ P3.6 live: six successful privacy events, ten redaction occurrences, six correct
 ## Next Action
 
 Complete P3.8 reviewed Git checkpoint, then begin P4. Keep evaluation inputs and raw reports private; do not publish runtime databases, credentials or personal telemetry.
+
+### P1–P4 sanity remediation (first integrated correction)
+
+The post-P4 audit identified inconsistent evidence directory casing, unrestricted audit metadata, missing dashboard agentic controls, and misleading configured-node completion indicators. This change standardizes the committed `Data/` path, constrains identifier syntax, omits malformed non-privacy audit metadata, restricts tool audit labels, and exposes backend-reported agentic selection metadata in the existing authenticated dashboard. These are targeted corrections; Windows regression and browser acceptance are required before marking them verified. Identifier syntax does not guarantee all secrets are excluded. Raw checkpoint data, generalized investigation planning, multi-source evidence correlation, independent reviewer assignment and live enterprise ingestion remain unresolved. Do not ingest private production telemetry until storage and authorization boundaries are addressed.

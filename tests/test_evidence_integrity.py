@@ -9,7 +9,7 @@ from evidence_integrity import (
 
 CASE_FILE = (
     Path(__file__).resolve().parents[1]
-    / "data"
+    / "Data"
     / "synthetic_case_001.json"
 )
 

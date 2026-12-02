@@ -134,6 +134,21 @@ def write_audit_event(
             raise ValueError("Unexpected privacy audit tool name")
     elif privacy_metadata is not None:
         raise ValueError("Unexpected privacy audit metadata")
+    else:
+        # Denial events may receive untrusted path parameters or tool names.
+        # Omit malformed identifiers rather than storing their contents or
+        # interrupting an authorization-denial path with an audit exception.
+        for field in ("alert_id", "thread_id", "actor_id"):
+            value = event[field]
+            if value is not None and (
+                type(value) is not str
+                or not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", value)
+            ):
+                event[field] = None
+        if tool_name is not None and (
+            type(tool_name) is not str or tool_name not in _AUDIT_TOOL_NAMES
+        ):
+            event["tool_name"] = "[invalid_tool_name]"
 
     # Ensure audit directory exists.
     AUDIT_LOG_PATH.parent.mkdir(
@@ -153,6 +168,13 @@ def write_audit_event(
 
     return event
 
+
+# Fixed operation labels only; the denied command label is retained for
+# the existing lab denial scenario, never an authorized execution tool.
+_AUDIT_TOOL_NAMES = frozenset({
+    "lookup_simulated_alert", "execute_system_command", "disable_lab_account",
+    "authentication", "device", "file", "[invalid_tool_name]",
+})
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",

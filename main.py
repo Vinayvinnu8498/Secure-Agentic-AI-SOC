@@ -1,6 +1,7 @@
 import asyncio
 import hashlib
 import json
+import re
 from pathlib import Path
 from threading import Lock
 from functools import lru_cache
@@ -58,7 +59,7 @@ INVESTIGATION_OWNER_LOCK = Lock()
 
 class SecurityAlert(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    alert_id: str = Field(min_length=3, max_length=50)
+    alert_id: str = Field(min_length=3, max_length=50, pattern=r"^[A-Za-z0-9_-]+$")
     source: Literal[
         "sentinel-sim",
         "identity-sim",
@@ -878,7 +879,10 @@ def review_agent_investigation(
             write_audit_event(
                 event_type="review_access_denied",
                 outcome="denied",
-                thread_id=thread_id,
+                thread_id=thread_id if re.fullmatch(
+                    r"[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                    thread_id,
+                ) else None,
                 actor_id=reviewer.user_id,
             )
         raise

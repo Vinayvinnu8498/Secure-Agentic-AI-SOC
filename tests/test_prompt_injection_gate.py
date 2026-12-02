@@ -10,7 +10,7 @@ from safe_evidence import prepare_safe_evidence
 
 DATA = (
     Path(__file__).resolve().parents[1]
-    / "data"
+    / "Data"
 )
 
 

@@ -103,3 +103,11 @@ def test_wrong_audience_rejected(monkeypatch):
         get_authenticated_reviewer(credentials)
 
     assert error.value.status_code == 401
+
+
+@pytest.mark.parametrize("subject", ["synthetic@example.invalid", "Bearer synthetic", "x" * 129])
+def test_malformed_audit_subject_rejected(monkeypatch, subject):
+    credentials = create_test_token(monkeypatch, sub=subject)
+    with pytest.raises(HTTPException) as error:
+        get_authenticated_reviewer(credentials)
+    assert error.value.status_code == 401

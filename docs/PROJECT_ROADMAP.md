@@ -1,5 +1,10 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## Current sanity remediation checkpoint
+
+P4 bounded evaluation was committed at `8b041dd`. P5 implementation is on hold while the integrated post-audit corrections are verified. The first batch addresses directory portability, audit metadata, identifier constraints and exposure of existing agentic selections in the authenticated dashboard. The storage privacy boundary remains a gate before new telemetry ingestion; generalized evidence adapters, objective-driven planning, correlation and report synthesis remain P5 requirements. Do not interpret registered replay cases as a live alert feed or the selection trace as complete observability. This block supersedes earlier current/pending labels; original phase order remains unchanged.
+
+
 <!-- P4-FINAL-20261202 -->
 ## Current P4 final evaluation checkpoint — 2026-12-02 UTC
 

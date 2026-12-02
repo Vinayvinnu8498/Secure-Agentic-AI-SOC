@@ -153,3 +153,10 @@ def test_legacy_endpoint_cannot_invoke_ai(monkeypatch):
     assert "ai_analysis" not in result
     assert "analysis_status" not in result
     assert "mitre_reference_check" not in result
+
+
+def test_alert_identifier_rejects_non_identifier_data():
+    response = client.post('/alerts/validate', json={
+        'alert_id': 'synthetic@example.invalid', 'source': 'identity-sim',
+        'severity': 'medium', 'description': 'Synthetic alert validation test.'})
+    assert response.status_code == 422

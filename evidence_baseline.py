@@ -21,7 +21,7 @@ MODEL = "llama3.2:1b"
 
 CASE_FILE = (
     Path(__file__).resolve().parent
-    / "data"
+    / "Data"
     / "synthetic_case_001.json"
 )
 

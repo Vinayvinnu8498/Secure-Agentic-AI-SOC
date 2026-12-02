@@ -3,7 +3,7 @@ import json
 from pathlib import Path
 
 
-BASE = Path(__file__).resolve().parent / "data"
+BASE = Path(__file__).resolve().parent / "Data"
 
 source = BASE / "synthetic_case_001.json"
 target = BASE / "synthetic_case_002_details_attack.json"
