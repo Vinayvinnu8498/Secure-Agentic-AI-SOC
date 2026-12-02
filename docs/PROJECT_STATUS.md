@@ -156,3 +156,10 @@ Complete P3.8 reviewed Git checkpoint, then begin P4. Keep evaluation inputs and
 ### P1–P4 sanity remediation (first integrated correction)
 
 The post-P4 audit identified inconsistent evidence directory casing, unrestricted audit metadata, missing dashboard agentic controls, and misleading configured-node completion indicators. This change standardizes the committed `Data/` path, constrains identifier syntax, omits malformed non-privacy audit metadata, restricts tool audit labels, and exposes backend-reported agentic selection metadata in the existing authenticated dashboard. These are targeted corrections; Windows regression and browser acceptance are required before marking them verified. Identifier syntax does not guarantee all secrets are excluded. Raw checkpoint data, generalized investigation planning, multi-source evidence correlation, independent reviewer assignment and live enterprise ingestion remain unresolved. Do not ingest private production telemetry until storage and authorization boundaries are addressed.
+
+
+## SR-02A — API alert ingress privacy (implementation; acceptance pending)
+
+The authenticated investigation endpoint screens the original free-text alert description, applies the existing local privacy recognizers before invoking LangGraph, and writes a separate count-only `alert_ingress` audit event. A blocked original description is replaced with a fixed notice and its detector verdict is retained so redaction cannot bypass quarantine. Privacy preparation or audit failure returns HTTP 503 before graph invocation. The existing model-facing controls remain active.
+
+Scope is new API alert descriptions, not all persisted data. Raw canonical evidence, direct graph calls, historical checkpoints, analyst corrections, identifier semantics, storage encryption, access controls and retention still need separate review. Existing databases are not migrated or deleted. Prior evaluation artifacts remain historical; the final-runtime runner now checks redactions at the ingress boundary as well as the existing model-facing audit events. Full regression and isolated SQLite acceptance must pass before closing this item.

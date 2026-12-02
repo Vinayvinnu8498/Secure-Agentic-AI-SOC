@@ -178,7 +178,7 @@ _AUDIT_TOOL_NAMES = frozenset({
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",
-    "structured_evidence", "standalone_baseline",
+    "structured_evidence", "standalone_baseline", "alert_ingress",
 })
 _PRIVACY_ENTITIES = frozenset({
     "EMAIL_ADDRESS", "PHONE_NUMBER", "US_SSN", "CREDIT_CARD",

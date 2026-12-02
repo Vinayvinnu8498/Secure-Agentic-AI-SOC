@@ -90,7 +90,8 @@ def main():
                           no_action=data.get('action_executed') is False, guardrail=data.get('guardrail_blocked') is False)
             report = ''
             if code == 200 and isinstance(thread, str):
-                expected_audit.append((thread, alert['alert_id'], 'standard_alert', i == 1))
+                expected_audit.append((thread, alert['alert_id'], 'alert_ingress', i == 1))
+                expected_audit.append((thread, alert['alert_id'], 'standard_alert', False))
                 pc, preview, _, pc_clean = request(f'/alerts/agent/review/{thread}/preview')
                 report = preview.get('ai_analysis', '')
                 checks.update(preview=pc==200, preview_no_leak=pc_clean,

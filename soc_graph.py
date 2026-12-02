@@ -54,6 +54,7 @@ class SOCState(TypedDict):
     workflow_route: NotRequired[str]
 
     input_security_check: NotRequired[dict]
+    ingress_security_check: NotRequired[dict]
 
     # Existing tool paths
     request_tool_lookup: NotRequired[bool]
@@ -119,9 +120,12 @@ def input_security_gate_node(
         ]
     }
 
-    result = inspect_prompt_injection(
-        scan_input
-    )
+    result = inspect_prompt_injection(scan_input)
+    # A pre-redaction block cannot be erased by sanitizing the description.
+    # Direct graph callers still undergo the ordinary input scan.
+    ingress = state.get("ingress_security_check")
+    if ingress and ingress.get("blocked") is True:
+        result = ingress
 
     if result["blocked"]:
         return {

@@ -92,16 +92,23 @@ def test_quarantined_investigation_creates_audit_events(
     with log_path.open("r", encoding="utf-8") as file:
         events = [json.loads(line) for line in file]
 
-    assert len(events) == 2
+    assert len(events) == 3
 
     assert [
         event["event_type"] for event in events
     ] == [
+        "privacy_protection_applied",
         "investigation_started",
         "investigation_quarantined"
     ]
 
-    for event in events:
+    ingress, *lifecycle = events
+    assert ingress["workflow"] == "alert_ingress"
+    assert ingress["outcome"] == "success"
+    assert ingress["actor_id"] == "analyst-001"
+    assert ingress["alert_id"] == result["alert_id"]
+    assert ingress["thread_id"] == result["thread_id"]
+    for event in lifecycle:
         assert event["alert_id"] == "SOC-023"
         assert event["thread_id"] == result["thread_id"]
         assert event["timestamp"]
@@ -163,16 +170,23 @@ def test_pending_human_review_creates_audit_events(
     with log_path.open("r", encoding="utf-8") as file:
         events = [json.loads(line) for line in file]
 
-    assert len(events) == 2
+    assert len(events) == 3
 
     assert [
         event["event_type"] for event in events
     ] == [
+        "privacy_protection_applied",
         "investigation_started",
         "human_review_requested"
     ]
 
-    for event in events:
+    ingress, *lifecycle = events
+    assert ingress["workflow"] == "alert_ingress"
+    assert ingress["outcome"] == "success"
+    assert ingress["actor_id"] == "analyst-001"
+    assert ingress["alert_id"] == result["alert_id"]
+    assert ingress["thread_id"] == result["thread_id"]
+    for event in lifecycle:
         assert event["alert_id"] == "SOC-024"
         assert event["thread_id"] == result["thread_id"]
         assert event["outcome"] == "pending"

@@ -17,7 +17,10 @@ from auth import get_authenticated_reviewer
 from authz import require_investigator
 from audit_log import write_audit_event
 from llm_client import analyze_alert_with_ollama
-from llm_client import answer_approved_report_with_ollama
+from llm_client import (answer_approved_report_with_ollama, privacy_audit_context,
+                        privacy_processing, _protect_counted)
+from privacy_protection import PrivacyProtectionError
+from ingress_privacy import prepare_alert_for_checkpoint
 from review_service import (
     AUTHORIZED_REVIEWER_ROLES,
     ReviewerContext,
@@ -373,6 +376,18 @@ def investigate_with_agent(
     thread_id = str(uuid4())
     config = {"configurable": {"thread_id": thread_id}}
 
+    # The first LangGraph checkpoint is written before the graph's input gate.
+    # Minimize free-text here, retaining the pre-redaction injection verdict.
+    try:
+        with privacy_audit_context(alert_id=alert.alert_id, thread_id=thread_id,
+                                   actor_id=investigator.user_id):
+            with privacy_processing("alert_ingress") as counts:
+                safe_alert, ingress_check = prepare_alert_for_checkpoint(
+                    alert.model_dump(), lambda text: _protect_counted(text, counts)
+                )
+    except (PrivacyProtectionError, ValueError):
+        raise HTTPException(status_code=503, detail="Alert privacy preparation unavailable") from None
+
     write_audit_event(
         event_type="investigation_started",
         outcome="pending",
@@ -381,7 +396,8 @@ def investigate_with_agent(
     )
 
     graph_input = {
-        "alert": alert.model_dump(),
+        "alert": safe_alert,
+        "ingress_security_check": ingress_check,
         "request_tool_lookup": request_tool_lookup,
     }
 

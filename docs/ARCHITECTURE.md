@@ -72,3 +72,10 @@ The LLM proposes analysis/category choices; deterministic authorization and evid
 ## Reproducibility gaps
 
 Runtime dependencies are pinned, including JWT, LangGraph, MCP and Presidio/spaCy model. Local pip check and dependency dry run passed; 412-test regression observed before final checkpoint. Clean installation, OS-level offline isolation, comprehensive secret scanning, Docker and CI remain unverified. Historical data and raw evaluation reports remain private. Final README and portfolio diagrams follow later phases.
+
+
+## SR-02A — API alert ingress privacy (implementation; acceptance pending)
+
+The authenticated investigation endpoint screens the original free-text alert description, applies the existing local privacy recognizers before invoking LangGraph, and writes a separate count-only `alert_ingress` audit event. A blocked original description is replaced with a fixed notice and its detector verdict is retained so redaction cannot bypass quarantine. Privacy preparation or audit failure returns HTTP 503 before graph invocation. The existing model-facing controls remain active.
+
+Scope is new API alert descriptions, not all persisted data. Raw canonical evidence, direct graph calls, historical checkpoints, analyst corrections, identifier semantics, storage encryption, access controls and retention still need separate review. Existing databases are not migrated or deleted. Prior evaluation artifacts remain historical; the final-runtime runner now checks redactions at the ingress boundary as well as the existing model-facing audit events. Full regression and isolated SQLite acceptance must pass before closing this item.
