@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 import hashlib
 import json
 import re
@@ -417,6 +418,15 @@ def investigate_with_agent(
         },
     }
 
+    # Reserve durable ownership before any checkpoint can be written.
+    # Keep the reservation on execution failure: partial checkpoints, if any,
+    # must retain their owner. Cleanup is a separate lifecycle operation.
+    try:
+        with INVESTIGATION_OWNER_LOCK:
+            INVESTIGATION_OWNERS[thread_id] = investigator.user_id
+    except (OSError, ValueError, PermissionError, sqlite3.Error):
+        raise HTTPException(status_code=503, detail="Investigation ownership unavailable") from None
+
     if mcp_preflight:
         # This synchronous FastAPI endpoint runs in a worker thread.
         # An MCP node is async and requires LangGraph.ainvoke().
@@ -424,9 +434,6 @@ def investigate_with_agent(
     else:
         # Preserve the established synchronous SOC-001 and legacy routes.
         soc_graph.invoke(graph_input, **invoke_args)
-
-    with INVESTIGATION_OWNER_LOCK:
-        INVESTIGATION_OWNERS[thread_id] = investigator.user_id
 
     snapshot = soc_graph.get_state(config)
     state = snapshot.values

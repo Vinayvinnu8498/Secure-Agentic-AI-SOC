@@ -201,6 +201,41 @@ def route_after_input_security_gate(
 # Existing Direct Tool Gateway
 # --------------------------------------------------
 
+def _admit_retrieved_state(result: dict, *, evidence: bool = False) -> dict:
+    """Deny unsafe retrieval results before returning a checkpoint write.
+
+    Keep the existing canonical records unchanged. Do not retain rejected
+    payloads or exception text. Existing graph gates still revalidate evidence.
+    This boundary covers retrieval outputs, not arbitrary direct graph inputs.
+    """
+    from llm_client import _protect_alert_data
+
+    try:
+        expected = {"tool_lookup", "evidence_case", "validated_evidence"} if evidence else {"tool_lookup"}
+        if not isinstance(result, dict) or set(result) != expected:
+            raise ValueError("Invalid retrieval envelope")
+        if evidence:
+            _build_validated_ollama_case(result)
+        # Inspect every persisted representation, including tool metadata.
+        # Reject rather than rewrite evidence or identifiers.
+        if _protect_alert_data(result) != result:
+            raise ValueError("Sensitive retrieval content")
+        if inspect_prompt_injection({"events": [{
+            "event_id": "RETRIEVAL", "details": json.dumps(result, ensure_ascii=False, allow_nan=False),
+        }]})["blocked"]:
+            raise ValueError("Unsafe retrieval content")
+        return result
+    except Exception:
+        return {
+            "evidence_security_check": {"blocked": True, "reason": "retrieval_admission_denied"},
+            "guardrail_blocked": True,
+            "analysis_status": "quarantined",
+            "ai_analysis": None,
+            "requires_human_review": True,
+            "action_executed": False,
+        }
+
+
 def secure_lookup_node(
     state: SOCState,
     runtime: Runtime[ToolRuntimeContext],
@@ -210,10 +245,7 @@ def secure_lookup_node(
         secure_alert_lookup_node
     )
 
-    return secure_alert_lookup_node(
-        state,
-        runtime,
-    )
+    return _admit_retrieved_state(secure_alert_lookup_node(state, runtime))
 
 
 # --------------------------------------------------
@@ -230,10 +262,7 @@ async def mcp_lookup_node(
     )
 
     try:
-        return await secure_mcp_lookup_node(
-            state,
-            runtime,
-        )
+        return _admit_retrieved_state(await secure_mcp_lookup_node(state, runtime))
     except Exception:
         if state.get("use_agentic_planner") is True:
             return _planner_quarantine("mcp_preflight_denied")
@@ -317,11 +346,11 @@ def evidence_lookup_node(
     # alert ID, allowlisted tool, and mapping.
     #
     # The model never selects a local file.
-    return get_authorized_evidence_case(
+    return _admit_retrieved_state(get_authorized_evidence_case(
         alert_id=state["alert"]["alert_id"],
         actor=actor,
         thread_id=thread_id,
-    )
+    ), evidence=True)
 
 
 # --------------------------------------------------
@@ -585,7 +614,10 @@ def planner_category_lookup_node(
             alert_id=state["alert"]["alert_id"],
             actor=actor, category=category, thread_id=thread_id,
         )
-        return {**result, "planner_phase": "collect"}
+        admitted = _admit_retrieved_state(result, evidence=True)
+        if admitted.get("guardrail_blocked"):
+            return {**admitted, **_planner_quarantine("invalid_retrieved_evidence")}
+        return {**admitted, "planner_phase": "collect"}
     except Exception:
         return _planner_quarantine("category_lookup_denied")
 
@@ -622,6 +654,9 @@ async def planner_mcp_category_lookup_node(
         result = await secure_mcp_category_lookup(
             state, runtime, category=category,
         )
+        result = _admit_retrieved_state(result, evidence=True)
+        if result.get("guardrail_blocked"):
+            return {**result, **_planner_quarantine("invalid_retrieved_evidence")}
         _planner_audit(
             "investigation_mcp_category_retrieved",
             "success", state, actor, thread_id, category,
@@ -910,6 +945,8 @@ def evidence_security_gate_node(state: SOCState) -> dict:
         "action_executed": False,
     }
 
+    if state.get("guardrail_blocked") is True:
+        return {**blocked_state, "evidence_security_check": {"blocked": True, "reason": "retrieval_admission_denied"}}
     try:
         case = _build_validated_ollama_case(state)
     except (ValueError, TypeError):
@@ -1457,9 +1494,10 @@ builder.add_conditional_edges(
 # Existing Tool Routes
 # --------------------------------------------------
 
-builder.add_edge(
+builder.add_conditional_edges(
     "secure_lookup",
-    "investigate",
+    lambda state: "quarantine" if state.get("guardrail_blocked") else "investigate",
+    {"quarantine": "quarantine", "investigate": "investigate"},
 )
 
 builder.add_conditional_edges(

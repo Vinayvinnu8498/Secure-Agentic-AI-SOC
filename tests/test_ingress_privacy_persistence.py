@@ -85,3 +85,60 @@ def test_failure_prevents_checkpoint_creation(isolated, monkeypatch, failure):
     assert response.status_code == 503
     assert "storage-canary@example.com" not in response.text
     assert len(main.INVESTIGATION_OWNERS) == 0
+
+
+
+def test_owner_failure_prevents_graph_execution(isolated, monkeypatch):
+    client, headers, compiled, path = isolated
+    def fail(*args):
+        raise PermissionError("Synthetic ownership failure")
+    monkeypatch.setattr(type(main.INVESTIGATION_OWNERS), "__setitem__", fail)
+    monkeypatch.setattr(compiled, "invoke", lambda *a, **kw: pytest.fail("Graph invoked without owner"))
+    response = client.post("/alerts/agent/investigate", json=alert("Reported activity for ownership test"), headers=headers)
+    assert response.status_code == 503
+    assert len(main.INVESTIGATION_OWNERS) == 0
+
+
+def test_owner_exists_at_graph_entry(isolated, monkeypatch):
+    client, headers, compiled, path = isolated
+    invoke = compiled.invoke
+    def checked(*args, **kwargs):
+        thread = kwargs["config"]["configurable"]["thread_id"]
+        assert main.INVESTIGATION_OWNERS[thread] == "analyst-storage-test"
+        return invoke(*args, **kwargs)
+    monkeypatch.setattr(compiled, "invoke", checked)
+    response = client.post("/alerts/agent/investigate", json=alert("Reported activity for ownership test"), headers=headers)
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("field", ["details", "known_gaps", "tool_summary"])
+def test_retrieval_canary_never_persisted(isolated, monkeypatch, field):
+    import tool_gateway
+    client, headers, compiled, path = isolated
+    retrieve = tool_gateway.get_authorized_evidence_case
+    canary = "sr02b-storage-canary@example.com"
+    def contaminated(*args, **kwargs):
+        result = retrieve(*args, **kwargs)
+        if field == "details":
+            event = result["evidence_case"]["events"][0]
+            event["details"] += " Contact " + canary
+            for record in result["validated_evidence"]["records"]:
+                if record["source_event_id"] == event["event_id"]:
+                    record["details"] = event["details"]
+        elif field == "known_gaps":
+            result["evidence_case"].setdefault("known_gaps", []).append("Contact " + canary)
+        else:
+            result["tool_lookup"]["data"]["summary"] = "Contact " + canary
+        return result
+    monkeypatch.setattr(tool_gateway, "get_authorized_evidence_case", contaminated)
+    payload = dict(alert_id="SOC-001", source="identity-sim", severity="high", description="Reported suspicious login activity")
+    response = client.post("/alerts/agent/investigate?evidence_mode=true", json=payload, headers=headers)
+    assert response.status_code == 200
+    result = response.json()
+    assert result["analysis_status"] == "quarantined"
+    assert result["action_executed"] is False
+    history = list(compiled.get_state_history({"configurable": {"thread_id": result["thread_id"]}}))
+    assert history and canary not in repr(history)
+    assert canary not in response.text
+    for db_file in path.parent.glob(path.name + "*"):
+        assert canary.encode() not in db_file.read_bytes()
