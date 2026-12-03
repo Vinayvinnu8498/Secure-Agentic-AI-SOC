@@ -87,6 +87,7 @@ def write_audit_event(
     tool_name: str | None = None,
     *,
     privacy_metadata: dict | None = None,
+    microsoft_metadata: dict | None = None,
 ) -> dict:
 
     # Validate event type.
@@ -153,6 +154,64 @@ def write_audit_event(
             type(tool_name) is not str or tool_name not in _AUDIT_TOOL_NAMES
         ):
             event["tool_name"] = "[invalid_tool_name]"
+
+
+    microsoft_events = {
+        "microsoft_evidence_requested",
+        "microsoft_evidence_authorized",
+        "microsoft_evidence_completed",
+        "microsoft_evidence_denied",
+        "microsoft_evidence_failed",
+    }
+
+    if event_type in microsoft_events:
+        from uuid import UUID
+
+        if event_type != "microsoft_evidence_" + outcome:
+            raise ValueError("Microsoft audit outcome mismatch")
+
+        if tool_name != "lookup_microsoft_evidence":
+            raise ValueError("Invalid Microsoft audit tool")
+
+        expected_fields = {"request_id", "capability"}
+
+        if outcome == "completed":
+            expected_fields.add("record_count")
+
+        if (
+            type(microsoft_metadata) is not dict
+            or set(microsoft_metadata) != expected_fields
+        ):
+            raise ValueError("Invalid Microsoft audit metadata")
+
+        request_id = microsoft_metadata["request_id"]
+
+        if type(request_id) is not str:
+            raise ValueError("Invalid audit request identifier")
+
+        identifier = UUID(request_id)
+
+        if identifier.version != 4 or str(identifier) != request_id:
+            raise ValueError("Invalid audit request identifier")
+
+        if microsoft_metadata["capability"] not in {
+            "entra_signins",
+            "sentinel_signins",
+            "defender_alerts",
+            "unsupported",
+        }:
+            raise ValueError("Invalid audit capability")
+
+        if outcome == "completed":
+            count = microsoft_metadata["record_count"]
+
+            if type(count) is not int or not 0 <= count <= 100:
+                raise ValueError("Invalid audit record count")
+
+        event.update(microsoft_metadata)
+
+    elif microsoft_metadata is not None:
+        raise ValueError("Unexpected Microsoft audit metadata")
 
     # Ensure audit directory exists.
     AUDIT_LOG_PATH.parent.mkdir(

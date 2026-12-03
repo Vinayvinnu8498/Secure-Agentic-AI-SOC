@@ -88,6 +88,15 @@ def build_microsoft_gateway(actor, thread_id):
             thread_id=thread_id,
             actor_id=actor.user_id,
             tool_name="lookup_microsoft_evidence",
+            microsoft_metadata={
+                key: event[key]
+                for key in (
+                    "request_id",
+                    "capability",
+                    "record_count",
+                )
+                if key in event
+            },
         )
 
         return True

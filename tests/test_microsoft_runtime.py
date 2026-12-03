@@ -1005,3 +1005,41 @@ def test_microsoft_acquisition_api(
         "runtime-fixture-001",
     ):
         assert forbidden not in response.text
+
+def test_runtime_audit_metadata_forwarding(environment):
+    env = environment
+
+    gateway = microsoft_runtime.build_microsoft_gateway(
+        ACTOR, env["thread_id"]
+    )
+
+    result = asyncio.run(
+        gateway.retrieve(
+            actor=ACTOR,
+            case_id=env["thread_id"],
+            capability="entra_signins",
+            start=START,
+            end=END,
+            limit=50,
+        )
+    )
+
+    assert result["record_count"] == 1
+
+    events = env["audits"]
+    assert len(events) == 3
+
+    metadata = [
+        event["microsoft_metadata"] for event in events
+    ]
+
+    assert len({
+        item["request_id"] for item in metadata
+    }) == 1
+
+    assert all(
+        item["capability"] == "entra_signins"
+        for item in metadata
+    )
+
+    assert metadata[-1]["record_count"] == 1

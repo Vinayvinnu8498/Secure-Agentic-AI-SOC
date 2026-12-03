@@ -1,7 +1,7 @@
 
 from datetime import datetime, timezone
 from uuid import UUID
-from urllib.parse import urlparse
+import json
 
 import httpx
 
@@ -70,6 +70,8 @@ class MicrosoftEvidenceConnector:
             body = {
                 "query": (
                     "SigninLogs "
+                    f"| where TimeGenerated >= datetime({start}) "
+                    f"and TimeGenerated < datetime({end}) "
                     "| project TimeGenerated, Id, UserPrincipalName, "
                     "IPAddress, ResultType "
                     f"| take {limit}"
@@ -90,27 +92,54 @@ class MicrosoftEvidenceConnector:
                 transport=self.transport,
                 timeout=30,
                 follow_redirects=False,
+                trust_env=False,
             ) as client:
-                response = await client.request(
+                async with client.stream(
                     "POST" if body is not None else "GET",
                     url,
                     params=params,
                     json=body,
                     headers={"Authorization": "Bearer " + token},
-                )
+                ) as response:
 
-                if response.status_code != 200:
-                    raise ConnectorError(
-                        f"Evidence request rejected: HTTP {response.status_code}"
-                    )
+                    if response.status_code != 200:
+                        raise ConnectorError(
+                            "Evidence provider rejected request"
+                        )
 
-                payload = response.json()
+                    content = bytearray()
+
+                    async for chunk in response.aiter_bytes(
+                        chunk_size=65536
+                    ):
+                        if len(content) + len(chunk) > 2_000_000:
+                            raise ConnectorError(
+                                "Evidence response exceeds size limit"
+                            )
+
+                        content.extend(chunk)
+
+                    payload = json.loads(content)
 
         except (httpx.HTTPError, ValueError):
             raise ConnectorError("Evidence retrieval failed") from None
 
-        if not isinstance(payload, dict):
-            raise ConnectorError("Invalid evidence response")
+        if (
+            not isinstance(payload, dict)
+            or "error" in payload
+            or "partialError" in payload
+        ):
+            raise ConnectorError(
+                "Invalid or incomplete evidence response"
+            )
+
+        next_link = payload.get("@odata.nextLink")
+
+        if "@odata.nextLink" in payload and (
+            type(next_link) is not str
+            or not next_link.strip()
+        ):
+            raise ConnectorError("Invalid pagination metadata")
 
         if body is None:
             records = payload.get("value")
@@ -120,16 +149,55 @@ class MicrosoftEvidenceConnector:
                 raise ConnectorError("Invalid Sentinel response")
 
             table = tables[0]
-            columns = [column["name"] for column in table["columns"]]
-            rows = table["rows"]
 
-            if len(set(columns)) != len(columns):
-                raise ConnectorError("Duplicate Sentinel columns")
+            if not isinstance(table, dict):
+                raise ConnectorError("Invalid Sentinel table")
 
-            if any(len(row) != len(columns) for row in rows):
+            raw_columns = table.get("columns")
+            rows = table.get("rows")
+
+            if (
+                not isinstance(raw_columns, list)
+                or not isinstance(rows, list)
+                or len(rows) > limit
+                or any(
+                    not isinstance(column, dict)
+                    or type(column.get("name")) is not str
+                    for column in raw_columns
+                )
+            ):
+                raise ConnectorError("Invalid Sentinel schema")
+
+            columns = [
+                column["name"]
+                for column in raw_columns
+            ]
+
+            expected_columns = {
+                "TimeGenerated",
+                "Id",
+                "UserPrincipalName",
+                "IPAddress",
+                "ResultType",
+            }
+
+            if (
+                len(columns) != len(expected_columns)
+                or set(columns) != expected_columns
+            ):
+                raise ConnectorError("Unexpected Sentinel columns")
+
+            if any(
+                not isinstance(row, list)
+                or len(row) != len(columns)
+                for row in rows
+            ):
                 raise ConnectorError("Invalid Sentinel row")
 
-            records = [dict(zip(columns, row)) for row in rows]
+            records = [
+                dict(zip(columns, row))
+                for row in rows
+            ]
 
         if (
             not isinstance(records, list)

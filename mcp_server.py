@@ -267,10 +267,6 @@ def lookup_evidence_category(
     }
 
 
-if __name__ == "__main__":
-    # Stdio has no verified HTTP identity,
-    # so protected tool execution remains denied.
-    mcp.run(transport="stdio")
 
 
 # P5.2: Authenticated Microsoft evidence acquisition.
@@ -364,3 +360,8 @@ async def lookup_microsoft_evidence(
         raise ToolError(
             "Microsoft evidence retrieval rejected"
         ) from None
+
+if __name__ == "__main__":
+    # Stdio has no verified HTTP identity,
+    # so protected tool execution remains denied.
+    mcp.run(transport="stdio")
