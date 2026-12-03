@@ -18,7 +18,7 @@ def authorized(monkeypatch):
 
 def test_actual_gateway_and_category(authorized):
     result = gateway.get_authorized_evidence_case("SOC-001", ACTOR)
-    assert set(result) == {"tool_lookup", "evidence_case", "validated_evidence"}
+    assert set(result) == {"tool_lookup", "evidence_case", "validated_evidence", "qualified_evidence"}
     batch = EvidenceBatch.model_validate(result["validated_evidence"])
     assert batch.contract_version == "2.0"
     assert [r.source_event_id for r in batch.records] == [f"EV-{i:03}" for i in range(1, 6)]

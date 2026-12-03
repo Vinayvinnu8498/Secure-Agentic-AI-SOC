@@ -200,7 +200,23 @@ def test_authenticated_category_adapter(
         "tool_lookup",
         "evidence_case",
         "validated_evidence",
+        "qualified_evidence",
     }
+
+    qualified = result["qualified_evidence"]
+    assert qualified["contract_version"] == "3.0"
+    assert qualified["case_id"] == "CASE-001"
+    assert qualified["mode"] == "replay"
+    assert len(qualified["records"]) == len(expected_ids)
+    assert {
+        record["source_event_id"]
+        for record in qualified["records"]
+    } == set(expected_ids)
+    assert all(
+        record["provenance"]["acquisition_kind"]
+        == "synthetic_fixture"
+        for record in qualified["records"]
+    )
 
     lookup = result["tool_lookup"]
     case = result["evidence_case"]

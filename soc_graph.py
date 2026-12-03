@@ -65,6 +65,7 @@ class SOCState(TypedDict):
     use_evidence_case: NotRequired[bool]
     evidence_case: NotRequired[dict]
     validated_evidence: NotRequired[dict]
+    qualified_evidence: NotRequired[dict]
     validated_evidence_case: NotRequired[dict]
     evidence_security_check: NotRequired[dict]
     evidence_integrity_check: NotRequired[dict]
@@ -212,6 +213,8 @@ def _admit_retrieved_state(result: dict, *, evidence: bool = False) -> dict:
 
     try:
         expected = {"tool_lookup", "evidence_case", "validated_evidence"} if evidence else {"tool_lookup"}
+        if evidence and isinstance(result, dict) and "qualified_evidence" in result:
+            expected.add("qualified_evidence")
         if not isinstance(result, dict) or set(result) != expected:
             raise ValueError("Invalid retrieval envelope")
         if evidence:
@@ -696,7 +699,9 @@ def _merge_planner_evidence(collected: dict | None, incoming: dict) -> dict:
     new_raw = incoming["validated_evidence"]
     if collected is None:
         return {"evidence_case": copy.deepcopy(incoming["evidence_case"]),
-                "validated_evidence": copy.deepcopy(new_raw)}
+                "validated_evidence": copy.deepcopy(new_raw),
+                **({"qualified_evidence": copy.deepcopy(incoming["qualified_evidence"])}
+                   if "qualified_evidence" in incoming else {})}
 
     old_case = _build_validated_ollama_case(collected)
     old_raw = collected["validated_evidence"]
@@ -719,6 +724,11 @@ def _merge_planner_evidence(collected: dict | None, incoming: dict) -> dict:
     merged["validated_evidence"]["records"].extend(
         copy.deepcopy(new_raw["records"])
     )
+    if ("qualified_evidence" in collected) != ("qualified_evidence" in incoming):
+        raise ValueError("Mixed qualified and legacy planner evidence")
+    if "qualified_evidence" in collected:
+        merged["qualified_evidence"]["records"].extend(
+            copy.deepcopy(incoming["qualified_evidence"]["records"]))
     _build_validated_ollama_case(merged)  # verify union, fail closed
     return merged
 
@@ -805,6 +815,8 @@ def planner_finalize_node(state: SOCState) -> dict:
     return {
         "evidence_case": copy.deepcopy(collected["evidence_case"]),
         "validated_evidence": copy.deepcopy(collected["validated_evidence"]),
+        **({"qualified_evidence": copy.deepcopy(collected["qualified_evidence"])}
+           if "qualified_evidence" in collected else {}),
         "planner_phase": "final_security",
         "action_executed": False,
     }
@@ -864,6 +876,9 @@ def _build_validated_ollama_case(state: SOCState) -> dict:
         raise ValueError("Serialized evidence timestamps must be strings")
 
     batch = EvidenceBatch.model_validate(raw_batch)
+    if "qualified_evidence" in state:
+        from evidence_projection import validate_projection
+        validate_projection(batch, state["qualified_evidence"])
     if batch.mode != "replay" or batch.case_id != case.get("case_id"):
         raise ValueError("Case or evidence mode mismatch")
     if len(batch.records) != len(events):

@@ -34,7 +34,27 @@ def test_category_returns_consistent_validated_evidence(
     result = tool_gateway.get_authorized_evidence_category(
         "SOC-001", analyst, category=category, thread_id="thread-210a"
     )
-    assert set(result) == {"tool_lookup", "evidence_case", "validated_evidence"}
+    assert set(result) == {
+        "tool_lookup",
+        "evidence_case",
+        "validated_evidence",
+        "qualified_evidence",
+    }
+
+    qualified = result["qualified_evidence"]
+    assert qualified["contract_version"] == "3.0"
+    assert qualified["case_id"] == "CASE-001"
+    assert qualified["mode"] == "replay"
+    assert len(qualified["records"]) == len(expected_ids)
+    assert {
+        record["source_event_id"]
+        for record in qualified["records"]
+    } == set(expected_ids)
+    assert all(
+        record["provenance"]["acquisition_kind"]
+        == "synthetic_fixture"
+        for record in qualified["records"]
+    )
     assert result["tool_lookup"]["action_executed"] is False
     assert result["validated_evidence"]["mode"] == "replay"
     assert result["evidence_case"]["case_id"] == "CASE-001"

@@ -269,7 +269,7 @@ def execute_agent_tool(
 # Authorized Synthetic Evidence Retrieval
 # --------------------------------------------------
 
-def _verify_qualified_projection(snapshot: bytes, batch: EvidenceBatch) -> None:
+def _verify_qualified_projection(snapshot: bytes, batch: EvidenceBatch):
     """Require pinned v3 acquisition before releasing the legacy v2 view.
 
     This is a transitional acquisition gate, not a v3 transport contract.
@@ -299,6 +299,7 @@ def _verify_qualified_projection(snapshot: bytes, batch: EvidenceBatch) -> None:
                 or legacy.case_id != record.case_id
                 or legacy.mode != record.mode):
             raise ValueError("Qualified replay projection mismatch")
+    return qualified
 
 
 def get_authorized_evidence_case(
@@ -472,7 +473,7 @@ def get_authorized_evidence_case(
     # 7. Return Backward-Compatible Result
     # --------------------------------------------------
 
-    _verify_qualified_projection(raw, evidence_batch)
+    qualified = _verify_qualified_projection(raw, evidence_batch)
 
     # Preserve the existing graph contract.
     #
@@ -483,6 +484,7 @@ def get_authorized_evidence_case(
     return {
         "tool_lookup": lookup,
         "evidence_case": safe_case,
+        "qualified_evidence": qualified.model_dump(mode="json"),
         "validated_evidence": evidence_batch.model_dump(
             mode="json"
         ),
@@ -535,11 +537,12 @@ def get_authorized_lab_evidence_case(
             len(batch.records) != len(expected["evidence_case"]["events"])):
         raise ValueError("Invalid approved replay evidence contract")
 
-    _verify_qualified_projection(raw, batch)
+    qualified = _verify_qualified_projection(raw, batch)
 
     return {
         "tool_lookup": lookup,
         "evidence_case": prepare_safe_evidence(expected["evidence_case"]),
+        "qualified_evidence": qualified.model_dump(mode="json"),
         "validated_evidence": batch.model_dump(mode="json"),
     }
 
@@ -669,7 +672,13 @@ def get_authorized_evidence_category(
     filtered_batch = copy.deepcopy(raw_batch)
     filtered_batch["records"] = copy.deepcopy(selected_records)
 
+    qualified_view = {}
+    if "qualified_evidence" in result:
+        from evidence_projection import select_projection
+        qualified_view["qualified_evidence"] = select_projection(
+            raw_batch, result["qualified_evidence"], filtered_batch)
     return {
+        **qualified_view,
         "tool_lookup": copy.deepcopy(result["tool_lookup"]),
         "evidence_case": filtered_case,
         "validated_evidence": filtered_batch,

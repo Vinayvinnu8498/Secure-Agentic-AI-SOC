@@ -142,6 +142,7 @@ class MCPEvidenceCategoryData(BaseModel):
     tool_lookup: MCPToolResponse
     evidence_case: MCPEvidenceCase
     validated_evidence: dict
+    qualified_evidence: dict | None = None
 
 
 class MCPEvidenceCategoryResponse(BaseModel):
@@ -400,10 +401,17 @@ def validate_category_response(
                 "MCP event differs from validated record"
             )
 
+    qualified_view = {}
+    if "qualified_evidence" in decoded["data"]:
+        from evidence_projection import validate_projection
+        qualified_view["qualified_evidence"] = validate_projection(
+            batch, data.qualified_evidence).model_dump(mode="json")
+
     # Preserve the existing LangGraph evidence contract.
     # Prompt-injection and final integrity gates remain
     # mandatory before evidence reaches the model.
     return {
+        **qualified_view,
         "tool_lookup": lookup.model_dump(),
         "evidence_case": case.model_dump(),
         "validated_evidence": batch.model_dump(
@@ -493,7 +501,7 @@ async def lookup_evidence_category_via_mcp(
 
     decoded = json.loads(response_text)
 
-    return validate_category_response(
-        decoded,
-        request,
-    )
+    validated = validate_category_response(decoded, request)
+    if "qualified_evidence" not in validated:
+        raise ValueError("Qualified MCP evidence required")
+    return validated

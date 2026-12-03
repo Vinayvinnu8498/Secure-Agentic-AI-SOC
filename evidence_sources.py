@@ -55,9 +55,15 @@ class SourceRegistry:
             raise ValueError("Invalid replay input")
         # Revalidate serialized fields even if a model was constructed unsafely.
         batch = QualifiedEvidenceBatch.model_validate(batch.model_dump())
+        self.validate_policy(batch, digest=sha256(snapshot).hexdigest())
+
+    def validate_policy(self, batch: QualifiedEvidenceBatch, *, digest: str) -> None:
+        """Validate registered metadata; this alone does not prove source derivation."""
+        if type(batch) is not QualifiedEvidenceBatch:
+            raise ValueError("Invalid qualified batch")
+        batch = QualifiedEvidenceBatch.model_validate(batch.model_dump())
         if batch.mode != "replay":
             raise ValueError("Live acquisition is not registered")
-        digest = sha256(snapshot).hexdigest()
         for record in batch.records:
             provenance = record.provenance
             policy = self._policies.get(provenance.source_namespace)
