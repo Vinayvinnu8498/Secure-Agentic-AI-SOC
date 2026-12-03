@@ -6,7 +6,7 @@ from hashlib import sha256
 from evidence_sources import SourceRegistry, WINDOWS_SNAPSHOT_SHA256
 from safe_evidence import QualifiedEvidenceBatch, QualifiedEvidenceRecord, EvidenceProvenance
 
-FIXTURE_SHA256 = "f7c4f8d07cd3d15a2f343c1848607c4925e18112ab64114a4a6ea1e346b3ec78"
+FIXTURE_SHA256 = "5110507d15bcc9dd214033105e0979fd1c7d1575bc2de2b92c3b1ccc37f3bdeb"
 MAX_SNAPSHOT_BYTES = 2_000_000
 SYNTHETIC_SOURCES = {"identity-sim": "lab.synthetic.identity", "sentinel-sim": "lab.synthetic.sentinel"}
 WINDOWS_SOURCES = {
