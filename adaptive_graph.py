@@ -1,0 +1,388 @@
+
+import asyncio
+from typing import TypedDict
+
+from langgraph.graph import StateGraph, START, END
+from langgraph.runtime import Runtime
+
+from review_service import ReviewerContext
+
+from adaptive_graph_state import (
+    AdaptiveGraphState,
+    validate_adaptive_checkpoint,
+)
+
+from adaptive_investigation import (
+    InvestigationPlan,
+    InvestigationProgress,
+    RetrievalDecision,
+    EvidenceCapability,
+    StopReason,
+    mandatory_stop_reason,
+)
+
+from adaptive_engine import (
+    build_decision_inventory,
+    model_assessments,
+)
+
+from investigation_capabilities import CapabilityBinding
+
+from investigation_evaluation import (
+    RetrievalObservation,
+    EvidenceOutcome,
+    evaluate_retrieval,
+    advance_progress,
+)
+
+from adaptive_retrieval import execute_adaptive_retrieval
+
+from microsoft_runtime import resolve_authorized_planning_scope
+
+from llm_client import (
+    select_adaptive_decision_with_ollama,
+    privacy_audit_context,
+)
+
+from datetime import datetime
+
+
+class AdaptiveRuntimeContext(TypedDict):
+    actor: ReviewerContext
+    thread_id: str
+    start: datetime
+    end: datetime
+
+
+def validated_state(state, runtime):
+
+    context = runtime.context
+
+    scope = state.get("execution_scope")
+
+    if scope is not None:
+        if scope != {
+            "owner_id": context["actor"].user_id,
+            "start": context["start"].isoformat(),
+            "end": context["end"].isoformat(),
+        }:
+            raise PermissionError("Investigation execution scope mismatch")
+
+    validate_adaptive_checkpoint(
+        state,
+        investigation_id=context["thread_id"],
+    )
+
+    plan = InvestigationPlan.model_validate(
+        state["plan"]
+    )
+
+    progress = InvestigationProgress.model_validate(
+        state["progress"]
+    )
+
+    return context, plan, progress
+
+
+async def planning_node(
+    state: AdaptiveGraphState,
+    runtime: Runtime[AdaptiveRuntimeContext],
+):
+
+    context, plan, progress = validated_state(
+        state, runtime
+    )
+
+    reason = mandatory_stop_reason(plan, progress)
+
+    if reason is not None:
+        return {
+            "stop_reason": reason.value,
+            "selected_decision": None,
+            "selected_binding": None,
+        }
+
+    try:
+        bindings = resolve_authorized_planning_scope(
+            context["actor"],
+            context["thread_id"],
+            start=context["start"],
+            end=context["end"],
+        )
+
+        current_capabilities = frozenset(
+            binding.capability for binding in bindings
+        )
+
+        if not plan.authorized_capabilities <= current_capabilities:
+            raise PermissionError("Authorization changed")
+
+    except Exception:
+        return {
+            "stop_reason": StopReason.POLICY_REJECTED.value,
+            "selected_decision": None,
+            "selected_binding": None,
+        }
+
+    inventory = build_decision_inventory(
+        plan, progress, bindings
+    )
+
+    if not inventory:
+        return {
+            "stop_reason":
+                StopReason.CAPABILITIES_EXHAUSTED.value,
+            "selected_decision": None,
+            "selected_binding": None,
+        }
+
+    observations = [
+        RetrievalObservation.model_validate(item)
+        for item in state["observations"]
+    ]
+
+    choices = [
+        {
+            "choice": index,
+            "objective": decision.objective.value,
+            "capability": decision.capability.value,
+            "operation": binding.operation,
+        }
+        for index, (decision, binding)
+        in enumerate(inventory)
+    ]
+
+    try:
+        with privacy_audit_context(
+            thread_id=context["thread_id"],
+            actor_id=context["actor"].user_id,
+        ):
+            selected = await asyncio.to_thread(
+                select_adaptive_decision_with_ollama,
+                [
+                    objective.value
+                    for objective in plan.objectives
+                ],
+                model_assessments(plan, observations),
+                choices,
+            )
+
+        if (
+            type(selected) is not int
+            or not 0 <= selected < len(inventory)
+        ):
+            raise ValueError("Invalid planner decision")
+
+    except Exception:
+        updated = InvestigationProgress.model_validate({
+            **progress.model_dump(),
+            "planner_decisions":
+                progress.planner_decisions + 1,
+        })
+
+        return {
+            "progress": updated.model_dump(mode="json"),
+            "stop_reason": StopReason.PLANNER_FAILURE.value,
+            "selected_decision": None,
+            "selected_binding": None,
+        }
+
+    decision, binding = inventory[selected]
+
+    return {
+        "selected_decision": decision.model_dump(mode="json"),
+        "selected_binding": {
+            "capability": binding.capability.value,
+            "provider": binding.provider,
+            "operation": binding.operation,
+        },
+    }
+
+
+async def retrieval_node(
+    state: AdaptiveGraphState,
+    runtime: Runtime[AdaptiveRuntimeContext],
+):
+
+    context, plan, progress = validated_state(
+        state, runtime
+    )
+
+    decision = RetrievalDecision.model_validate(
+        state["selected_decision"]
+    )
+
+    raw_binding = state["selected_binding"]
+
+    binding = CapabilityBinding(
+        capability=EvidenceCapability(
+            raw_binding["capability"]
+        ),
+        provider=raw_binding["provider"],
+        operation=raw_binding["operation"],
+    )
+
+    decisions = [
+        *state["decisions"],
+        {
+            "objective": decision.objective.value,
+            "capability": decision.capability.value,
+            "operation": binding.operation,
+        },
+    ]
+
+    observations = list(state["observations"])
+    batches = list(state["qualified_evidence_batches"])
+
+    reason = None
+
+    try:
+        result = await execute_adaptive_retrieval(
+            actor=context["actor"],
+            thread_id=context["thread_id"],
+            start=context["start"],
+            end=context["end"],
+            plan=plan,
+            progress=progress,
+            decision=decision,
+            binding=binding,
+        )
+
+        observation = evaluate_retrieval(
+            decision,
+            result,
+            case_id=context["thread_id"],
+        )
+
+        previous_ids = {
+            identifier
+            for item in observations
+            for identifier in item["evidence_ids"]
+        }
+
+        if previous_ids.intersection(
+            observation.evidence_ids
+        ):
+            raise ValueError("Duplicate investigation evidence")
+
+        updated = advance_progress(
+            plan, progress, decision, observation
+        )
+
+        observations.append(
+            observation.model_dump(mode="json")
+        )
+
+        if result["qualified_evidence"] is not None:
+            batches.append(result["qualified_evidence"])
+
+    except Exception as error:
+        observation = RetrievalObservation(
+            objective=decision.objective,
+            capability=decision.capability,
+            outcome=EvidenceOutcome.UNAVAILABLE,
+            record_count=0,
+            evidence_ids=(),
+            truncated=False,
+        )
+
+        updated = advance_progress(
+            plan, progress, decision, observation
+        )
+
+        observations.append(
+            observation.model_dump(mode="json")
+        )
+
+        reason = (
+            StopReason.POLICY_REJECTED
+            if isinstance(error, PermissionError)
+            else StopReason.EVIDENCE_UNAVAILABLE
+        )
+
+    changes = {
+        "progress": updated.model_dump(mode="json"),
+        "decisions": decisions,
+        "observations": observations,
+        "qualified_evidence_batches": batches,
+        "selected_decision": None,
+        "selected_binding": None,
+        "stop_reason": reason.value if reason else None,
+    }
+
+    validate_adaptive_checkpoint(
+        {**state, **changes},
+        investigation_id=context["thread_id"],
+    )
+
+    return changes
+
+
+def finalize_node(
+    state: AdaptiveGraphState,
+    runtime: Runtime[AdaptiveRuntimeContext],
+):
+
+    validated_state(state, runtime)
+
+    if state["stop_reason"] is None:
+        raise ValueError("Investigation termination required")
+
+    return {
+        "requires_human_review": True,
+        "conclusion_established": False,
+        "action_executed": False,
+    }
+
+
+def route_after_planning(state):
+    if state.get("stop_reason") is not None:
+        return "finalize"
+
+    return "retrieve"
+
+
+def route_after_retrieval(state):
+    if state.get("stop_reason") is not None:
+        return "finalize"
+
+    return "plan"
+
+
+def build_adaptive_graph(*, checkpointer):
+
+    if checkpointer is None:
+        raise ValueError("Persistent checkpointer required")
+
+    builder = StateGraph(
+        AdaptiveGraphState,
+        context_schema=AdaptiveRuntimeContext,
+    )
+
+    builder.add_node("plan", planning_node)
+    builder.add_node("retrieve", retrieval_node)
+    builder.add_node("finalize", finalize_node)
+
+    builder.add_edge(START, "plan")
+
+    builder.add_conditional_edges(
+        "plan",
+        route_after_planning,
+        {
+            "retrieve": "retrieve",
+            "finalize": "finalize",
+        },
+    )
+
+    builder.add_conditional_edges(
+        "retrieve",
+        route_after_retrieval,
+        {
+            "plan": "plan",
+            "finalize": "finalize",
+        },
+    )
+
+    builder.add_edge("finalize", END)
+
+    return builder.compile(checkpointer=checkpointer)

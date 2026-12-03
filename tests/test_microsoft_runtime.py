@@ -1399,3 +1399,826 @@ def test_actual_ollama_multisource_investigation(
     print("Evidence feedback into next decision: PASS")
     print("Authenticated retrieval boundaries: PASS")
     print("Investigation budget enforcement: PASS")
+
+@pytest.mark.parametrize("scenario", [
+    "multisource",
+    "invalid_decision",
+    "grant_revoked",
+])
+def test_persistent_adaptive_graph(
+    environment, monkeypatch, tmp_path, scenario
+):
+    import httpx
+    import httpx2
+    import audit_log
+    import adaptive_graph as adaptive
+
+    from mcp_server import mcp
+    from persistent_state import create_checkpointer
+
+    from adaptive_graph_state import (
+        initialize_adaptive_state,
+        validate_adaptive_checkpoint,
+    )
+
+    from adaptive_investigation import InvestigationBudget
+
+    from investigation_capabilities import (
+        IncidentFamily,
+        build_investigation_plan,
+    )
+
+    from microsoft_connectors import MicrosoftEvidenceConnector
+
+    env = environment
+
+    provider_calls = []
+    planner_calls = []
+
+    monkeypatch.setenv(
+        "SOC_MICROSOFT_CAPABILITIES",
+        "entra_signins,defender_alerts",
+    )
+
+    env["grants"][env["thread_id"]]["capabilities"] = [
+        "entra_signins",
+        "defender_alerts",
+    ]
+
+    env["grant_path"].write_text(
+        json.dumps(env["grants"]),
+        encoding="utf-8",
+    )
+
+    create_microsoft_mcp_token(monkeypatch, ACTOR)
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "adaptive_graph_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    def provider_handler(request):
+
+        if request.url.path.endswith("/auditLogs/signIns"):
+            provider_calls.append("entra_signins")
+
+            return httpx.Response(
+                200,
+                json={
+                    "value": [{
+                        "id": "graph-identity-001",
+                        "createdDateTime": (
+                            START + timedelta(hours=2)
+                        ).isoformat(),
+                        "status": {"errorCode": 0},
+                    }]
+                },
+            )
+
+        if request.url.path.endswith("/security/alerts_v2"):
+            provider_calls.append("defender_alerts")
+
+            return httpx.Response(
+                200,
+                json={
+                    "value": [{
+                        "id": "graph-endpoint-001",
+                        "createdDateTime": (
+                            START + timedelta(hours=3)
+                        ).isoformat(),
+                        "title": "Suspicious process activity",
+                        "severity": "medium",
+                        "status": "new",
+                        "category": "Execution",
+                    }]
+                },
+            )
+
+        raise AssertionError("Unexpected provider request")
+
+    class GraphConnector(MicrosoftEvidenceConnector):
+
+        def __init__(self, token_provider, *, workspace_id=None):
+            super().__init__(
+                token_provider,
+                workspace_id=workspace_id,
+                transport=httpx.MockTransport(provider_handler),
+            )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "MicrosoftEvidenceConnector",
+        GraphConnector,
+    )
+
+    def planner(objectives, assessments, choices):
+
+        planner_calls.append({
+            "objectives": objectives,
+            "assessments": assessments,
+            "choices": choices,
+        })
+
+        if scenario == "invalid_decision":
+            return 999
+
+        if scenario == "grant_revoked":
+            env["grants"][env["thread_id"]]["expires_at"] = (
+                START - timedelta(days=1)
+            ).isoformat()
+
+            env["grant_path"].write_text(
+                json.dumps(env["grants"]),
+                encoding="utf-8",
+            )
+
+        return 0
+
+    monkeypatch.setattr(
+        adaptive,
+        "select_adaptive_decision_with_ollama",
+        planner,
+    )
+
+    app = mcp.streamable_http_app()
+
+    original_retrieve = adaptive.execute_adaptive_retrieval
+
+    async def retrieve_with_transport(**kwargs):
+
+        return await original_retrieve(
+            **kwargs,
+            transport=httpx2.ASGITransport(
+                app=app
+            ),
+        )
+
+    monkeypatch.setattr(
+        adaptive,
+        "execute_adaptive_retrieval",
+        retrieve_with_transport,
+    )
+
+    bindings = microsoft_runtime.resolve_authorized_planning_scope(
+        ACTOR,
+        env["thread_id"],
+        start=START,
+        end=END,
+    )
+
+    plan = build_investigation_plan(
+        incident_family=IncidentFamily.IDENTITY,
+        bindings=bindings,
+        budget=InvestigationBudget(
+            max_retrievals=2,
+            max_records=100,
+            max_planner_decisions=3,
+        ),
+    )
+
+    initial = initialize_adaptive_state(
+        investigation_id=env["thread_id"],
+        incident_family=IncidentFamily.IDENTITY,
+        plan=plan,
+    )
+
+    database = tmp_path / "adaptive_graph.sqlite3"
+
+    saver = create_checkpointer(database)
+
+    graph_config = {
+        "configurable": {
+            "thread_id": env["thread_id"]
+        }
+    }
+
+    context = {
+        "actor": ACTOR,
+        "thread_id": env["thread_id"],
+        "start": START,
+        "end": END,
+    }
+
+    async def execute(graph):
+
+        async with mcp.session_manager.run():
+
+            return await graph.ainvoke(
+                initial,
+                config=graph_config,
+                context=context,
+            )
+
+    try:
+
+        graph = adaptive.build_adaptive_graph(
+            checkpointer=saver
+        )
+
+        result = asyncio.run(execute(graph))
+
+        validate_adaptive_checkpoint(
+            result,
+            investigation_id=env["thread_id"],
+        )
+
+        assert result["action_executed"] is False
+        assert result["requires_human_review"] is True
+        assert result["conclusion_established"] is False
+
+        if scenario == "multisource":
+
+            assert result["stop_reason"] == "budget_exhausted"
+
+            assert provider_calls == [
+                "entra_signins",
+                "defender_alerts",
+            ]
+
+            assert result["progress"]["retrieval_count"] == 2
+            assert result["progress"]["record_count"] == 2
+            assert result["progress"]["planner_decisions"] == 2
+
+            assert len(result["qualified_evidence_batches"]) == 2
+            assert len(result["decisions"]) == 2
+            assert len(result["observations"]) == 2
+
+            assert len(planner_calls) == 2
+
+            assert any(
+                "identity_signins" in item["observed_capabilities"]
+                for item in planner_calls[1]["assessments"]
+            )
+
+        else:
+
+            assert provider_calls == []
+            assert env["calls"] == []
+            assert result["qualified_evidence_batches"] == []
+            assert result["progress"]["record_count"] == 0
+
+            expected = (
+                "planner_failure"
+                if scenario == "invalid_decision"
+                else "policy_rejected"
+            )
+
+            assert result["stop_reason"] == expected
+
+    finally:
+        saver.conn.close()
+
+    # Independently recover the persisted investigation.
+
+    reopened = create_checkpointer(database)
+
+    try:
+
+        checkpoint = reopened.get_tuple(graph_config)
+
+        assert checkpoint is not None
+
+        values = checkpoint.checkpoint["channel_values"]
+
+        validate_adaptive_checkpoint(
+            values,
+            investigation_id=env["thread_id"],
+        )
+
+        for field in (
+            "progress",
+            "decisions",
+            "observations",
+            "qualified_evidence_batches",
+            "stop_reason",
+        ):
+            assert values[field] == result[field]
+
+        history = list(reopened.list(graph_config))
+
+        assert history
+
+        for item in history:
+
+            channels = item.checkpoint["channel_values"]
+
+            serialized = json.dumps(channels, default=str)
+
+            for forbidden in (
+                "fixture-secret",
+                "fixture-token",
+            ):
+                assert forbidden not in serialized
+
+            if scenario != "multisource":
+
+                assert not channels.get(
+                    "qualified_evidence_batches"
+                )
+
+                assert "graph-identity-001" not in serialized
+                assert "graph-endpoint-001" not in serialized
+
+        print(
+            f"Persistent adaptive graph {scenario}: PASS"
+        )
+
+    finally:
+        reopened.conn.close()
+
+@pytest.mark.parametrize("scenario", [
+    "authorized",
+    "cross_owner",
+    "invalid_window",
+    "duplicate_run",
+    "interrupted_run",
+    "scope_mismatch",
+])
+def test_protected_adaptive_runtime(
+    environment, monkeypatch, tmp_path, scenario
+):
+    import audit_log
+    import httpx2
+    import adaptive_graph as adaptive
+
+    from mcp_server import mcp
+    from persistent_state import create_checkpointer
+
+    from adaptive_runtime import (
+        start_authorized_adaptive_run,
+    )
+
+    from investigation_capabilities import IncidentFamily
+
+    env = environment
+    planner_calls = []
+
+    create_microsoft_mcp_token(monkeypatch, ACTOR)
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "protected_runtime_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    def planner(objectives, assessments, choices):
+        planner_calls.append(choices)
+        return 0
+
+    monkeypatch.setattr(
+        adaptive,
+        "select_adaptive_decision_with_ollama",
+        planner,
+    )
+
+    app = mcp.streamable_http_app()
+
+    original_retrieve = adaptive.execute_adaptive_retrieval
+
+    async def retrieve_with_transport(**kwargs):
+        return await original_retrieve(
+            **kwargs,
+            transport=httpx2.ASGITransport(app=app),
+        )
+
+    monkeypatch.setattr(
+        adaptive,
+        "execute_adaptive_retrieval",
+        retrieve_with_transport,
+    )
+
+    database = tmp_path / "protected_adaptive.sqlite3"
+    saver = create_checkpointer(database)
+
+    graph = adaptive.build_adaptive_graph(
+        checkpointer=saver
+    )
+
+    config = {
+        "configurable": {
+            "thread_id": env["thread_id"],
+            "checkpoint_ns": "",
+        }
+    }
+
+    actor = ACTOR
+    start = START
+    end = END
+
+    if scenario == "cross_owner":
+        actor = ReviewerContext(
+            "different-owner",
+            "security_analyst",
+        )
+
+    elif scenario == "invalid_window":
+        start, end = END, START
+
+    async def start_run(target_graph=graph):
+        return await start_authorized_adaptive_run(
+            target_graph,
+            actor=actor,
+            thread_id=env["thread_id"],
+            incident_family=IncidentFamily.IDENTITY,
+            start=start,
+            end=end,
+        )
+
+    async def execute():
+
+        if scenario in {"cross_owner", "invalid_window"}:
+
+            with pytest.raises((PermissionError, ValueError)):
+                await start_run()
+
+            snapshot = await graph.aget_state(config)
+
+            assert not snapshot.values
+            assert not planner_calls
+            assert env["calls"] == []
+            return
+
+        if scenario == "interrupted_run":
+
+            class InterruptedGraph:
+
+                async def aget_state(self, config):
+                    return await graph.aget_state(config)
+
+                async def ainvoke(
+                    self, state, *, config, context
+                ):
+                    await graph.ainvoke(
+                        state,
+                        config=config,
+                        context=context,
+                        interrupt_before=["retrieve"],
+                    )
+
+                    raise RuntimeError(
+                        "Controlled interruption"
+                    )
+
+            with pytest.raises(
+                RuntimeError,
+                match="Controlled interruption",
+            ):
+                await start_run(InterruptedGraph())
+
+            snapshot = await graph.aget_state(config)
+
+            assert snapshot.values
+            assert "retrieve" in snapshot.next
+            assert env["calls"] == []
+
+            with pytest.raises(
+                RuntimeError,
+                match="cannot be restarted",
+            ):
+                await start_run()
+
+            assert env["calls"] == []
+            assert len(planner_calls) == 1
+            return
+
+        async with mcp.session_manager.run():
+            result = await start_run()
+
+        assert result["stop_reason"] == "capabilities_exhausted"
+        assert result["progress"]["retrieval_count"] == 1
+        assert result["progress"]["record_count"] == 1
+        assert result["action_executed"] is False
+        assert result["requires_human_review"] is True
+        assert result["conclusion_established"] is False
+
+        # Protected entry point returns metadata only.
+        assert "qualified_evidence_batches" not in result
+        assert "execution_scope" not in result
+
+        snapshot = await graph.aget_state(config)
+
+        assert snapshot.values["execution_scope"] == {
+            "owner_id": ACTOR.user_id,
+            "start": START.isoformat(),
+            "end": END.isoformat(),
+        }
+
+        assert len(
+            snapshot.values["qualified_evidence_batches"]
+        ) == 1
+
+        assert env["calls"] == ["token", "evidence"]
+
+        if scenario == "duplicate_run":
+
+            with pytest.raises(
+                RuntimeError,
+                match="cannot be restarted",
+            ):
+                await start_run()
+
+            assert env["calls"] == ["token", "evidence"]
+            assert len(planner_calls) == 1
+
+        elif scenario == "scope_mismatch":
+
+            from types import SimpleNamespace
+
+            altered_runtime = SimpleNamespace(context={
+                "actor": ACTOR,
+                "thread_id": env["thread_id"],
+                "start": START + timedelta(minutes=1),
+                "end": END,
+            })
+
+            with pytest.raises(
+                PermissionError,
+                match="execution scope mismatch",
+            ):
+                adaptive.validated_state(
+                    snapshot.values,
+                    altered_runtime,
+                )
+
+            assert env["calls"] == ["token", "evidence"]
+
+    try:
+        asyncio.run(execute())
+        print(f"Protected adaptive runtime {scenario}: PASS")
+
+    finally:
+        saver.conn.close()
+
+@pytest.mark.parametrize("scenario,expected_status", [
+    ("authorized", 200),
+    ("missing_token", 401),
+    ("cross_owner", 404),
+    ("disabled", 503),
+    ("invalid_window", 422),
+    ("caller_budget", 422),
+    ("outside_grant", 403),
+    ("duplicate_run", 409),
+    ("active_acquisition", 409),
+])
+def test_adaptive_investigation_api(
+    environment, monkeypatch, tmp_path,
+    scenario, expected_status,
+):
+    import time
+    import secrets
+    import jwt
+    import httpx2
+    import audit_log
+    import auth
+    import main
+    import adaptive_graph as adaptive
+
+    from fastapi.testclient import TestClient
+    from mcp_server import mcp
+
+    from persistent_state import (
+        state_database_path,
+        create_checkpointer,
+        PersistentInvestigationOwners,
+    )
+
+    env = environment
+    planner_calls = []
+
+    monkeypatch.setattr(
+        main,
+        "INVESTIGATION_OWNERS",
+        PersistentInvestigationOwners(),
+    )
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "adaptive_api_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    secret = secrets.token_urlsafe(48)
+    monkeypatch.setenv("SOC_JWT_SECRET", secret)
+
+    audience = getattr(auth, "JWT_AUDIENCE", None)
+
+    if audience is None:
+        audience = getattr(auth, "JWT_API_AUDIENCE", None)
+
+    assert audience is not None
+
+    actor_id = ACTOR.user_id
+
+    if scenario == "cross_owner":
+        actor_id = "different-owner"
+
+    now = int(time.time())
+
+    token = jwt.encode(
+        {
+            "sub": actor_id,
+            "role": "security_analyst",
+            "iss": auth.JWT_ISSUER,
+            "aud": audience,
+            "iat": now,
+            "nbf": now,
+            "exp": now + 300,
+        },
+        secret,
+        algorithm="HS256",
+    )
+
+    headers = {
+        "Authorization": f"Bearer {token}"
+    }
+
+    body = {
+        "incident_family": "identity",
+        "start": START.isoformat(),
+        "end": END.isoformat(),
+    }
+
+    if scenario == "missing_token":
+        headers = {}
+
+    elif scenario == "disabled":
+        monkeypatch.setenv(
+            "SOC_MICROSOFT_CONNECTORS_ENABLED", "false"
+        )
+
+    elif scenario == "invalid_window":
+        body["start"] = END.isoformat()
+
+    elif scenario == "caller_budget":
+        body["budget"] = {"max_records": 99999}
+
+    elif scenario == "outside_grant":
+        body["start"] = (
+            START - timedelta(hours=1)
+        ).isoformat()
+
+    def planner(objectives, assessments, choices):
+        planner_calls.append(choices)
+        return 0
+
+    monkeypatch.setattr(
+        adaptive,
+        "select_adaptive_decision_with_ollama",
+        planner,
+    )
+
+    app = mcp.streamable_http_app()
+
+    original_retrieve = adaptive.execute_adaptive_retrieval
+
+    async def retrieve_with_transport(**kwargs):
+
+        async with mcp.session_manager.run():
+
+            return await original_retrieve(
+                **kwargs,
+                transport=httpx2.ASGITransport(app=app),
+            )
+
+    monkeypatch.setattr(
+        adaptive,
+        "execute_adaptive_retrieval",
+        retrieve_with_transport,
+    )
+
+    url = (
+        "/alerts/agent/investigations/"
+        + env["thread_id"]
+        + "/adaptive"
+    )
+
+    database = state_database_path().with_name(
+        "adaptive_investigations.sqlite3"
+    )
+
+    claimed = False
+
+    try:
+
+        if scenario == "active_acquisition":
+            claimed = main.claim_acquisition(
+                env["thread_id"]
+            )
+            assert claimed
+
+        with TestClient(main.app) as client:
+
+            if scenario == "duplicate_run":
+
+                first = client.post(
+                    url, json=body, headers=headers
+                )
+
+                assert first.status_code == 200
+                assert env["calls"] == ["token", "evidence"]
+
+            response = client.post(
+                url, json=body, headers=headers
+            )
+
+        assert response.status_code == expected_status, (
+            scenario,
+            response.status_code,
+            response.text,
+        )
+
+    finally:
+        if claimed:
+            main.release_acquisition(env["thread_id"])
+
+    if scenario in {"authorized", "duplicate_run"}:
+
+        assert env["calls"] == ["token", "evidence"]
+        assert len(planner_calls) == 1
+        assert database.exists()
+
+        if scenario == "authorized":
+
+            result = response.json()
+
+            assert result["stop_reason"] == (
+                "capabilities_exhausted"
+            )
+
+            assert result["progress"]["retrieval_count"] == 1
+            assert result["progress"]["record_count"] == 1
+            assert result["requires_human_review"] is True
+            assert result["conclusion_established"] is False
+            assert result["action_executed"] is False
+
+            assert "qualified_evidence_batches" not in result
+            assert "execution_scope" not in result
+
+            assert response.headers["cache-control"] == (
+                "no-store"
+            )
+
+        saver = create_checkpointer(database)
+
+        try:
+            checkpoint = saver.get_tuple({
+                "configurable": {
+                    "thread_id": env["thread_id"],
+                    "checkpoint_ns": "",
+                }
+            })
+
+            assert checkpoint is not None
+
+            values = checkpoint.checkpoint["channel_values"]
+
+            assert len(
+                values["qualified_evidence_batches"]
+            ) == 1
+
+            assert values["progress"]["record_count"] == 1
+
+            assert values["execution_scope"]["owner_id"] == (
+                ACTOR.user_id
+            )
+
+            assert values["action_executed"] is False
+
+        finally:
+            saver.conn.close()
+
+    else:
+        assert planner_calls == []
+        assert env["calls"] == []
+
+    for forbidden in (
+        "fixture-secret",
+        "fixture-token",
+        "runtime-fixture-001",
+    ):
+        assert forbidden not in response.text
+
+    # Ensure the process-local acquisition lock was released.
+    assert main.claim_acquisition(env["thread_id"])
+    main.release_acquisition(env["thread_id"])
+
+    print(f"Adaptive API {scenario}: PASS")

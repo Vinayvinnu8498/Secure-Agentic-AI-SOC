@@ -1454,3 +1454,165 @@ async def acquire_microsoft_investigation_evidence(
     }
 
 
+
+
+
+# --------------------------------------------------
+# P5.3: Protected Adaptive Investigation API
+# --------------------------------------------------
+
+class AdaptiveInvestigationRequest(AcquisitionBaseModel):
+    model_config = AcquisitionConfigDict(extra="forbid")
+
+    incident_family: AcquisitionLiteral[
+        "identity",
+        "endpoint",
+        "data_exposure",
+        "network",
+        "privilege",
+        "email",
+        "unknown",
+    ]
+
+    start: AcquisitionDateTime
+    end: AcquisitionDateTime
+
+
+@app.post("/alerts/agent/investigations/{thread_id}/adaptive")
+async def execute_adaptive_investigation(
+    thread_id: str,
+    request: AdaptiveInvestigationRequest,
+    response: Response,
+    investigator: ReviewerContext = Depends(require_investigator),
+):
+    from fastapi import HTTPException
+
+    from persistent_state import (
+        create_checkpointer,
+        state_database_path,
+    )
+
+    from adaptive_graph import build_adaptive_graph
+
+    from adaptive_runtime import (
+        require_authorized_owner,
+        normalize_window,
+        start_authorized_adaptive_run,
+    )
+
+    from investigation_capabilities import IncidentFamily
+
+    from microsoft_connector_config import (
+        MicrosoftConnectorConfig,
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    try:
+        require_authorized_owner(
+            investigator, thread_id
+        )
+
+    except PermissionError:
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation unavailable",
+        ) from None
+
+    try:
+        start, end = normalize_window(
+            request.start,
+            request.end,
+        )
+
+    except ValueError:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid investigation window",
+        ) from None
+
+    try:
+        connector_config = (
+            MicrosoftConnectorConfig.from_environment()
+        )
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Adaptive investigation unavailable",
+        ) from None
+
+    if connector_config is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Evidence acquisition disabled",
+        )
+
+    if not claim_acquisition(thread_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Investigation already in progress",
+        )
+
+    saver = None
+
+    try:
+        database = state_database_path().with_name(
+            "adaptive_investigations.sqlite3"
+        )
+
+        saver = create_checkpointer(database)
+
+        graph = build_adaptive_graph(
+            checkpointer=saver
+        )
+
+        result = await start_authorized_adaptive_run(
+            graph,
+            actor=investigator,
+            thread_id=thread_id,
+            incident_family=IncidentFamily(
+                request.incident_family
+            ),
+            start=start,
+            end=end,
+        )
+
+        return result
+
+    except PermissionError:
+        raise HTTPException(
+            status_code=403,
+            detail="Adaptive investigation denied",
+        ) from None
+
+    except RuntimeError as error:
+
+        if str(error) in {
+            "Investigation already running",
+            "Existing investigation cannot be restarted",
+        }:
+            raise HTTPException(
+                status_code=409,
+                detail="Investigation already exists or is running",
+            ) from None
+
+        raise HTTPException(
+            status_code=503,
+            detail="Adaptive investigation unavailable",
+        ) from None
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Adaptive investigation unavailable",
+        ) from None
+
+    finally:
+        try:
+            if saver is not None:
+                saver.conn.close()
+        finally:
+            release_acquisition(thread_id)
+
+
