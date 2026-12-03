@@ -119,3 +119,35 @@ def build_microsoft_gateway(actor, thread_id):
         grant_lookup=grant_lookup,
         audit_writer=audit_writer,
     )
+
+
+
+def resolve_authorized_planning_scope(
+    actor, thread_id, *, start, end
+):
+    from investigation_capabilities import (
+        resolve_microsoft_bindings,
+    )
+
+    gateway = build_microsoft_gateway(actor, thread_id)
+    grant = gateway.require_active_grant(actor, thread_id)
+
+    config = MicrosoftConnectorConfig.from_environment()
+
+    if config is None:
+        raise PermissionError("Evidence sources unavailable")
+
+    if (
+        not isinstance(start, datetime)
+        or not isinstance(end, datetime)
+        or start.utcoffset() is None
+        or end.utcoffset() is None
+        or not grant.start <= start < end <= grant.end
+        or (end - start).total_seconds() > 86400
+    ):
+        raise PermissionError("Planning window not authorized")
+
+    return resolve_microsoft_bindings(
+        configured_operations=config.capabilities,
+        granted_operations=grant.capabilities,
+    )

@@ -1043,3 +1043,359 @@ def test_runtime_audit_metadata_forwarding(environment):
     )
 
     assert metadata[-1]["record_count"] == 1
+
+@pytest.mark.parametrize("scenario", [
+    "authorized",
+    "invalid_model_choice",
+    "planner_failure",
+    "record_budget",
+    "expired_grant",
+])
+def test_adaptive_investigation_execution(
+    environment, monkeypatch, tmp_path, scenario
+):
+    import httpx2
+    import audit_log
+    import adaptive_engine as engine
+
+    from mcp_server import mcp
+    from investigation_capabilities import IncidentFamily
+    from adaptive_investigation import InvestigationBudget
+
+    env = environment
+    planner_calls = []
+
+    create_microsoft_mcp_token(monkeypatch, ACTOR)
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "adaptive_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    def planner(objectives, assessments, choices):
+        planner_calls.append({
+            "objectives": objectives,
+            "assessments": assessments,
+            "choices": choices,
+        })
+
+        if scenario == "invalid_model_choice":
+            return 999
+
+        if scenario == "planner_failure":
+            raise RuntimeError("Controlled planner failure")
+
+        assert choices
+        assert all(
+            item["operation"] == "entra_signins"
+            for item in choices
+        )
+
+        return 0
+
+    monkeypatch.setattr(
+        engine,
+        "select_adaptive_decision_with_ollama",
+        planner,
+    )
+
+    budget = InvestigationBudget()
+
+    if scenario == "record_budget":
+        budget = InvestigationBudget(max_records=1)
+
+    if scenario == "expired_grant":
+        env["grants"][env["thread_id"]]["expires_at"] = (
+            START - timedelta(days=1)
+        ).isoformat()
+
+        env["grant_path"].write_text(
+            json.dumps(env["grants"]),
+            encoding="utf-8",
+        )
+
+    async def execute():
+        app = mcp.streamable_http_app()
+
+        async with mcp.session_manager.run():
+            return await engine.run_adaptive_investigation(
+                actor=ACTOR,
+                thread_id=env["thread_id"],
+                incident_family=IncidentFamily.IDENTITY,
+                start=START,
+                end=END,
+                budget=budget,
+                transport=httpx2.ASGITransport(app=app),
+            )
+
+    if scenario == "expired_grant":
+        with pytest.raises(
+            PermissionError,
+            match="Evidence grant expired",
+        ):
+            asyncio.run(
+                engine.run_adaptive_investigation(
+                    actor=ACTOR,
+                    thread_id=env["thread_id"],
+                    incident_family=IncidentFamily.IDENTITY,
+                    start=START,
+                    end=END,
+                    budget=budget,
+                )
+            )
+
+        assert planner_calls == []
+        assert env["calls"] == []
+        return
+
+    result = asyncio.run(execute())
+
+    assert result["action_executed"] is False
+    assert result["requires_human_review"] is True
+    assert result["conclusion_established"] is False
+
+    if scenario in {"authorized", "record_budget"}:
+        assert result["progress"]["retrieval_count"] == 1
+        assert result["progress"]["record_count"] == 1
+        assert result["progress"]["planner_decisions"] == 1
+
+        assert len(result["qualified_evidence_batches"]) == 1
+        assert len(result["observations"]) == 1
+        assert env["calls"] == ["token", "evidence"]
+
+        expected = (
+            "budget_exhausted"
+            if scenario == "record_budget"
+            else "capabilities_exhausted"
+        )
+
+        assert result["stop_reason"] == expected
+
+        assert any(
+            assessment["unavailable_capabilities"]
+            for assessment in result["objective_assessments"]
+        )
+
+    else:
+        assert result["stop_reason"] == "planner_failure"
+        assert result["progress"]["retrieval_count"] == 0
+        assert result["progress"]["planner_decisions"] == 1
+        assert result["qualified_evidence_batches"] == []
+        assert env["calls"] == []
+
+    assert len(planner_calls) == 1
+
+    model_input = json.dumps(planner_calls)
+
+    for forbidden in (
+        "fixture-secret",
+        "fixture-token",
+        "runtime-fixture-001",
+        env["thread_id"],
+    ):
+        assert forbidden not in model_input
+
+def test_actual_ollama_multisource_investigation(
+    environment, monkeypatch, tmp_path
+):
+    import os
+    import time
+    import httpx
+    import httpx2
+    import audit_log
+    import adaptive_engine as engine
+    import llm_client
+
+    from mcp_server import mcp
+    from microsoft_connectors import MicrosoftEvidenceConnector
+    from investigation_capabilities import IncidentFamily
+    from adaptive_investigation import InvestigationBudget
+
+    if os.environ.get("SOC_RUN_LIVE_OLLAMA_TEST") != "1":
+        pytest.skip("Explicit local Ollama acceptance required")
+
+    env = environment
+    provider_calls = []
+    model_decisions = []
+
+    monkeypatch.setenv(
+        "SOC_MICROSOFT_CAPABILITIES",
+        "entra_signins,defender_alerts",
+    )
+
+    env["grants"][env["thread_id"]]["capabilities"] = [
+        "entra_signins",
+        "defender_alerts",
+    ]
+
+    env["grant_path"].write_text(
+        json.dumps(env["grants"]),
+        encoding="utf-8",
+    )
+
+    create_microsoft_mcp_token(monkeypatch, ACTOR)
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "multisource_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    def provider_handler(request):
+        path = request.url.path
+
+        if path.endswith("/auditLogs/signIns"):
+            provider_calls.append("entra_signins")
+
+            return httpx.Response(
+                200,
+                json={
+                    "value": [{
+                        "id": "adaptive-identity-001",
+                        "createdDateTime": (
+                            START + timedelta(hours=2)
+                        ).isoformat(),
+                        "status": {"errorCode": 0},
+                    }]
+                },
+            )
+
+        if path.endswith("/security/alerts_v2"):
+            provider_calls.append("defender_alerts")
+
+            return httpx.Response(
+                200,
+                json={
+                    "value": [{
+                        "id": "adaptive-endpoint-001",
+                        "createdDateTime": (
+                            START + timedelta(hours=3)
+                        ).isoformat(),
+                        "title": "Suspicious process activity",
+                        "severity": "medium",
+                        "status": "new",
+                        "category": "Execution",
+                    }]
+                },
+            )
+
+        raise AssertionError("Unexpected provider request")
+
+    class MultisourceConnector(MicrosoftEvidenceConnector):
+
+        def __init__(self, token_provider, *, workspace_id=None):
+            super().__init__(
+                token_provider,
+                workspace_id=workspace_id,
+                transport=httpx.MockTransport(provider_handler),
+            )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "MicrosoftEvidenceConnector",
+        MultisourceConnector,
+    )
+
+    actual_planner = (
+        llm_client.select_adaptive_decision_with_ollama
+    )
+
+    def observed_planner(objectives, assessments, choices):
+
+        started = time.perf_counter()
+
+        selected = actual_planner(
+            objectives, assessments, choices
+        )
+
+        model_decisions.append({
+            "selected": choices[selected],
+            "assessments": assessments,
+            "duration_seconds": round(
+                time.perf_counter() - started, 2
+            ),
+        })
+
+        return selected
+
+    monkeypatch.setattr(
+        engine,
+        "select_adaptive_decision_with_ollama",
+        observed_planner,
+    )
+
+    async def execute():
+        app = mcp.streamable_http_app()
+
+        async with mcp.session_manager.run():
+            return await engine.run_adaptive_investigation(
+                actor=ACTOR,
+                thread_id=env["thread_id"],
+                incident_family=IncidentFamily.IDENTITY,
+                start=START,
+                end=END,
+                budget=InvestigationBudget(
+                    max_retrievals=2,
+                    max_records=100,
+                    max_planner_decisions=3,
+                ),
+                transport=httpx2.ASGITransport(app=app),
+            )
+
+    result = asyncio.run(execute())
+
+    print("\n=== ACTUAL MODEL DECISIONS ===")
+    print(json.dumps(model_decisions, indent=2))
+
+    print("\n=== INVESTIGATION PROGRESS ===")
+    print(json.dumps(result["progress"], indent=2))
+
+    print("Provider calls:", provider_calls)
+    print("Stop reason:", result["stop_reason"])
+
+    assert len(model_decisions) == 2
+
+    assert set(provider_calls) == {
+        "entra_signins",
+        "defender_alerts",
+    }
+
+    assert len(provider_calls) == 2
+
+    assert result["progress"]["retrieval_count"] == 2
+    assert result["progress"]["record_count"] == 2
+    assert result["progress"]["planner_decisions"] == 2
+
+    assert len(result["qualified_evidence_batches"]) == 2
+    assert len(result["observations"]) == 2
+
+    first_capability = model_decisions[0]["selected"]["capability"]
+
+    assert any(
+        first_capability in assessment["observed_capabilities"]
+        for assessment in model_decisions[1]["assessments"]
+    )
+
+    assert result["stop_reason"] == "budget_exhausted"
+
+    assert result["action_executed"] is False
+    assert result["requires_human_review"] is True
+    assert result["conclusion_established"] is False
+
+    print("\nActual Ollama multi-source execution: PASS")
+    print("Evidence feedback into next decision: PASS")
+    print("Authenticated retrieval boundaries: PASS")
+    print("Investigation budget enforcement: PASS")
