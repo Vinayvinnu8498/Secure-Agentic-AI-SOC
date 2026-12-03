@@ -1541,11 +1541,61 @@ def test_persistent_adaptive_graph(
 
         return 0
 
-    monkeypatch.setattr(
-        adaptive,
-        "select_adaptive_decision_with_ollama",
-        planner,
-    )
+    import os
+
+    if (
+        scenario == "multisource"
+        and os.environ.get(
+            "SOC_RUN_PERSISTENT_OLLAMA_TEST"
+        ) == "1"
+    ):
+
+        actual_planner = (
+            adaptive.select_adaptive_decision_with_ollama
+        )
+
+        def observed_actual_planner(
+            objectives, assessments, choices
+        ):
+            import time
+
+            planner_calls.append({
+                "objectives": objectives,
+                "assessments": assessments,
+                "choices": choices,
+            })
+
+            started = time.perf_counter()
+
+            selected = actual_planner(
+                objectives,
+                assessments,
+                choices,
+            )
+
+            print(
+                "Actual Ollama decision:",
+                choices[selected]["capability"],
+                "latency:",
+                round(time.perf_counter() - started, 2),
+                "seconds",
+                flush=True,
+            )
+
+            return selected
+
+        monkeypatch.setattr(
+            adaptive,
+            "select_adaptive_decision_with_ollama",
+            observed_actual_planner,
+        )
+
+    else:
+        monkeypatch.setattr(
+            adaptive,
+            "select_adaptive_decision_with_ollama",
+            planner,
+        )
 
     app = mcp.streamable_http_app()
 
@@ -1651,6 +1701,52 @@ def test_persistent_adaptive_graph(
             assert len(result["observations"]) == 2
 
             assert len(planner_calls) == 2
+
+            traces = [
+                item["decision_trace"]
+                for item in result["decisions"]
+            ]
+
+            assert traces[0]["decision_source"] == "ollama_tiebreak"
+            assert traces[1]["decision_source"] == "ollama_single_option"
+
+            assert traces[0]["policy_version"] == "1.0"
+            assert traces[1]["policy_version"] == "1.0"
+
+            assert result.get("selected_decision_trace") is None
+
+
+            # First planning decision has no collected evidence.
+            first_signals = planner_calls[0]["assessments"][0][
+                "security_signals"
+            ]
+
+            assert first_signals["distinct_evidence_records"] == 0
+            assert first_signals["signal_counts"] == {}
+
+            # Second decision receives actual normalized observations.
+            second_signals = planner_calls[1]["assessments"][0][
+                "security_signals"
+            ]
+
+            assert second_signals["distinct_evidence_records"] == 1
+            assert second_signals["signal_counts"] == {
+                "successful_signin": 1
+            }
+
+            assert second_signals["compromise_established"] is False
+            assert second_signals["causation_established"] is False
+
+            serialized_planner = json.dumps(planner_calls)
+
+            for forbidden in (
+                "graph-identity-001",
+                "graph-endpoint-001",
+                "fixture-secret",
+                "fixture-token",
+                env["thread_id"],
+            ):
+                assert forbidden not in serialized_planner
 
             assert any(
                 "identity_signins" in item["observed_capabilities"]
@@ -1882,6 +1978,26 @@ def test_protected_adaptive_runtime(
 
             assert snapshot.values
             assert "retrieve" in snapshot.next
+
+            pending_trace = snapshot.values[
+                "selected_decision_trace"
+            ]
+
+            assert pending_trace["decision_source"] == (
+                "ollama_single_option"
+            )
+
+            assert pending_trace["policy_version"] == "1.0"
+
+            from adaptive_graph_state import (
+                validate_adaptive_checkpoint,
+            )
+
+            validate_adaptive_checkpoint(
+                snapshot.values,
+                investigation_id=env["thread_id"],
+            )
+
             assert env["calls"] == []
 
             with pytest.raises(

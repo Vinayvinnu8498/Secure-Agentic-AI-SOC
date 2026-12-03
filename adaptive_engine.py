@@ -1,3 +1,4 @@
+from investigation_priority import select_traced_decision
 
 import asyncio
 
@@ -76,18 +77,45 @@ def build_decision_inventory(plan, progress, bindings):
     return tuple(choices)
 
 
-def model_assessments(plan, observations):
+def model_assessments(
+    plan,
+    observations,
+    *,
+    batches=None,
+    investigation_id=None,
+):
 
     # Send controlled metadata only.
     # Raw evidence, tenant identifiers and credentials
     # must never enter the planning prompt.
 
-    return [
+    assessments = [
         item.model_dump(mode="json")
         for item in assess_objectives(
             plan, tuple(observations)
         )
     ]
+
+    if batches is not None:
+        from investigation_signals import (
+            extract_security_signals,
+            summarize_security_signals,
+        )
+
+        if not investigation_id:
+            raise ValueError("Investigation identity required")
+
+        signals = extract_security_signals(
+            batches,
+            investigation_id=investigation_id,
+        )
+
+        summary = summarize_security_signals(signals)
+
+        for assessment in assessments:
+            assessment["security_signals"] = summary
+
+    return assessments
 
 
 async def run_adaptive_investigation(
@@ -156,13 +184,19 @@ async def run_adaptive_investigation(
                 thread_id=thread_id,
                 actor_id=actor.user_id,
             ):
-                selected = await asyncio.to_thread(
+                selected, trace = await asyncio.to_thread(
+                    select_traced_decision,
                     select_adaptive_decision_with_ollama,
                     [
                         objective.value
                         for objective in plan.objectives
                     ],
-                    model_assessments(plan, observations),
+                    model_assessments(
+                        plan,
+                        observations,
+                        batches=batches,
+                        investigation_id=thread_id,
+                    ),
                     options,
                 )
 
@@ -187,6 +221,7 @@ async def run_adaptive_investigation(
             "objective": decision.objective.value,
             "capability": decision.capability.value,
             "operation": binding.operation,
+            "decision_trace": trace,
         })
 
         try:

@@ -151,3 +151,59 @@ Scope is new API alert descriptions, not all persisted data. Raw canonical evide
 Acceptance is limited to new synthetic API alert descriptions.
 It does not establish comprehensive storage protection,
 encryption, retention controls or production readiness.
+
+## P5.3 ? Hybrid Adaptive Investigation Architecture
+
+The adaptive investigation workflow combines:
+
+1. Authenticated investigation ownership.
+2. Administrator-authorized evidence grants.
+3. Trusted objective and budget construction.
+4. Persistent LangGraph planning and retrieval nodes.
+5. Qualified evidence validation.
+6. Deterministic security signal extraction.
+7. Evidence-supported retrieval prioritization.
+8. Bounded Ollama selection.
+9. Decision-source trace persistence.
+10. Explicit human review requirements.
+
+The protected adaptive execution endpoint is:
+
+POST /alerts/agent/investigations/{thread_id}/adaptive
+
+The endpoint does not accept caller-controlled budgets or credentials.
+It returns investigation metadata rather than raw evidence batches.
+
+### Decision policy
+
+Security observations are converted into controlled signal labels.
+The deterministic priority policy considers only previously authorized
+retrieval options.
+
+A unique positive priority selects the retrieval directly.
+Tied priorities permit bounded model selection.
+Single-option selection retains model validation.
+
+Every successful selection records:
+
+- Decision source.
+- Priority score.
+- Supporting signal categories.
+- Candidate count.
+- Highest-priority candidate count.
+- Policy version.
+
+The persistent graph stores pending trace metadata before retrieval.
+Completed retrieval attempts retain the corresponding trace.
+
+These records explain the selection mechanism, not internal LLM
+reasoning or authenticated historical evidence provenance.
+
+### Security boundaries
+
+Authorization is rechecked before evidence acquisition.
+Model outputs cannot introduce new evidence capabilities.
+Raw telemetry is excluded from signal summaries.
+Aggregate observations do not establish compromise or causation.
+Interrupted runs cannot automatically restart.
+Human review remains mandatory.

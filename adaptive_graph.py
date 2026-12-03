@@ -1,3 +1,4 @@
+from investigation_priority import select_traced_decision
 
 import asyncio
 from typing import TypedDict
@@ -99,6 +100,7 @@ async def planning_node(
         return {
             "stop_reason": reason.value,
             "selected_decision": None,
+            "selected_decision_trace": None,
             "selected_binding": None,
         }
 
@@ -121,6 +123,7 @@ async def planning_node(
         return {
             "stop_reason": StopReason.POLICY_REJECTED.value,
             "selected_decision": None,
+            "selected_decision_trace": None,
             "selected_binding": None,
         }
 
@@ -133,6 +136,7 @@ async def planning_node(
             "stop_reason":
                 StopReason.CAPABILITIES_EXHAUSTED.value,
             "selected_decision": None,
+            "selected_decision_trace": None,
             "selected_binding": None,
         }
 
@@ -157,13 +161,19 @@ async def planning_node(
             thread_id=context["thread_id"],
             actor_id=context["actor"].user_id,
         ):
-            selected = await asyncio.to_thread(
+            selected, trace = await asyncio.to_thread(
+                select_traced_decision,
                 select_adaptive_decision_with_ollama,
                 [
                     objective.value
                     for objective in plan.objectives
                 ],
-                model_assessments(plan, observations),
+                model_assessments(
+                    plan,
+                    observations,
+                    batches=state["qualified_evidence_batches"],
+                    investigation_id=context["thread_id"],
+                ),
                 choices,
             )
 
@@ -184,6 +194,7 @@ async def planning_node(
             "progress": updated.model_dump(mode="json"),
             "stop_reason": StopReason.PLANNER_FAILURE.value,
             "selected_decision": None,
+            "selected_decision_trace": None,
             "selected_binding": None,
         }
 
@@ -191,6 +202,7 @@ async def planning_node(
 
     return {
         "selected_decision": decision.model_dump(mode="json"),
+        "selected_decision_trace": trace,
         "selected_binding": {
             "capability": binding.capability.value,
             "provider": binding.provider,
@@ -228,6 +240,7 @@ async def retrieval_node(
             "objective": decision.objective.value,
             "capability": decision.capability.value,
             "operation": binding.operation,
+            "decision_trace": state["selected_decision_trace"],
         },
     ]
 
@@ -306,6 +319,7 @@ async def retrieval_node(
         "observations": observations,
         "qualified_evidence_batches": batches,
         "selected_decision": None,
+        "selected_decision_trace": None,
         "selected_binding": None,
         "stop_reason": reason.value if reason else None,
     }

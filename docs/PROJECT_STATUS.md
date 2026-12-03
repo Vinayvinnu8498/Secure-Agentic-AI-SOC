@@ -228,3 +228,82 @@ Scope is new API alert descriptions, not all persisted data. Raw canonical evide
 Acceptance is limited to new synthetic API alert descriptions.
 It does not establish comprehensive storage protection,
 encryption, retention controls or production readiness.
+
+## P5.3 ? Objective-Driven Adaptive Investigation
+
+Status: Functional acceptance verified within local fixture scope.
+
+### Verified capabilities
+
+- Objective-driven investigation planning.
+- Authorized evidence capability discovery.
+- Bounded retrieval, record and planning budgets.
+- Persistent adaptive LangGraph execution.
+- Authenticated, owner-bound FastAPI execution.
+- Query-window scope binding.
+- Sequential duplicate-run rejection.
+- Controlled interruption checkpoint preservation.
+- Security evidence signal extraction.
+- Evidence-aware planner feedback.
+- Deterministic security priority policy.
+- Decision-source traceability.
+- Structural and arithmetic trace validation.
+- Actual local Ollama persistent graph execution.
+
+### Model reasoning evaluation
+
+Both llama3.2:1b and llama3.2:3b achieved:
+
+- Valid structured decisions: 8/8.
+- Expected retrieval priority: 3/6.
+- Order-independent scored scenarios: 0/3.
+
+Average latency:
+
+- llama3.2:1b: 4.84 seconds.
+- llama3.2:3b: 7.87 seconds.
+
+The 1B model consistently preferred the first option.
+The 3B model consistently preferred the last option.
+
+These observations are limited to the diagnostic benchmark.
+
+Engineering mitigation:
+
+- Deterministic prioritization for unique evidence-supported priorities.
+- Bounded Ollama selection for tied or single eligible choices.
+- Explicit decision-source metadata.
+- Existing authorization and budget checks preserved.
+
+The mitigation does not establish improved underlying model intelligence.
+
+### Acceptance evidence
+
+- Hybrid priority policy: 12/12 controlled checks.
+- Decision-source classification: 3/3 controlled checks.
+- Focused regression: 132 passed, 1 skipped.
+- Actual persistent Ollama test: 1 passed in 16.99 seconds.
+- Identity retrieval decision latency: 8.14 seconds.
+- Endpoint retrieval decision latency: 3.43 seconds.
+
+Benchmark artifact:
+SOC-Evaluation-Evidence/Adaptive-Reasoning/20261203T200250Z/results.json
+
+### Remaining limitations
+
+- Microsoft provider responses remain fixture-backed.
+- Live enterprise Microsoft connectivity is unverified.
+- Actual Ollama through the protected HTTP endpoint remains unverified.
+- Equal-priority model decisions remain susceptible to positional bias.
+- Deterministic policy weights are engineering heuristics.
+- Multi-worker execution exclusion is not established.
+- Automatic crash-safe resumption is not implemented.
+- Checkpoints are not cryptographically authenticated.
+- Trace consistency does not establish historical evidence authenticity.
+- Older checkpoints may lack decision trace fields.
+- Multi-capability deterministic graph selection requires broader
+  authorized evidence availability.
+- Entity and temporal correlation remains P5.4 work.
+- No autonomous security response actions are permitted.
+
+Next milestone: P5.4 ? Entity and temporal correlation.

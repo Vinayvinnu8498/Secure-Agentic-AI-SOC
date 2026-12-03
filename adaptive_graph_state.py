@@ -21,6 +21,7 @@ class AdaptiveGraphState(TypedDict, total=False):
     progress: dict
 
     selected_decision: dict | None
+    selected_decision_trace: dict | None
     selected_binding: dict | None
 
     decisions: list[dict]
@@ -32,6 +33,90 @@ class AdaptiveGraphState(TypedDict, total=False):
     requires_human_review: bool
     conclusion_established: bool
     action_executed: bool
+
+
+
+def validate_decision_trace(trace, capability):
+
+    from investigation_priority import (
+        PRIORITY_POLICY_VERSION,
+        SIGNAL_PRIORITIES,
+    )
+
+    expected_fields = {
+        "decision_source",
+        "priority_score",
+        "supporting_signals",
+        "candidate_count",
+        "highest_priority_candidate_count",
+        "policy_version",
+    }
+
+    if (
+        not isinstance(trace, dict)
+        or set(trace) != expected_fields
+    ):
+        raise ValueError("Invalid decision trace structure")
+
+    if trace["policy_version"] != PRIORITY_POLICY_VERSION:
+        raise ValueError("Unsupported priority policy version")
+
+    score = trace["priority_score"]
+    count = trace["candidate_count"]
+    highest_count = trace["highest_priority_candidate_count"]
+
+    if (
+        type(score) is not int
+        or score < 0
+        or type(count) is not int
+        or not 1 <= count <= 42
+        or type(highest_count) is not int
+        or not 1 <= highest_count <= count
+    ):
+        raise ValueError("Invalid decision trace metrics")
+
+    signals = trace["supporting_signals"]
+
+    if (
+        not isinstance(signals, list)
+        or any(type(signal) is not str for signal in signals)
+        or signals != sorted(set(signals))
+    ):
+        raise ValueError("Invalid supporting signals")
+
+    weights = []
+
+    for signal in signals:
+
+        weight = SIGNAL_PRIORITIES.get(
+            signal, {}
+        ).get(capability, 0)
+
+        if weight <= 0:
+            raise ValueError("Unsupported decision signal")
+
+        weights.append(weight)
+
+    if sum(weights) != score:
+        raise ValueError("Decision priority score mismatch")
+
+    if count == 1:
+        expected_source = "ollama_single_option"
+
+    elif score > 0 and highest_count == 1:
+        expected_source = "deterministic_priority"
+
+    else:
+        expected_source = "ollama_tiebreak"
+
+        if highest_count < 2:
+            raise ValueError("Invalid tiebreak candidate count")
+
+        if score == 0 and highest_count != count:
+            raise ValueError("Invalid zero-priority candidate count")
+
+    if trace["decision_source"] != expected_source:
+        raise ValueError("Decision source mismatch")
 
 
 def validate_adaptive_checkpoint(
@@ -110,6 +195,31 @@ def validate_adaptive_checkpoint(
         or len(decisions) < progress.retrieval_count
     ):
         raise ValueError("Invalid decision history")
+
+
+    # Historical checkpoints created before trace support may
+    # lack trace fields. Validate all traces that are present.
+
+    for item in decisions:
+
+        if "decision_trace" in item:
+            validate_decision_trace(
+                item["decision_trace"],
+                item["capability"],
+            )
+
+    pending = state.get("selected_decision")
+    pending_trace = state.get("selected_decision_trace")
+
+    if pending_trace is not None:
+
+        if pending is None:
+            raise ValueError("Orphaned pending decision trace")
+
+        validate_decision_trace(
+            pending_trace,
+            pending["capability"],
+        )
 
     stop_reason = state.get("stop_reason")
 
