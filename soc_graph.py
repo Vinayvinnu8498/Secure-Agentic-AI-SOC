@@ -346,11 +346,21 @@ def evidence_lookup_node(
     # alert ID, allowlisted tool, and mapping.
     #
     # The model never selects a local file.
-    return _admit_retrieved_state(get_authorized_evidence_case(
-        alert_id=state["alert"]["alert_id"],
-        actor=actor,
-        thread_id=thread_id,
-    ), evidence=True)
+    try:
+        result = get_authorized_evidence_case(
+            alert_id=state["alert"]["alert_id"],
+            actor=actor,
+            thread_id=thread_id,
+        )
+    except (ValueError, OSError, LookupError):
+        # No raw source, payload or exception text enters checkpoint state.
+        return {
+            **quarantine_node(state),
+            "evidence_security_check": {
+                "blocked": True, "reason": "retrieval_admission_denied",
+            },
+        }
+    return _admit_retrieved_state(result, evidence=True)
 
 
 # --------------------------------------------------

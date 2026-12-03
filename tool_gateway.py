@@ -269,6 +269,38 @@ def execute_agent_tool(
 # Authorized Synthetic Evidence Retrieval
 # --------------------------------------------------
 
+def _verify_qualified_projection(snapshot: bytes, batch: EvidenceBatch) -> None:
+    """Require pinned v3 acquisition before releasing the legacy v2 view.
+
+    This is a transitional acquisition gate, not a v3 transport contract.
+    Legacy report citations and historical ingestion timestamps stay intact.
+    """
+    from datetime import datetime, timezone
+    from evidence_adapters import derive_replay
+
+    qualified = derive_replay(batch.case_id, snapshot, ingested_at=datetime.now(timezone.utc))
+    if batch.mode != qualified.mode or len(batch.records) != len(qualified.records):
+        raise ValueError("Qualified replay projection mismatch")
+
+    for legacy, record in zip(batch.records, qualified.records):
+        if batch.case_id == "CASE-001":
+            citation = record.source_event_id
+        elif record.provenance.source_namespace == "lab.windows.defender":
+            citation = "DEF-5007-" + record.source_event_id
+        elif record.provenance.source_namespace == "lab.windows.powershell":
+            citation = "PS-4104-" + record.source_event_id
+        else:
+            raise ValueError("Unsupported replay projection")
+        if (legacy.source_event_id != citation
+                or legacy.source_system != record.source_system
+                or legacy.event_type != record.event_type
+                or legacy.event_time != record.event_time
+                or legacy.details != record.details
+                or legacy.case_id != record.case_id
+                or legacy.mode != record.mode):
+            raise ValueError("Qualified replay projection mismatch")
+
+
 def get_authorized_evidence_case(
     alert_id: str,
     actor: ReviewerContext,
@@ -342,9 +374,8 @@ def get_authorized_evidence_case(
     # 3. Load and Validate Case Identity
     # --------------------------------------------------
 
-    case = json.loads(
-        case_path.read_text(encoding="utf-8")
-    )
+    raw = case_path.read_bytes()
+    case = json.loads(raw.decode("utf-8"))
 
     if not isinstance(case, dict):
         raise ValueError(
@@ -441,6 +472,8 @@ def get_authorized_evidence_case(
     # 7. Return Backward-Compatible Result
     # --------------------------------------------------
 
+    _verify_qualified_projection(raw, evidence_batch)
+
     # Preserve the existing graph contract.
     #
     # The graph must still perform its
@@ -501,6 +534,8 @@ def get_authorized_lab_evidence_case(
     if (batch.mode != "replay" or batch.case_id != "SOC-LAB-001" or
             len(batch.records) != len(expected["evidence_case"]["events"])):
         raise ValueError("Invalid approved replay evidence contract")
+
+    _verify_qualified_projection(raw, batch)
 
     return {
         "tool_lookup": lookup,

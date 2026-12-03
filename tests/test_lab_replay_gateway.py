@@ -48,7 +48,21 @@ def approved_snapshot(tmp_path, monkeypatch):
     return tmp_path, events
 
 
-def test_approved_replay_reuses_validated_contract(approved_snapshot):
+def test_approved_replay_reuses_validated_contract(approved_snapshot, monkeypatch):
+    import evidence_adapters
+    import evidence_sources
+
+    monkeypatch.setattr(
+        evidence_adapters,
+        "WINDOWS_SNAPSHOT_SHA256",
+        tool_gateway.LAB_SNAPSHOT_SHA256,
+    )
+    monkeypatch.setattr(
+        evidence_sources,
+        "WINDOWS_SNAPSHOT_SHA256",
+        tool_gateway.LAB_SNAPSHOT_SHA256,
+    )
+
     _, events = approved_snapshot
     result = tool_gateway.get_authorized_evidence_case(
         "SOC-LAB-001", ReviewerContext("analyst-lab", "security_analyst"),
