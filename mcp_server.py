@@ -271,3 +271,96 @@ if __name__ == "__main__":
     # Stdio has no verified HTTP identity,
     # so protected tool execution remains denied.
     mcp.run(transport="stdio")
+
+
+# P5.2: Authenticated Microsoft evidence acquisition.
+@mcp.tool(
+    description=(
+        "Read-only Microsoft evidence retrieval for an "
+        "explicitly authorized investigation and time window."
+    )
+)
+async def lookup_microsoft_evidence(
+    thread_id: str,
+    capability: str,
+    start: str,
+    end: str,
+    limit: int,
+    ctx: Context,
+) -> dict:
+    from datetime import datetime
+    from microsoft_runtime import build_microsoft_gateway
+
+    access_token = get_access_token()
+
+    if access_token is None or "alerts:read" not in access_token.scopes:
+        raise ToolError("Authenticated read permission required")
+
+    user_id = access_token.subject
+    role = (access_token.claims or {}).get("role")
+
+    if (
+        not isinstance(user_id, str)
+        or not user_id.strip()
+        or role not in ALLOWED_TOOL_ROLES
+    ):
+        raise ToolError("Unauthorized Microsoft evidence actor")
+
+    params = ctx.request_context.params
+
+    if not isinstance(params, Mapping):
+        raise ToolError("Invalid request parameters")
+
+    arguments = params.get("arguments")
+
+    expected = {
+        "thread_id": thread_id,
+        "capability": capability,
+        "start": start,
+        "end": end,
+        "limit": limit,
+    }
+
+    if (
+        not isinstance(arguments, Mapping)
+        or set(arguments) != set(expected)
+        or any(
+            type(arguments[key]) is not type(value)
+            or arguments[key] != value
+            for key, value in expected.items()
+        )
+    ):
+        raise ToolError("Invalid Microsoft evidence arguments")
+
+    if capability not in {
+        "entra_signins",
+        "sentinel_signins",
+        "defender_alerts",
+    }:
+        raise ToolError("Unsupported evidence capability")
+
+    if not 1 <= limit <= 100:
+        raise ToolError("Invalid evidence limit")
+
+    actor = ReviewerContext(user_id=user_id, role=role)
+
+    try:
+        start_time = datetime.fromisoformat(start)
+        end_time = datetime.fromisoformat(end)
+
+        gateway = build_microsoft_gateway(actor, thread_id)
+
+        return await gateway.retrieve(
+            actor,
+            case_id=thread_id,
+            capability=capability,
+            start=start_time,
+            end=end_time,
+            limit=limit,
+        )
+
+    except Exception:
+        # Do not expose provider responses, credentials or raw evidence.
+        raise ToolError(
+            "Microsoft evidence retrieval rejected"
+        ) from None

@@ -61,6 +61,8 @@ ALLOWED_EVENTS = {
     "lab_remediation_rolled_back",
 }
 
+ALLOWED_EVENTS = ALLOWED_EVENTS | {'microsoft_evidence_authorized', 'microsoft_evidence_requested', 'microsoft_evidence_failed', 'microsoft_evidence_completed', 'microsoft_evidence_denied'}
+
 
 ALLOWED_OUTCOMES = {
     "success",
@@ -68,6 +70,8 @@ ALLOWED_OUTCOMES = {
     "pending",
     "failed",
 }
+
+ALLOWED_OUTCOMES = ALLOWED_OUTCOMES | {'requested', 'failed', 'completed', 'denied', 'authorized'}
 
 
 # --------------------------------------------------
@@ -175,6 +179,8 @@ _AUDIT_TOOL_NAMES = frozenset({
     "lookup_simulated_alert", "execute_system_command", "disable_lab_account",
     "authentication", "device", "file", "[invalid_tool_name]",
 })
+
+_AUDIT_TOOL_NAMES = _AUDIT_TOOL_NAMES | {'lookup_microsoft_evidence'}
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",

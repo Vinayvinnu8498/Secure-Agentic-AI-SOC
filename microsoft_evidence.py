@@ -1,0 +1,219 @@
+
+from datetime import datetime, timezone
+from uuid import UUID
+
+from review_service import ReviewerContext
+from safe_evidence import (
+    EvidenceProvenance,
+    QualifiedEvidenceRecord,
+    QualifiedEvidenceBatch,
+)
+
+from microsoft_connectors import MicrosoftEvidenceConnector
+
+
+CAPABILITIES = {
+    "entra_signins": (
+        "entra", "Microsoft Entra ID", "identity_signin"
+    ),
+    "sentinel_signins": (
+        "sentinel", "Microsoft Sentinel", "identity_signin"
+    ),
+    "defender_alerts": (
+        "defender", "Microsoft Defender XDR", "security_alert"
+    ),
+}
+
+AUTHORIZED_ROLES = frozenset({
+    "security_analyst",
+    "incident_manager",
+})
+
+
+class AuthorizedMicrosoftEvidence:
+    def __init__(
+        self,
+        connector: MicrosoftEvidenceConnector,
+        *,
+        tenant_id,
+        allowed_capabilities,
+    ):
+        self.connector = connector
+        self.tenant_id = UUID(tenant_id).hex
+
+        allowed = frozenset(allowed_capabilities)
+        if not allowed <= CAPABILITIES.keys():
+            raise ValueError("Unknown evidence capability")
+
+        self.allowed_capabilities = allowed
+
+    async def retrieve(
+        self,
+        actor,
+        *,
+        case_id,
+        capability,
+        start,
+        end,
+        limit=100,
+    ):
+        if (
+            not isinstance(actor, ReviewerContext)
+            or not isinstance(actor.user_id, str)
+            or not actor.user_id.strip()
+            or actor.role not in AUTHORIZED_ROLES
+        ):
+            raise PermissionError("Unauthorized investigator")
+
+        if capability not in self.allowed_capabilities:
+            raise PermissionError("Evidence capability not authorized")
+
+        if (
+            not isinstance(case_id, str)
+            or not case_id.strip()
+            or len(case_id) > 128
+        ):
+            raise ValueError("Invalid case identity")
+
+        result = await self.connector.retrieve(
+            capability,
+            start=start,
+            end=end,
+            limit=limit,
+        )
+
+        if result.get("capability") != capability:
+            raise ValueError("Evidence capability mismatch")
+
+        acquired = datetime.now(timezone.utc)
+        namespace, source_system, event_type = CAPABILITIES[capability]
+
+        if capability == "sentinel_signins":
+            workspace = UUID(self.connector.workspace_id).hex
+            namespace = f"ms.sentinel.{self.tenant_id}.{workspace}"
+        else:
+            namespace = f"ms.{namespace}.{self.tenant_id}"
+
+        records = []
+
+        for item in result["records"]:
+            if capability == "entra_signins":
+                native_id = item.get("id")
+                event_time = item.get("createdDateTime")
+                details = {
+                    "account": item.get("userPrincipalName"),
+                    "ip_address": item.get("ipAddress"),
+                    "status": item.get("status"),
+                }
+
+            elif capability == "sentinel_signins":
+                native_id = item.get("Id")
+                event_time = item.get("TimeGenerated")
+                details = {
+                    "account": item.get("UserPrincipalName"),
+                    "ip_address": item.get("IPAddress"),
+                    "result_type": item.get("ResultType"),
+                }
+
+            else:
+                native_id = item.get("id")
+                event_time = item.get("createdDateTime")
+                details = {
+                    "title": item.get("title"),
+                    "severity": item.get("severity"),
+                    "status": item.get("status"),
+                    "category": item.get("category"),
+                }
+
+            if (
+                not isinstance(native_id, str)
+                or not native_id.strip()
+                or not isinstance(event_time, str)
+            ):
+                raise ValueError("Missing native evidence identity")
+
+            timestamp = datetime.fromisoformat(
+                event_time.replace("Z", "+00:00")
+            )
+
+            if timestamp.utcoffset() is None:
+                raise ValueError("Evidence timestamp requires timezone")
+
+            if not start <= timestamp < end:
+                raise ValueError("Evidence outside authorized time range")
+
+            import json
+
+            records.append(
+                QualifiedEvidenceRecord(
+                    source_system=source_system,
+                    source_event_id=native_id,
+                    event_type=event_type,
+                    event_time=timestamp,
+                    ingested_at=acquired,
+                    case_id=case_id,
+                    mode="live",
+                    details=json.dumps(
+                        details,
+                        ensure_ascii=False,
+                        allow_nan=False,
+                    ),
+                    provenance=EvidenceProvenance(
+                        source_namespace=namespace,
+                        adapter_id=f"microsoft.{capability}.v1",
+                        acquisition_kind="live_query",
+                        acquired_at=acquired,
+                    ),
+                )
+            )
+
+        batch = (
+            QualifiedEvidenceBatch(
+                contract_version="3.0",
+                case_id=case_id,
+                mode="live",
+                records=tuple(records),
+            )
+            if records else None
+        )
+
+        # Apply security admission before releasing evidence
+        # to MCP, LangGraph or any durable investigation state.
+        if batch is not None:
+            from llm_client import _protect_alert_data
+            from prompt_injection_gate import inspect_prompt_injection
+
+            serialized = batch.model_dump(mode="json")
+
+            if _protect_alert_data(serialized) != serialized:
+                raise PermissionError("Sensitive evidence admission denied")
+
+            import json
+
+            security_check = inspect_prompt_injection({
+                "events": [
+                    {
+                        "event_id": record.evidence_id,
+                        "details": json.dumps(
+                            record.model_dump(mode="json"),
+                            ensure_ascii=False,
+                            allow_nan=False,
+                        ),
+                    }
+                    for record in batch.records
+                ]
+            })
+
+            if security_check["blocked"]:
+                raise PermissionError("Unsafe evidence admission denied")
+
+        return {
+            "capability": capability,
+            "qualified_evidence": (
+                batch.model_dump(mode="json")
+                if batch else None
+            ),
+            "record_count": len(records),
+            "truncated": result["truncated"],
+            "action_executed": False,
+        }

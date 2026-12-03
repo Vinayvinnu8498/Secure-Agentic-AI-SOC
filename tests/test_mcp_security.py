@@ -18,12 +18,9 @@ def test_mcp_tool_discovery():
             }
 
             # Reject missing or unexpected tools.
-            assert len(result.tools) == 2
+            assert len(result.tools) == 3
 
-            assert set(tools) == {
-                "lookup_simulated_alert",
-                "lookup_evidence_category",
-            }
+            assert set(tools) == {'lookup_evidence_category', 'lookup_microsoft_evidence', 'lookup_simulated_alert'}
 
             # Validate each tool's exposed input schema.
             expected_inputs = {

@@ -92,15 +92,12 @@ async def execute_mcp_request(
             tools = await client.list_tools()
 
             # Preserve exact approved tool inventory.
-            assert len(tools.tools) == 2
+            assert len(tools.tools) == 3
 
             assert {
                 tool.name
                 for tool in tools.tools
-            } == {
-                "lookup_simulated_alert",
-                "lookup_evidence_category",
-            }
+            } == {'lookup_evidence_category', 'lookup_microsoft_evidence', 'lookup_simulated_alert'}
 
             return await client.call_tool(
                 tool_name,

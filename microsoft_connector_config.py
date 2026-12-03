@@ -1,0 +1,78 @@
+
+from dataclasses import dataclass
+from uuid import UUID
+import os
+
+
+SUPPORTED_CAPABILITIES = frozenset({
+    "entra_signins",
+    "sentinel_signins",
+    "defender_alerts",
+})
+
+
+@dataclass(frozen=True)
+class MicrosoftConnectorConfig:
+    tenant_id: str
+    workspace_id: str | None
+    capabilities: frozenset[str]
+
+    def __post_init__(self):
+        object.__setattr__(
+            self, "tenant_id", str(UUID(self.tenant_id))
+        )
+
+        if self.workspace_id is not None:
+            object.__setattr__(
+                self,
+                "workspace_id",
+                str(UUID(self.workspace_id)),
+            )
+
+        if not isinstance(self.capabilities, frozenset):
+            raise ValueError("Immutable capability configuration required")
+
+        if not self.capabilities <= SUPPORTED_CAPABILITIES:
+            raise ValueError("Unsupported Microsoft capability")
+
+        if (
+            "sentinel_signins" in self.capabilities
+            and not self.workspace_id
+        ):
+            raise ValueError("Sentinel workspace required")
+
+    @classmethod
+    def from_environment(cls):
+        enabled = os.environ.get(
+            "SOC_MICROSOFT_CONNECTORS_ENABLED", "false"
+        ).lower()
+
+        if enabled == "false":
+            return None
+
+        if enabled != "true":
+            raise ValueError("Invalid connector enablement setting")
+
+        tenant = os.environ.get("SOC_MICROSOFT_TENANT_ID")
+
+        if not tenant:
+            raise ValueError("Approved Microsoft tenant required")
+
+        workspace = os.environ.get("SOC_SENTINEL_WORKSPACE_ID")
+
+        capabilities = frozenset(
+            item.strip()
+            for item in os.environ.get(
+                "SOC_MICROSOFT_CAPABILITIES", ""
+            ).split(",")
+            if item.strip()
+        )
+
+        if not capabilities:
+            raise ValueError("No approved capabilities configured")
+
+        return cls(
+            tenant_id=tenant,
+            workspace_id=workspace,
+            capabilities=capabilities,
+        )
