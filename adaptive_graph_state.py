@@ -27,6 +27,7 @@ class AdaptiveGraphState(TypedDict, total=False):
     decisions: list[dict]
     observations: list[dict]
     qualified_evidence_batches: list[dict]
+    correlation: dict
 
     stop_reason: str | None
 
@@ -41,6 +42,7 @@ def validate_decision_trace(trace, capability):
     from investigation_priority import (
         PRIORITY_POLICY_VERSION,
         SIGNAL_PRIORITIES,
+        CORRELATION_PRIORITIES,
     )
 
     expected_fields = {
@@ -58,8 +60,15 @@ def validate_decision_trace(trace, capability):
     ):
         raise ValueError("Invalid decision trace structure")
 
-    if trace["policy_version"] != PRIORITY_POLICY_VERSION:
+    version = trace["policy_version"]
+
+    if version not in ("1.0", PRIORITY_POLICY_VERSION):
         raise ValueError("Unsupported priority policy version")
+
+    weights_by_signal = dict(SIGNAL_PRIORITIES)
+
+    if version == "1.1":
+        weights_by_signal.update(CORRELATION_PRIORITIES)
 
     score = trace["priority_score"]
     count = trace["candidate_count"]
@@ -88,7 +97,7 @@ def validate_decision_trace(trace, capability):
 
     for signal in signals:
 
-        weight = SIGNAL_PRIORITIES.get(
+        weight = weights_by_signal.get(
             signal, {}
         ).get(capability, 0)
 
@@ -220,6 +229,29 @@ def validate_adaptive_checkpoint(
             pending_trace,
             pending["capability"],
         )
+
+
+    # Recompute derived findings from admitted evidence.
+    # Persisted correlation must not introduce unsupported
+    # evidence relationships or altered conclusions.
+
+    if "correlation" in state:
+
+        from investigation_correlation import (
+            correlate_identity_and_alerts,
+        )
+
+        expected_correlation = (
+            correlate_identity_and_alerts(
+                state["qualified_evidence_batches"],
+                investigation_id=investigation_id,
+            )
+        )
+
+        if state["correlation"] != expected_correlation:
+            raise ValueError(
+                "Checkpoint correlation reconciliation failed"
+            )
 
     stop_reason = state.get("stop_reason")
 

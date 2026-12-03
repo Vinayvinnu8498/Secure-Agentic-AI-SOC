@@ -1,5 +1,10 @@
 from investigation_priority import select_traced_decision
 
+from investigation_correlation import (
+    correlate_identity_and_alerts,
+)
+
+
 import asyncio
 from typing import TypedDict
 
@@ -318,6 +323,10 @@ async def retrieval_node(
         "decisions": decisions,
         "observations": observations,
         "qualified_evidence_batches": batches,
+        "correlation": correlate_identity_and_alerts(
+            batches,
+            investigation_id=context["thread_id"],
+        ),
         "selected_decision": None,
         "selected_decision_trace": None,
         "selected_binding": None,

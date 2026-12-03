@@ -307,3 +307,10 @@ SOC-Evaluation-Evidence/Adaptive-Reasoning/20261203T200250Z/results.json
 - No autonomous security response actions are permitted.
 
 Next milestone: P5.4 ? Entity and temporal correlation.
+
+## P5.4 final local acceptance
+
+The correlation review API is owner-authorized, returns provisional derived findings, and reconciles possible exact-sequence mirrors for display without merging provider counts or deleting evidence. The existing persistent correlation contract and planning policy are unchanged. Local acceptance uses simulated Microsoft responses and controlled planning; live provider equivalence, key lifecycle, cryptographic checkpoint integrity, multi-worker isolation and analyst UI remain unverified. Read access uses existing ownership controls, not a new live retrieval grant. API access audit events are not added by this package.
+
+- focused: 186 passed, 1 skipped in 22.88s
+- full: 1006 passed, 1 skipped in 48.69s

@@ -33,6 +33,20 @@ SIGNAL_PRIORITIES = {
 }
 
 
+
+CORRELATION_PRIORITIES = {
+    "failed_signins_followed_by_success": {
+        "endpoint_alerts": 30,
+        "privilege_activity": 30,
+        "network_activity": 20,
+    },
+    "related_defender_alert": {
+        "privilege_activity": 20,
+        "network_activity": 20,
+    },
+}
+
+
 def priority_scores(assessments, choices):
 
     observed_signals = set()
@@ -51,6 +65,16 @@ def priority_scores(assessments, choices):
             ):
                 observed_signals.add(signal)
 
+    observed_correlations = {
+        signal
+        for assessment in assessments
+        for signal, value in assessment.get(
+            "correlation_signals", {}
+        ).items()
+        if signal in CORRELATION_PRIORITIES
+        and value is True
+    }
+
     scores = []
 
     for choice in choices:
@@ -60,6 +84,13 @@ def priority_scores(assessments, choices):
         score = sum(
             SIGNAL_PRIORITIES[signal].get(capability, 0)
             for signal in sorted(observed_signals)
+        )
+
+        score += sum(
+            CORRELATION_PRIORITIES[signal].get(
+                capability, 0
+            )
+            for signal in sorted(observed_correlations)
         )
 
         scores.append(score)
@@ -129,7 +160,7 @@ def select_prioritized_decision(
     return eligible_indexes[selected]
 
 
-PRIORITY_POLICY_VERSION = "1.0"
+PRIORITY_POLICY_VERSION = "1.1"
 
 
 def select_traced_decision(
@@ -179,6 +210,21 @@ def select_traced_decision(
                 type(count) is int
                 and count > 0
                 and SIGNAL_PRIORITIES.get(
+                    signal, {}
+                ).get(capability, 0) > 0
+            ):
+                supporting_signals.add(signal)
+
+
+    for assessment in assessments:
+
+        for signal, value in assessment.get(
+            "correlation_signals", {}
+        ).items():
+
+            if (
+                value is True
+                and CORRELATION_PRIORITIES.get(
                     signal, {}
                 ).get(capability, 0) > 0
             ):

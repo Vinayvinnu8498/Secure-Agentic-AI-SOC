@@ -1478,6 +1478,67 @@ class AdaptiveInvestigationRequest(AcquisitionBaseModel):
     end: AcquisitionDateTime
 
 
+@app.get("/alerts/agent/investigations/{thread_id}/correlation")
+def get_adaptive_correlation(
+    thread_id: str,
+    response: Response,
+    investigator: ReviewerContext = Depends(require_investigator),
+):
+    """Return completed provisional findings to the existing case owner only."""
+    from adaptive_runtime import require_authorized_owner
+    from adaptive_graph import build_adaptive_graph
+    from adaptive_graph_state import validate_adaptive_checkpoint
+    from correlation_review import build_correlation_review
+    from persistent_state import create_checkpointer, state_database_path
+
+    headers = {"Cache-Control": "no-store, private"}
+    response.headers.update(headers)
+
+    def unavailable(status, detail):
+        return HTTPException(status_code=status, detail=detail, headers=headers)
+
+    try:
+        require_authorized_owner(investigator, thread_id)
+    except PermissionError:
+        raise unavailable(404, "Investigation unavailable") from None
+    except Exception:
+        raise unavailable(503, "Investigation unavailable") from None
+
+    if not claim_acquisition(thread_id):
+        raise unavailable(409, "Investigation already in progress")
+
+    saver = None
+    try:
+        database = state_database_path().with_name("adaptive_investigations.sqlite3")
+        if not database.is_file():
+            raise unavailable(404, "Investigation unavailable")
+        saver = create_checkpointer(database)
+        graph = build_adaptive_graph(checkpointer=saver)
+        snapshot = graph.get_state({"configurable": {"thread_id": thread_id}})
+        state = snapshot.values or {}
+        if not state:
+            raise unavailable(404, "Investigation unavailable")
+        if snapshot.next or not state.get("stop_reason") or "correlation" not in state:
+            raise unavailable(409, "Correlation findings not available")
+        validate_adaptive_checkpoint(state, investigation_id=thread_id)
+        review = build_correlation_review(state["qualified_evidence_batches"], investigation_id=thread_id)
+        if review["correlation"] != state["correlation"]:
+            raise ValueError("Correlation consistency check failed")
+        # No raw provider records, model prompts, credentials, or checkpoint state.
+        return {"thread_id": thread_id, "stop_reason": state["stop_reason"],
+                "evidence_record_count": state["progress"]["record_count"], **review}
+    except HTTPException:
+        raise
+    except Exception:
+        raise unavailable(503, "Correlation findings unavailable") from None
+    finally:
+        try:
+            if saver is not None:
+                saver.conn.close()
+        finally:
+            release_acquisition(thread_id)
+
+
 @app.post("/alerts/agent/investigations/{thread_id}/adaptive")
 async def execute_adaptive_investigation(
     thread_id: str,

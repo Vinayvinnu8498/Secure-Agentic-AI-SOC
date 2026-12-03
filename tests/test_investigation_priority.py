@@ -347,3 +347,162 @@ def test_valid_ollama_decision_trace(single):
         "ollama_single_option"
         if single else "ollama_tiebreak"
     )
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_correlation_driven_priority(reverse):
+
+    from investigation_priority import select_traced_decision
+    from adaptive_graph_state import validate_decision_trace
+
+    capabilities = [
+        "email_activity",
+        "endpoint_alerts",
+        "identity_signins",
+    ]
+
+    if reverse:
+        capabilities.reverse()
+
+    inventory = choices(*capabilities)
+
+    evidence = [{
+        "security_signals": {
+            "signal_counts": {},
+        },
+        "correlation_signals": {
+            "failed_signins_followed_by_success": True,
+            "compromise_established": False,
+        },
+    }]
+
+    def forbidden_model(*args):
+        pytest.fail("Unique priority must bypass model")
+
+    selected, trace = select_traced_decision(
+        forbidden_model,
+        [],
+        evidence,
+        inventory,
+    )
+
+    assert inventory[selected]["capability"] == "endpoint_alerts"
+    assert trace["decision_source"] == "deterministic_priority"
+    assert trace["priority_score"] == 30
+    assert trace["policy_version"] == "1.1"
+
+    assert trace["supporting_signals"] == [
+        "failed_signins_followed_by_success"
+    ]
+
+    validate_decision_trace(
+        trace,
+        "endpoint_alerts",
+    )
+
+
+def test_correlation_cannot_expand_authorization():
+
+    inventory = choices(
+        "identity_signins",
+        "email_activity",
+    )
+
+    evidence = [{
+        "correlation_signals": {
+            "failed_signins_followed_by_success": True,
+            "related_defender_alert": True,
+        },
+    }]
+
+    assert priority_scores(
+        evidence, inventory
+    ) == [0, 0]
+
+
+@pytest.mark.parametrize("value", [1, "true", None, False])
+def test_invalid_correlation_signal_ignored(value):
+
+    evidence = [{
+        "correlation_signals": {
+            "failed_signins_followed_by_success": value,
+        },
+    }]
+
+    assert priority_scores(
+        evidence,
+        choices("endpoint_alerts", "identity_signins"),
+    ) == [0, 0]
+
+
+def test_repeated_correlation_summary_not_amplified():
+
+    evidence = [{
+        "correlation_signals": {
+            "failed_signins_followed_by_success": True,
+        },
+    }]
+
+    inventory = choices(
+        "endpoint_alerts",
+        "identity_signins",
+    )
+
+    assert priority_scores(
+        evidence * 10,
+        inventory,
+    ) == [30, 0]
+
+
+def test_historical_priority_trace_compatibility(
+    deterministic_trace,
+):
+
+    from adaptive_graph_state import validate_decision_trace
+
+    legacy = {
+        **deterministic_trace,
+        "policy_version": "1.0",
+    }
+
+    validate_decision_trace(
+        legacy,
+        "identity_signins",
+    )
+
+
+def test_legacy_trace_rejects_new_correlation_signal():
+
+    from adaptive_graph_state import validate_decision_trace
+
+    trace = {
+        "decision_source": "deterministic_priority",
+        "priority_score": 30,
+        "supporting_signals": [
+            "failed_signins_followed_by_success",
+        ],
+        "candidate_count": 2,
+        "highest_priority_candidate_count": 1,
+        "policy_version": "1.0",
+    }
+
+    with pytest.raises(ValueError):
+
+        validate_decision_trace(
+            trace,
+            "endpoint_alerts",
+        )
+
+
+def test_unconfirmed_compromise_cannot_influence_priority():
+
+    evidence = [{
+        "correlation_signals": {
+            "compromise_established": True,
+            "causation_established": True,
+        },
+    }]
+
+    assert priority_scores(
+        evidence,
+        choices("endpoint_alerts", "identity_signins"),
+    ) == [0, 0]

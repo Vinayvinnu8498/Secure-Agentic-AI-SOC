@@ -1,5 +1,10 @@
 from investigation_priority import select_traced_decision
 
+from investigation_correlation import (
+    correlate_identity_and_alerts,
+)
+
+
 import asyncio
 
 from adaptive_investigation import (
@@ -112,8 +117,22 @@ def model_assessments(
 
         summary = summarize_security_signals(signals)
 
+        from investigation_correlation import (
+            summarize_correlation_for_planner,
+        )
+
+        correlation = correlate_identity_and_alerts(
+            batches,
+            investigation_id=investigation_id,
+        )
+
+        correlation_summary = (
+            summarize_correlation_for_planner(correlation)
+        )
+
         for assessment in assessments:
             assessment["security_signals"] = summary
+            assessment["correlation_signals"] = correlation_summary
 
     return assessments
 
@@ -314,6 +333,10 @@ async def run_adaptive_investigation(
             plan, observations
         ),
         "qualified_evidence_batches": batches,
+        "correlation": correlate_identity_and_alerts(
+            batches,
+            investigation_id=thread_id,
+        ),
         "stop_reason": stop_reason.value,
         "requires_human_review": True,
         "conclusion_established": False,

@@ -94,7 +94,15 @@ def validate_microsoft_response(
     if capability == "sentinel_signins":
         namespace += "." + UUID(config.workspace_id).hex
 
+    from microsoft_entities import validate_entity_details
+
     for record in batch.records:
+
+        validate_entity_details(
+            record.details,
+            capability,
+        )
+
         provenance = record.provenance
 
         if (

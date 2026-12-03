@@ -1404,6 +1404,7 @@ def test_actual_ollama_multisource_investigation(
     "multisource",
     "invalid_decision",
     "grant_revoked",
+    "correlated_incident",
 ])
 def test_persistent_adaptive_graph(
     environment, monkeypatch, tmp_path, scenario
@@ -1464,7 +1465,88 @@ def test_persistent_adaptive_graph(
         audit_log.write_audit_event,
     )
 
+    def correlated_provider_handler(request):
+
+        if request.url.path.endswith("/auditLogs/signIns"):
+
+            provider_calls.append("entra_signins")
+
+            records = []
+
+            for index in range(5):
+
+                records.append({
+                    "id": f"correlated-failure-{index}",
+                    "createdDateTime": (
+                        START + timedelta(
+                            hours=2,
+                            minutes=index,
+                        )
+                    ).isoformat(),
+                    "userPrincipalName":
+                        "analyst@example.test",
+                    "ipAddress": "192.0.2.45",
+                    "status": {"errorCode": 50126},
+                })
+
+            records.append({
+                "id": "correlated-success-001",
+                "createdDateTime": (
+                    START + timedelta(
+                        hours=2,
+                        minutes=8,
+                    )
+                ).isoformat(),
+                "userPrincipalName":
+                    "analyst@example.test",
+                "ipAddress": "192.0.2.45",
+                "status": {"errorCode": 0},
+            })
+
+            return httpx.Response(
+                200,
+                json={"value": records},
+            )
+
+        if request.url.path.endswith("/security/alerts_v2"):
+
+            provider_calls.append("defender_alerts")
+
+            return httpx.Response(
+                200,
+                json={
+                    "value": [{
+                        "id": "correlated-alert-001",
+                        "createdDateTime": (
+                            START + timedelta(
+                                hours=2,
+                                minutes=12,
+                            )
+                        ).isoformat(),
+                        "title": "Suspicious activity",
+                        "severity": "high",
+                        "status": "new",
+                        "category": "Execution",
+                        "evidence": [{
+                            "@odata.type":
+                                "#microsoft.graph.security.userEvidence",
+                            "userAccount": {
+                                "userPrincipalName":
+                                    "ANALYST@example.test",
+                            },
+                        }],
+                    }]
+                },
+            )
+
+        raise AssertionError("Unexpected provider request")
+
+
     def provider_handler(request):
+
+        if scenario == "correlated_incident":
+            return correlated_provider_handler(request)
+
 
         if request.url.path.endswith("/auditLogs/signIns"):
             provider_calls.append("entra_signins")
@@ -1639,7 +1721,7 @@ def test_persistent_adaptive_graph(
         plan=plan,
     )
 
-    database = tmp_path / "adaptive_graph.sqlite3"
+    database = tmp_path / ("adaptive_investigations.sqlite3" if scenario == "correlated_incident" else "adaptive_graph.sqlite3")
 
     saver = create_checkpointer(database)
 
@@ -1683,6 +1765,216 @@ def test_persistent_adaptive_graph(
         assert result["requires_human_review"] is True
         assert result["conclusion_established"] is False
 
+        if scenario == "correlated_incident":
+
+            assert provider_calls == [
+                "entra_signins",
+                "defender_alerts",
+            ]
+
+
+            first_summary = planner_calls[0]["assessments"][0][
+                "correlation_signals"
+            ]
+
+            assert first_summary[
+                "failed_signins_followed_by_success"
+            ] is False
+
+            second_summary = planner_calls[1]["assessments"][0][
+                "correlation_signals"
+            ]
+
+            assert second_summary[
+                "failed_signins_followed_by_success"
+            ] is True
+
+            assert second_summary[
+                "same_ip_authentication_sequence"
+            ] is True
+
+            assert second_summary[
+                "related_defender_alert"
+            ] is False
+
+            assert second_summary[
+                "compromise_established"
+            ] is False
+
+            serialized_planner = json.dumps(planner_calls)
+
+            for forbidden in (
+                "ENT1-account-",
+                "ENT1-ip_address-",
+                "analyst@example.test",
+                "192.0.2.45",
+                "correlated-failure-0",
+                "correlated-success-001",
+            ):
+                assert forbidden not in serialized_planner
+
+            print("Correlation-aware planner feedback: PASS")
+            print("Planner entity privacy: PASS")
+
+            assert result["progress"]["record_count"] == 7
+            assert result["progress"]["retrieval_count"] == 2
+
+            correlation = result["correlation"]
+
+            authentication = correlation[
+                "authentication"
+            ]["findings"]
+
+            relationships = correlation[
+                "cross_source_relationships"
+            ]
+
+            assert len(authentication) == 1
+            assert authentication[0]["failure_count"] == 5
+            assert authentication[0]["window_seconds"] == 480
+
+            assert len(relationships) == 1
+
+            relationship = relationships[0]
+
+            assert relationship["elapsed_seconds"] == 240
+            assert relationship["alert_severity"] == "high"
+
+            assert len(
+                relationship["authentication_evidence_ids"]
+            ) == 6
+
+            assert relationship["compromise_established"] is False
+            assert relationship["causation_established"] is False
+            assert relationship["requires_human_review"] is True
+
+            assert result["action_executed"] is False
+
+            validate_adaptive_checkpoint(
+                result,
+                investigation_id=env["thread_id"],
+            )
+
+            # Verify the actual durable SQLite checkpoint.
+
+            checkpoint = saver.get_tuple(graph_config)
+
+            assert checkpoint is not None
+
+            values = checkpoint.checkpoint["channel_values"]
+
+            assert values["correlation"] == correlation
+
+            assert len(
+                values["qualified_evidence_batches"]
+            ) == 2
+
+            serialized = json.dumps(values)
+
+            for forbidden in (
+                "analyst@example.test",
+                "ANALYST@example.test",
+                "192.0.2.45",
+                "fixture-secret",
+                "fixture-token",
+            ):
+                assert forbidden not in serialized
+
+            # Reject fabricated correlation conclusions.
+
+            import copy
+
+            altered = copy.deepcopy(values)
+
+            altered["correlation"][
+                "cross_source_relationships"
+            ][0]["compromise_established"] = True
+
+            with pytest.raises(
+                ValueError,
+                match="correlation reconciliation failed",
+            ):
+                validate_adaptive_checkpoint(
+                    altered,
+                    investigation_id=env["thread_id"],
+                )
+
+
+            # P5.4 final: real authenticated read of this durable checkpoint.
+            import secrets
+            import time
+            import jwt
+            from fastapi.testclient import TestClient
+            from auth import JWT_ISSUER, JWT_AUDIENCE, JWT_ALGORITHM
+            import main
+            import persistent_state
+
+            secret = secrets.token_hex(32)
+            monkeypatch.setenv("SOC_JWT_SECRET", secret)
+            now = int(time.time())
+
+            def review_headers(user, role="security_analyst"):
+                token = jwt.encode({"sub": user, "role": role,
+                    "iss": JWT_ISSUER, "aud": JWT_AUDIENCE,
+                    "iat": now, "nbf": now, "exp": now + 300},
+                    secret, algorithm=JWT_ALGORITHM)
+                return {"Authorization": "Bearer " + token}
+
+            url = f"/alerts/agent/investigations/{env['thread_id']}/correlation"
+            client = TestClient(main.app)
+            owner_headers = review_headers(ACTOR.user_id)
+
+            # Unauthorized users must never open the checkpoint database.
+            def forbidden_open(*args, **kwargs):
+                pytest.fail("Unauthorized access reached checkpoint database")
+
+            with monkeypatch.context() as blocked:
+                blocked.setattr(persistent_state, "create_checkpointer", forbidden_open)
+                assert client.get(url).status_code in (401, 403)
+                assert client.get(url, headers=review_headers("other-analyst")).status_code == 404
+                assert client.get(url, headers=review_headers(ACTOR.user_id, "soc_viewer")).status_code == 403
+                assert client.get(url.replace(env["thread_id"], "bad-id"), headers=owner_headers).status_code == 404
+
+            response = client.get(url, headers=owner_headers)
+            assert response.status_code == 200, response.text
+            assert "no-store" in response.headers["Cache-Control"]
+            body = response.json()
+            assert body["evidence_record_count"] == 7
+            assert body["correlation"] == correlation
+            assert body["analysis_status"] == "unverified"
+            assert body["requires_human_review"] is True
+            assert body["action_executed"] is False
+            assert "qualified_evidence_batches" not in body
+            for forbidden in ("analyst@example.test", "192.0.2.45", "fixture-secret", "fixture-token"):
+                assert forbidden not in response.text
+
+            # Exercise endpoint rejection of inconsistent and unfinished states.
+            from types import SimpleNamespace
+            import adaptive_graph as adaptive_module
+            with monkeypatch.context() as bad:
+                bad.setattr(adaptive_module, "build_adaptive_graph", lambda **kw: SimpleNamespace(
+                    get_state=lambda config: SimpleNamespace(values=altered, next=())))
+                assert client.get(url, headers=owner_headers).status_code == 503
+                bad.setattr(adaptive_module, "build_adaptive_graph", lambda **kw: SimpleNamespace(
+                    get_state=lambda config: SimpleNamespace(values=values, next=("retrieve",))))
+                assert client.get(url, headers=owner_headers).status_code == 409
+
+            # Stored results remain readable with acquisition disabled; no provider call.
+            monkeypatch.setenv("SOC_MICROSOFT_CONNECTORS_ENABLED", "false")
+            assert client.get(url, headers=owner_headers).status_code == 200
+            assert provider_calls == ["entra_signins", "defender_alerts"]
+            client.close()
+            print("Protected correlation API, durable read, privacy and fail-closed acceptance: PASS")
+
+            print("Seven qualified evidence records: PASS")
+            print("Authentication sequence correlation: PASS")
+            print("Identity-to-Defender relationship: PASS")
+            print("Persistent correlation reconciliation: PASS")
+            print("Raw entity privacy protection: PASS")
+            print("Fabricated conclusion rejection: PASS")
+
+            return
+
         if scenario == "multisource":
 
             assert result["stop_reason"] == "budget_exhausted"
@@ -1710,8 +2002,8 @@ def test_persistent_adaptive_graph(
             assert traces[0]["decision_source"] == "ollama_tiebreak"
             assert traces[1]["decision_source"] == "ollama_single_option"
 
-            assert traces[0]["policy_version"] == "1.0"
-            assert traces[1]["policy_version"] == "1.0"
+            assert traces[0]["policy_version"] == "1.1"
+            assert traces[1]["policy_version"] == "1.1"
 
             assert result.get("selected_decision_trace") is None
 
@@ -1987,7 +2279,7 @@ def test_protected_adaptive_runtime(
                 "ollama_single_option"
             )
 
-            assert pending_trace["policy_version"] == "1.0"
+            assert pending_trace["policy_version"] == "1.1"
 
             from adaptive_graph_state import (
                 validate_adaptive_checkpoint,
@@ -2338,3 +2630,13 @@ def test_adaptive_investigation_api(
     main.release_acquisition(env["thread_id"])
 
     print(f"Adaptive API {scenario}: PASS")
+
+@pytest.fixture(autouse=True)
+def correlation_test_key(monkeypatch):
+
+    import secrets
+
+    monkeypatch.setenv(
+        "SOC_CORRELATION_KEY",
+        secrets.token_hex(32),
+    )

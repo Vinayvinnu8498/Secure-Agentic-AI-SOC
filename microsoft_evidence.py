@@ -11,6 +11,18 @@ from safe_evidence import (
 
 from microsoft_connectors import MicrosoftEvidenceConnector
 
+from microsoft_entities import (
+    extract_defender_entities,
+    validate_entity_details,
+)
+
+
+from correlation_identity import (
+    EntityType,
+    load_correlation_identity,
+)
+
+
 
 CAPABILITIES = {
     "entra_signins": (
@@ -96,13 +108,38 @@ class AuthorizedMicrosoftEvidence:
 
         records = []
 
+        correlation = (
+            load_correlation_identity()
+            if result["records"]
+            else None
+        )
+
+        def entity_reference(entity_type, value):
+
+            if correlation is None:
+                return None
+
+            return correlation.derive(
+                tenant_id=self.tenant_id,
+                case_id=case_id,
+                entity_type=entity_type,
+                value=value,
+            )
+
+
         for item in result["records"]:
             if capability == "entra_signins":
                 native_id = item.get("id")
                 event_time = item.get("createdDateTime")
                 details = {
-                    "account": item.get("userPrincipalName"),
-                    "ip_address": item.get("ipAddress"),
+                    "account_entity": entity_reference(
+                        EntityType.ACCOUNT,
+                        item.get("userPrincipalName"),
+                    ),
+                    "ip_entity": entity_reference(
+                        EntityType.IP_ADDRESS,
+                        item.get("ipAddress"),
+                    ),
                     "status": item.get("status"),
                 }
 
@@ -110,8 +147,14 @@ class AuthorizedMicrosoftEvidence:
                 native_id = item.get("Id")
                 event_time = item.get("TimeGenerated")
                 details = {
-                    "account": item.get("UserPrincipalName"),
-                    "ip_address": item.get("IPAddress"),
+                    "account_entity": entity_reference(
+                        EntityType.ACCOUNT,
+                        item.get("UserPrincipalName"),
+                    ),
+                    "ip_entity": entity_reference(
+                        EntityType.IP_ADDRESS,
+                        item.get("IPAddress"),
+                    ),
                     "result_type": item.get("ResultType"),
                 }
 
@@ -123,6 +166,12 @@ class AuthorizedMicrosoftEvidence:
                     "severity": item.get("severity"),
                     "status": item.get("status"),
                     "category": item.get("category"),
+                    "entities": extract_defender_entities(
+                        item,
+                        correlation=correlation,
+                        tenant_id=self.tenant_id,
+                        case_id=case_id,
+                    ),
                 }
 
             if (
@@ -143,6 +192,15 @@ class AuthorizedMicrosoftEvidence:
                 raise ValueError("Evidence outside authorized time range")
 
             import json
+
+            validate_entity_details(
+                json.dumps(
+                    details,
+                    ensure_ascii=False,
+                    allow_nan=False,
+                ),
+                capability,
+            )
 
             records.append(
                 QualifiedEvidenceRecord(

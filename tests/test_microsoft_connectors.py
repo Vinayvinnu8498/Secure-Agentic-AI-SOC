@@ -231,3 +231,13 @@ def test_empty_provider_response():
     assert result["record_count"] == 0
     assert result["qualified_evidence"] is None
     assert result["action_executed"] is False
+
+@pytest.fixture(autouse=True)
+def correlation_test_key(monkeypatch):
+
+    import secrets
+
+    monkeypatch.setenv(
+        "SOC_CORRELATION_KEY",
+        secrets.token_hex(32),
+    )

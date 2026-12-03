@@ -207,3 +207,10 @@ Raw telemetry is excluded from signal summaries.
 Aggregate observations do not establish compromise or causation.
 Interrupted runs cannot automatically restart.
 Human review remains mandatory.
+
+## P5.4 final local acceptance
+
+The correlation review API is owner-authorized, returns provisional derived findings, and reconciles possible exact-sequence mirrors for display without merging provider counts or deleting evidence. The existing persistent correlation contract and planning policy are unchanged. Local acceptance uses simulated Microsoft responses and controlled planning; live provider equivalence, key lifecycle, cryptographic checkpoint integrity, multi-worker isolation and analyst UI remain unverified. Read access uses existing ownership controls, not a new live retrieval grant. API access audit events are not added by this package.
+
+- focused: 186 passed, 1 skipped in 22.88s
+- full: 1006 passed, 1 skipped in 48.69s
