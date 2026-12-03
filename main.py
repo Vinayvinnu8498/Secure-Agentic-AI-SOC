@@ -1262,3 +1262,195 @@ def list_visible_lab_remediation_events(
         return {"proposal_id": proposal_id, "events": service.get_events(proposal_id)}
     except (PermissionError, LabConflict, ValueError) as exc:
         raise _lab_error(exc) from exc
+
+
+
+# --------------------------------------------------
+# P5.2: Authorized Microsoft Evidence Acquisition
+# --------------------------------------------------
+
+from datetime import datetime as AcquisitionDateTime
+from typing import Literal as AcquisitionLiteral
+
+from pydantic import (
+    BaseModel as AcquisitionBaseModel,
+    ConfigDict as AcquisitionConfigDict,
+    Field as AcquisitionField,
+)
+
+
+
+from threading import Lock as AcquisitionLock
+
+_ACQUISITION_ACTIVE_THREADS = set()
+_ACQUISITION_REGISTRY_LOCK = AcquisitionLock()
+
+
+def claim_acquisition(thread_id: str) -> bool:
+    with _ACQUISITION_REGISTRY_LOCK:
+        if thread_id in _ACQUISITION_ACTIVE_THREADS:
+            return False
+
+        _ACQUISITION_ACTIVE_THREADS.add(thread_id)
+        return True
+
+
+def release_acquisition(thread_id: str) -> None:
+    with _ACQUISITION_REGISTRY_LOCK:
+        _ACQUISITION_ACTIVE_THREADS.discard(thread_id)
+
+
+class MicrosoftAcquisitionRequest(AcquisitionBaseModel):
+    model_config = AcquisitionConfigDict(extra="forbid")
+
+    capability: AcquisitionLiteral[
+        "entra_signins",
+        "sentinel_signins",
+        "defender_alerts",
+    ]
+
+    start: AcquisitionDateTime
+    end: AcquisitionDateTime
+
+    limit: int = AcquisitionField(
+        default=50,
+        ge=1,
+        le=100,
+        strict=True,
+    )
+
+
+@app.post("/alerts/agent/investigations/{thread_id}/acquire")
+async def acquire_microsoft_investigation_evidence(
+    thread_id: str,
+    request: MicrosoftAcquisitionRequest,
+    response: Response,
+    investigator: ReviewerContext = Depends(require_investigator),
+):
+    from fastapi import HTTPException
+
+    from persistent_state import (
+        create_checkpointer,
+        state_database_path,
+    )
+
+    from microsoft_acquisition_graph import (
+        build_microsoft_acquisition_graph,
+        run_authorized_acquisition,
+    )
+
+    from microsoft_connector_config import (
+        MicrosoftConnectorConfig,
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    # Reject unauthorized callers before opening
+    # the acquisition checkpoint database.
+    if INVESTIGATION_OWNERS.get(thread_id) != investigator.user_id:
+        raise HTTPException(
+            status_code=404,
+            detail="Investigation unavailable",
+        )
+
+    try:
+        config = MicrosoftConnectorConfig.from_environment()
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Evidence acquisition unavailable",
+        ) from None
+
+    if config is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Evidence acquisition disabled",
+        )
+
+    if request.capability not in config.capabilities:
+        raise HTTPException(
+            status_code=403,
+            detail="Evidence capability unavailable",
+        )
+
+    if (
+        request.start.utcoffset() is None
+        or request.end.utcoffset() is None
+        or request.start >= request.end
+        or (
+            request.end - request.start
+        ).total_seconds() > 86400
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid evidence acquisition window",
+        )
+
+    if not claim_acquisition(thread_id):
+        raise HTTPException(
+            status_code=409,
+            detail="Investigation acquisition already in progress",
+        )
+
+    saver = None
+
+    try:
+        database = state_database_path().with_name(
+            "microsoft_acquisitions.sqlite3"
+        )
+
+        saver = create_checkpointer(database)
+
+        graph = build_microsoft_acquisition_graph(
+            checkpointer=saver
+        )
+
+        result = await run_authorized_acquisition(
+            graph,
+            actor=investigator,
+            thread_id=thread_id,
+            capability=request.capability,
+            start=request.start,
+            end=request.end,
+            limit=request.limit,
+        )
+
+    except PermissionError:
+        raise HTTPException(
+            status_code=403,
+            detail="Evidence acquisition denied",
+        ) from None
+
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail="Evidence acquisition unavailable",
+        ) from None
+
+    finally:
+        try:
+            if saver is not None:
+                saver.conn.close()
+        finally:
+            release_acquisition(thread_id)
+
+    if result.get("acquisition_status") == "rejected":
+        raise HTTPException(
+            status_code=403,
+            detail="Evidence acquisition rejected",
+        )
+
+    # Return acquisition metadata only.
+    # Evidence remains in the protected checkpoint store.
+    return {
+        "thread_id": thread_id,
+        "capability": request.capability,
+        "acquisition_status": result["acquisition_status"],
+        "record_count": result["acquisition_record_count"],
+        "truncated": result["acquisition_truncated"],
+        "requires_human_review": True,
+        "action_executed": False,
+    }
+
+

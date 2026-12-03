@@ -535,3 +535,473 @@ def test_microsoft_authenticated_http_denial(
     assert "fixture-secret" not in serialized
     assert "fixture-token" not in serialized
     assert "runtime-fixture-001" not in serialized
+
+
+@pytest.mark.parametrize("scenario", [
+    "authorized",
+    "cross_owner",
+    "disabled",
+    "outside_window",
+    "forged_response",
+])
+def test_microsoft_graph_persistence(
+    environment, monkeypatch, tmp_path, scenario
+):
+    import httpx2
+    import audit_log
+    import secure_microsoft_node as node
+    from mcp_server import mcp
+    from persistent_state import create_checkpointer
+    from microsoft_acquisition_graph import (
+        build_microsoft_acquisition_graph,
+    )
+
+    env = environment
+    actor = ACTOR
+
+    context = {
+        "actor": actor,
+        "thread_id": env["thread_id"],
+        "capability": "entra_signins",
+        "start": START,
+        "end": END,
+        "limit": 50,
+    }
+
+    if scenario == "cross_owner":
+        context["actor"] = ReviewerContext(
+            "different-analyst",
+            "security_analyst",
+        )
+
+    elif scenario == "disabled":
+        monkeypatch.setenv(
+            "SOC_MICROSOFT_CONNECTORS_ENABLED", "false"
+        )
+
+    elif scenario == "outside_window":
+        context["start"] = START - timedelta(hours=1)
+
+    create_microsoft_mcp_token(monkeypatch, actor)
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "graph_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    original_retrieve = node.retrieve_microsoft_via_mcp
+
+    async def retrieve_with_transport(
+        context, *, config, mcp_token
+    ):
+        app = mcp.streamable_http_app()
+
+        async with mcp.session_manager.run():
+            result = await original_retrieve(
+                context,
+                config=config,
+                mcp_token=mcp_token,
+                transport=httpx2.ASGITransport(app=app),
+            )
+
+        if scenario == "forged_response":
+            result["qualified_evidence"]["records"][0][
+                "provenance"
+            ]["source_namespace"] = "ms.forged"
+
+            return node.validate_microsoft_response(
+                result,
+                context=context,
+                config=config,
+            )
+
+        return result
+
+    monkeypatch.setattr(
+        node,
+        "retrieve_microsoft_via_mcp",
+        retrieve_with_transport,
+    )
+
+    database = tmp_path / "graph.sqlite3"
+    saver = create_checkpointer(database)
+
+    graph_config = {
+        "configurable": {
+            "thread_id": env["thread_id"]
+        }
+    }
+
+    try:
+        graph = build_microsoft_acquisition_graph(
+            checkpointer=saver
+        )
+
+        result = asyncio.run(
+            graph.ainvoke(
+                {},
+                config=graph_config,
+                context=context,
+            )
+        )
+
+        assert result["requires_human_review"] is True
+        assert result["action_executed"] is False
+
+        if scenario == "authorized":
+            assert result["acquisition_status"] == "retrieved"
+            assert result["acquisition_record_count"] == 1
+            assert env["calls"] == ["token", "evidence"]
+            assert result["qualified_evidence"] is not None
+
+        else:
+            assert result["acquisition_status"] == "rejected"
+            assert result["qualified_evidence"] is None
+            assert result["acquisition_record_count"] == 0
+
+            if scenario != "forged_response":
+                assert env["calls"] == []
+
+    finally:
+        saver.conn.close()
+
+    # Reopen the actual database independently.
+    reopened = create_checkpointer(database)
+
+    try:
+        checkpoint = reopened.get_tuple(graph_config)
+        assert checkpoint is not None
+
+        values = checkpoint.checkpoint["channel_values"]
+
+        assert values["acquisition_status"] == (
+            result["acquisition_status"]
+        )
+
+        assert values["qualified_evidence"] == (
+            result["qualified_evidence"]
+        )
+
+        history = list(reopened.list(graph_config))
+        assert history
+
+        for item in history:
+            channels = item.checkpoint["channel_values"]
+            serialized = json.dumps(channels, default=str)
+
+            for forbidden in (
+                "fixture-secret",
+                "fixture-token",
+                "ms.forged",
+            ):
+                assert forbidden not in serialized
+
+            if scenario != "authorized":
+                assert channels.get("qualified_evidence") is None
+                assert "runtime-fixture-001" not in serialized
+
+    finally:
+        reopened.conn.close()
+
+
+@pytest.mark.parametrize("scenario", [
+    "authorized",
+    "cross_owner",
+    "invalid_role",
+    "unknown_investigation",
+    "disabled_connector",
+    "invalid_window",
+])
+def test_owner_bound_graph_entry(
+    environment, monkeypatch, scenario
+):
+    from uuid import uuid4
+    from microsoft_acquisition_graph import (
+        run_authorized_acquisition,
+    )
+
+    env = environment
+    calls = []
+
+    class RecordingGraph:
+        async def ainvoke(self, state, *, config, context):
+            calls.append((state, config, context))
+            return {"acquisition_status": "retrieved"}
+
+    actor = ACTOR
+    thread_id = env["thread_id"]
+    start = START
+    end = END
+
+    if scenario == "cross_owner":
+        actor = ReviewerContext(
+            "different-owner", "security_analyst"
+        )
+
+    elif scenario == "invalid_role":
+        actor = ReviewerContext(ACTOR.user_id, "viewer")
+
+    elif scenario == "unknown_investigation":
+        thread_id = str(uuid4())
+
+    elif scenario == "disabled_connector":
+        monkeypatch.setenv(
+            "SOC_MICROSOFT_CONNECTORS_ENABLED", "false"
+        )
+
+    elif scenario == "invalid_window":
+        start, end = END, START
+
+    def execute():
+        return asyncio.run(
+            run_authorized_acquisition(
+                RecordingGraph(),
+                actor=actor,
+                thread_id=thread_id,
+                capability="entra_signins",
+                start=start,
+                end=end,
+                limit=50,
+            )
+        )
+
+    if scenario == "authorized":
+        result = execute()
+
+        assert result["acquisition_status"] == "retrieved"
+        assert len(calls) == 1
+
+        state, config, context = calls[0]
+
+        assert state == {}
+        assert config["configurable"]["thread_id"] == thread_id
+        assert context["thread_id"] == thread_id
+        assert context["actor"] == ACTOR
+
+    else:
+        with pytest.raises((PermissionError, ValueError)):
+            execute()
+
+        assert calls == []
+
+    assert env["calls"] == []
+
+
+@pytest.mark.parametrize("scenario,expected_status", [
+    ("authorized", 200),
+    ("missing_token", 401),
+    ("cross_owner", 404),
+    ("disabled", 503),
+    ("invalid_window", 422),
+    ("invalid_limit", 422),
+    ("extra_field", 422),
+    ("outside_grant", 403),
+])
+def test_microsoft_acquisition_api(
+    environment, monkeypatch, tmp_path,
+    scenario, expected_status,
+):
+    import time
+    import secrets
+    import jwt
+    import httpx2
+    import audit_log
+    import main
+    import secure_microsoft_node as node
+
+    from fastapi.testclient import TestClient
+    from auth import JWT_ISSUER
+    from mcp_server import mcp
+    from persistent_state import PersistentInvestigationOwners
+
+    env = environment
+
+    monkeypatch.setattr(
+        main,
+        "INVESTIGATION_OWNERS",
+        PersistentInvestigationOwners(),
+    )
+
+    monkeypatch.setattr(
+        audit_log,
+        "AUDIT_LOG_PATH",
+        tmp_path / "api_audit.jsonl",
+    )
+
+    monkeypatch.setattr(
+        microsoft_runtime,
+        "write_audit_event",
+        audit_log.write_audit_event,
+    )
+
+    secret = secrets.token_urlsafe(48)
+
+    monkeypatch.setenv("SOC_JWT_SECRET", secret)
+
+    actor_id = ACTOR.user_id
+
+    if scenario == "cross_owner":
+        actor_id = "different-owner"
+
+    now = int(time.time())
+
+    claims = {
+        "sub": actor_id,
+        "role": "security_analyst",
+        "iss": JWT_ISSUER,
+        "iat": now,
+        "nbf": now,
+        "exp": now + 300,
+    }
+
+    # Use the existing application JWT audience.
+    import auth
+
+    audience = getattr(auth, "JWT_AUDIENCE", None)
+
+    if audience is None:
+        audience = getattr(auth, "JWT_API_AUDIENCE", None)
+
+    if audience is None:
+        raise AssertionError(
+            "Existing API JWT audience must be identified"
+        )
+
+    claims["aud"] = audience
+
+    token = jwt.encode(
+        claims, secret, algorithm="HS256"
+    )
+
+    headers = {
+        "Authorization": f"Bearer {token}"
+    }
+
+    body = {
+        "capability": "entra_signins",
+        "start": START.isoformat(),
+        "end": END.isoformat(),
+        "limit": 50,
+    }
+
+    if scenario == "missing_token":
+        headers = {}
+
+    elif scenario == "disabled":
+        monkeypatch.setenv(
+            "SOC_MICROSOFT_CONNECTORS_ENABLED", "false"
+        )
+
+    elif scenario == "invalid_window":
+        body["start"] = END.isoformat()
+
+    elif scenario == "invalid_limit":
+        body["limit"] = 101
+
+    elif scenario == "extra_field":
+        body["tenant_id"] = "untrusted-tenant"
+
+    elif scenario == "outside_grant":
+        body["start"] = (
+            START - timedelta(hours=1)
+        ).isoformat()
+
+    original = node.retrieve_microsoft_via_mcp
+
+    async def retrieve_with_transport(
+        context, *, config, mcp_token
+    ):
+        app = mcp.streamable_http_app()
+
+        async with mcp.session_manager.run():
+            return await original(
+                context,
+                config=config,
+                mcp_token=mcp_token,
+                transport=httpx2.ASGITransport(app=app),
+            )
+
+    monkeypatch.setattr(
+        node,
+        "retrieve_microsoft_via_mcp",
+        retrieve_with_transport,
+    )
+
+    url = (
+        "/alerts/agent/investigations/"
+        + env["thread_id"]
+        + "/acquire"
+    )
+
+    with TestClient(main.app) as client:
+        response = client.post(
+            url,
+            json=body,
+            headers=headers,
+        )
+
+    assert response.status_code == expected_status, (
+        scenario,
+        response.status_code,
+        response.text,
+    )
+
+    if scenario == "authorized":
+        result = response.json()
+
+        assert result["acquisition_status"] == "retrieved"
+        assert result["record_count"] == 1
+        assert result["action_executed"] is False
+        assert result["requires_human_review"] is True
+        assert result["truncated"] is False
+        assert "qualified_evidence" not in result
+        assert response.headers["cache-control"] == "no-store"
+        assert env["calls"] == ["token", "evidence"]
+
+        from persistent_state import (
+            state_database_path,
+            create_checkpointer,
+        )
+
+        database = state_database_path().with_name(
+            "microsoft_acquisitions.sqlite3"
+        )
+
+        assert database.exists()
+
+        saver = create_checkpointer(database)
+
+        try:
+            checkpoint = saver.get_tuple({
+                "configurable": {
+                    "thread_id": env["thread_id"]
+                }
+            })
+
+            assert checkpoint is not None
+
+            values = checkpoint.checkpoint["channel_values"]
+
+            assert values["qualified_evidence"] is not None
+            assert values["acquisition_record_count"] == 1
+            assert values["action_executed"] is False
+
+        finally:
+            saver.conn.close()
+
+    else:
+        assert env["calls"] == []
+
+    for forbidden in (
+        "fixture-secret",
+        "fixture-token",
+        "runtime-fixture-001",
+    ):
+        assert forbidden not in response.text
