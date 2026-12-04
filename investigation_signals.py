@@ -24,6 +24,11 @@ class SignalType(str, Enum):
     LATERAL_MOVEMENT_ALERT = "lateral_movement_alert"
     EXFILTRATION_ALERT = "exfiltration_alert"
 
+    DIRECTORY_ROLE_ADD_REPORTED = "directory_role_add_reported"
+    DIRECTORY_ROLE_REMOVE_REPORTED = "directory_role_remove_reported"
+    DIRECTORY_ROLE_CHANGE_FAILED = "directory_role_change_failed"
+    DIRECTORY_ROLE_CHANGE_UNKNOWN = "directory_role_change_unknown"
+
     OTHER_SECURITY_ALERT = "other_security_alert"
     UNSUPPORTED_EVIDENCE = "unsupported_evidence"
 
@@ -184,6 +189,11 @@ def extract_security_signals(
                 )
             ):
                 classifications = classify_alert(details)
+
+            elif record.event_type == "directory_role_membership":
+                from privilege_evidence import validate_role_record, role_signal
+                validate_role_record(record)
+                classifications = (SignalType(role_signal(details)),)
 
             else:
                 classifications = (

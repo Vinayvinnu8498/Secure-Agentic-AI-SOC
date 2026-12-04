@@ -221,6 +221,7 @@ def write_audit_event(
             "entra_signins",
             "sentinel_signins",
             "defender_alerts",
+            "entra_role_changes",
             "unsupported",
         }:
             raise ValueError("Invalid audit capability")

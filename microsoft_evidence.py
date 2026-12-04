@@ -34,6 +34,9 @@ CAPABILITIES = {
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
     ),
+    "entra_role_changes": (
+        "entra_audit", "Microsoft Entra ID", "directory_role_membership"
+    ),
 }
 
 AUTHORIZED_ROLES = frozenset({
@@ -142,6 +145,12 @@ class AuthorizedMicrosoftEvidence:
                     ),
                     "status": item.get("status"),
                 }
+
+            elif capability == "entra_role_changes":
+                from privilege_evidence import normalize_role_change
+                native_id = item.get("id")
+                event_time = item.get("activityDateTime")
+                details = normalize_role_change(item, entity_reference=entity_reference)
 
             elif capability == "sentinel_signins":
                 native_id = item.get("Id")

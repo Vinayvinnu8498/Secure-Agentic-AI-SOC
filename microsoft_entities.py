@@ -145,6 +145,10 @@ def validate_entity_details(details, capability):
                     "Invalid sign-in entity reference"
                 )
 
+    elif capability == "entra_role_changes":
+        from privilege_evidence import parse_role_details
+        parse_role_details(details)
+
     elif capability == "defender_alerts":
 
         expected = {

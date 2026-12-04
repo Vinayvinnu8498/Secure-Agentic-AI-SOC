@@ -46,6 +46,21 @@ class MicrosoftEvidenceConnector:
                 "$top": limit,
             }
 
+        elif capability == "entra_role_changes":
+            # Only the two explicit directory role membership operations.
+            # Graph documents ge/le on activityDateTime. The normalizer
+            # separately enforces the half-open authorized interval.
+            audience = "https://graph.microsoft.com"
+            url = audience + "/v1.0/auditLogs/directoryAudits"
+            params = {
+                "$filter": (
+                    f"activityDateTime ge {start} and activityDateTime le {end} "
+                    "and (activityDisplayName eq 'Add member to role' "
+                    "or activityDisplayName eq 'Remove member from role')"
+                ),
+                "$top": limit,
+            }
+
         elif capability == "defender_alerts":
             audience = "https://graph.microsoft.com"
             url = audience + "/v1.0/security/alerts_v2"
@@ -206,9 +221,22 @@ class MicrosoftEvidenceConnector:
         ):
             raise ConnectorError("Invalid or excessive evidence records")
 
+        truncated = bool(payload.get("@odata.nextLink")) or len(records) == limit
+        if capability == "entra_role_changes":
+            # Discard only exact end-boundary records. Other malformed or
+            # out-of-scope records still fail closed at normalization.
+            boundary = datetime.fromisoformat(end.replace("Z", "+00:00"))
+            def at_end(record):
+                value = record.get("activityDateTime")
+                if not isinstance(value, str):
+                    return False
+                try:
+                    return datetime.fromisoformat(value.replace("Z", "+00:00")) == boundary
+                except ValueError:
+                    return False
+            records = [record for record in records if not at_end(record)]
         return {
             "capability": capability,
             "records": records,
-            "truncated": bool(payload.get("@odata.nextLink"))
-                or len(records) == limit,
+            "truncated": truncated,
         }

@@ -21,6 +21,7 @@ MicrosoftCapability = Literal[
     "entra_signins",
     "sentinel_signins",
     "defender_alerts",
+    "entra_role_changes",
 ]
 
 
@@ -42,6 +43,9 @@ SOURCE_CONTRACTS = {
     ),
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
+    ),
+    "entra_role_changes": (
+        "entra_audit", "Microsoft Entra ID", "directory_role_membership"
     ),
 }
 
