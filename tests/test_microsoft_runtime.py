@@ -1721,6 +1721,9 @@ def test_persistent_adaptive_graph(
         plan=plan,
     )
 
+    if scenario == "correlated_incident":
+        initial["execution_scope"] = {"owner_id": ACTOR.user_id, "start": START.isoformat(), "end": END.isoformat()}
+
     database = tmp_path / ("adaptive_investigations.sqlite3" if scenario == "correlated_incident" else "adaptive_graph.sqlite3")
 
     saver = create_checkpointer(database)
@@ -1958,6 +1961,43 @@ def test_persistent_adaptive_graph(
                 bad.setattr(adaptive_module, "build_adaptive_graph", lambda **kw: SimpleNamespace(
                     get_state=lambda config: SimpleNamespace(values=values, next=("retrieve",))))
                 assert client.get(url, headers=owner_headers).status_code == 409
+
+            # P5.5: review the actual synthesized report from the persistent graph.
+            report_url = url.replace("/correlation", "/adaptive/report")
+            with monkeypatch.context() as blocked:
+                blocked.setattr(persistent_state, "create_checkpointer", forbidden_open)
+                assert client.get(report_url).status_code in (401, 403)
+                assert client.get(report_url, headers=review_headers("other-analyst")).status_code == 404
+                assert client.get(report_url, headers=review_headers(ACTOR.user_id, "soc_viewer")).status_code == 403
+            synthesized = client.get(report_url, headers=owner_headers)
+            assert synthesized.status_code == 200, synthesized.text
+            body = synthesized.json()
+            report = body["report"]
+            assert report["assessment"] == "possible_security_incident"
+            assert report["synthesis_outcome"] in ("model_agreed", "model_overridden")
+            assert report["selected_focus"] == "review_alert_association"
+            assert report["focus_decision"]["source"] == "deterministic_policy"
+            assert report["focus_decision"]["model_proposed_focus"] is not None
+            assert len(report["observed_facts"]) == 7
+            assert report["compromise_established"] is False
+            assert report["causation_established"] is False
+            assert body["analysis_status"] == "unverified"
+            assert "no-store" in synthesized.headers["Cache-Control"]
+            assert client.post(report_url + "/review", headers=owner_headers,
+                json={"decision": "approve", "report_sha256": "0"*64}).status_code == 409
+            approved = client.post(report_url + "/review", headers=owner_headers,
+                json={"decision": "approve", "report_sha256": body["report_sha256"]})
+            assert approved.status_code == 200, approved.text
+            assert approved.json()["analysis_status"] == "human_approved"
+            assert approved.json()["action_executed"] is False
+            assert client.get(report_url, headers=owner_headers).json()["analysis_status"] == "human_approved"
+            assert client.get(report_url, headers=owner_headers).json()["review"]["report_sha256"] == body["report_sha256"]
+            # Read through a newly opened saver after review, not an in-memory result.
+            persisted_report = client.get(report_url, headers=owner_headers)
+            assert persisted_report.status_code == 200
+            assert persisted_report.json()["analysis_status"] == "human_approved"
+            assert client.post(report_url + "/review", headers=owner_headers,
+                json={"decision": "reject", "report_sha256": body["report_sha256"]}).status_code == 409
 
             # Stored results remain readable with acquisition disabled; no provider call.
             monkeypatch.setenv("SOC_MICROSOFT_CONNECTORS_ENABLED", "false")
@@ -2640,3 +2680,15 @@ def correlation_test_key(monkeypatch):
         "SOC_CORRELATION_KEY",
         secrets.token_hex(32),
     )
+
+
+@pytest.fixture(autouse=True)
+def controlled_adaptive_synthesis(monkeypatch, request):
+    import os
+    import llm_client
+    # The final actual-model gate runs the real synthesis transport on the
+    # same persistent correlated incident, while preserving the controlled planner.
+    if (os.environ.get("SOC_RUN_P55_OLLAMA") == "1"
+            and request.node.name == "test_persistent_adaptive_graph[correlated_incident]"):
+        return
+    monkeypatch.setattr(llm_client, "select_adaptive_synthesis_focus", lambda metadata: metadata["options"][0])

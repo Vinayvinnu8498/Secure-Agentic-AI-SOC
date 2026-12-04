@@ -314,3 +314,27 @@ The correlation review API is owner-authorized, returns provisional derived find
 
 - focused: 186 passed, 1 skipped in 22.88s
 - full: 1006 passed, 1 skipped in 48.69s
+
+## P5.5 - Policy-controlled evidence-grounded synthesis
+
+Status: Accepted within revised bounded scope.
+
+- Validated adaptive investigation reports.
+- Evidence-grounded claims, hypotheses and uncertainty.
+- Supporting, contradicting and missing evidence.
+- Independent report validation and evidence binding.
+- Persistent report storage and protected human review.
+- Deterministic focus prioritization with model-decision tracing.
+- Full regression: 1080 passed, 2 skipped.
+- Restored candidate regression: 140 passed, 2 skipped.
+- Actual Ollama persistent investigation acceptance: passed.
+- Deterministic priority benchmark: 10/10 correct.
+- Independent model accuracy: 1B 50%, 3B 37.5%.
+- Original 75% model-only quality requirement remains unmet.
+- Unsuccessful selector experiment reverted and rollback verified.
+- Live Microsoft integration remains unverified.
+- Earlier intermittent record-budget failure remains tracked.
+
+AI recommendations remain advisory. Deterministic policy
+retains final authority over investigation focus selection.
+No autonomous compromise declaration or remediation.

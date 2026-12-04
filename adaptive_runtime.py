@@ -170,6 +170,7 @@ async def start_authorized_adaptive_run(
             "incident_family": incident_family.value,
             "progress": result["progress"],
             "stop_reason": result["stop_reason"],
+            "synthesis_outcome": (result.get("synthesis_report") or {}).get("synthesis_outcome", result.get("synthesis_failure")),
             "requires_human_review": True,
             "conclusion_established": False,
             "action_executed": False,

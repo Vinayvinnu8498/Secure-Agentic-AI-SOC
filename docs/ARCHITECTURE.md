@@ -214,3 +214,27 @@ The correlation review API is owner-authorized, returns provisional derived find
 
 - focused: 186 passed, 1 skipped in 22.88s
 - full: 1006 passed, 1 skipped in 48.69s
+
+## P5.5 - Adaptive investigation synthesis boundary
+
+Validated qualified evidence and P5.4 correlation findings
+feed a deterministic adaptive claim contract.
+
+Ollama proposes an eligible investigation focus.
+Deterministic evidence policy establishes the selected focus
+and records agreement, override or model failure.
+
+Reports preserve observed facts, hypotheses, counterevidence,
+missing evidence and correlation limitations.
+
+Independent report reconciliation, evidence binding,
+authenticated analyst access and human review protect the
+report lifecycle.
+
+Existing MCP authorization, evidence admission, privacy,
+correlation and planning controls remain unchanged.
+
+Independent model prioritization remains below the original
+quality threshold. Policy-controlled synthesis is accepted
+within the revised bounded scope, not as proof of autonomous
+AI reasoning accuracy.

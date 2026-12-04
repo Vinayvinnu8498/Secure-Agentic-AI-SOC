@@ -1,0 +1,312 @@
+"""Versioned, deterministic claim inventory for admitted adaptive evidence.
+
+No free-form provider text or model text becomes a report statement. A digest
+binds the report to the snapshot; it is not a signature or storage attestation.
+"""
+import hashlib
+import json
+from collections import defaultdict
+from datetime import datetime, timezone
+
+from adaptive_investigation import InvestigationPlan, InvestigationProgress, StopReason, OBJECTIVE_CAPABILITIES
+from investigation_evaluation import RetrievalObservation, assess_objectives
+from investigation_signals import extract_security_signals, parse_details, classify_signin
+from correlation_review import build_correlation_review
+from investigation_correlation import SOURCE_NAMESPACE, DEFENDER_NAMESPACE
+from microsoft_entities import validate_entity_details
+from safe_evidence import QualifiedEvidenceBatch
+
+VERSION = '1.1'
+FOCUS_POLICY_VERSION = '1.0'
+SOURCE_CONTRACTS = {
+    'entra_signins': ('Microsoft Entra ID', 'identity_signin', 'identity_signins'),
+    'sentinel_signins': ('Microsoft Sentinel', 'identity_signin', 'identity_signins'),
+    'defender_alerts': ('Microsoft Defender XDR', 'security_alert', 'endpoint_alerts'),
+}
+FOCUSES = {
+    'review_coverage': 'Collect or review missing authorized telemetry before strengthening the assessment.',
+    'review_authentication': 'Review authentication failure reasons, MFA outcome and verified account ownership.',
+    'review_alert_association': 'Review the associated alert and obtain verified endpoint activity and device/account linkage.',
+    'review_provider_alert': 'Review the provider alert and obtain its underlying activity evidence.',
+    'reconcile_observations': 'Reconcile possible mirrored or conflicting provider observations before relying on event equivalence.',
+}
+
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=True,
+        separators=(',', ':'), allow_nan=False).encode('ascii')).hexdigest()
+
+
+def utc(value):
+    return value.astimezone(timezone.utc).isoformat()
+
+
+def compile_adaptive_contract(state, *, investigation_id):
+    # The caller runs existing checkpoint validation first. Do not call the
+    # report-aware validator here: it independently invokes this compiler.
+    if state.get('investigation_id') != investigation_id:
+        raise PermissionError('Report case mismatch')
+    if state.get('stop_reason') is None or any(state.get(k) is not None for k in
+            ('selected_decision', 'selected_binding', 'selected_decision_trace')):
+        raise ValueError('Report requires terminated collection')
+    stop = StopReason(state['stop_reason']).value
+    if any(state.get(k) is not v for k, v in (
+            ('action_executed', False), ('conclusion_established', False),
+            ('requires_human_review', True))):
+        raise PermissionError('Invalid investigation safety flags')
+    plan = InvestigationPlan.model_validate(state['plan'])
+    progress = InvestigationProgress.model_validate(state['progress'])
+    observations = tuple(RetrievalObservation.model_validate(x) for x in state['observations'])
+    batches = tuple(QualifiedEvidenceBatch.model_validate(x) for x in state['qualified_evidence_batches'])
+    records = {}
+    tenants = set()
+    scope = state.get('execution_scope')
+    if scope is not None:
+        if set(scope) != {'owner_id', 'start', 'end'} or not scope['owner_id']:
+            raise ValueError('Invalid report execution scope')
+        start, end = (datetime.fromisoformat(scope[k]) for k in ('start', 'end'))
+        if start.utcoffset() is None or end.utcoffset() is None or not start < end:
+            raise ValueError('Invalid report window')
+    for batch in batches:
+        if batch.case_id != investigation_id or batch.mode != 'live':
+            raise ValueError('Invalid adaptive evidence scope')
+        for r in batch.records:
+            namespace = r.provenance.source_namespace
+            match = SOURCE_NAMESPACE.fullmatch(namespace)
+            defender = DEFENDER_NAMESPACE.fullmatch(namespace)
+            if match:
+                tenant = match.group(1) or match.group(2)
+                operation = 'entra_signins' if match.group(1) else 'sentinel_signins'
+            elif defender:
+                tenant, operation = defender.group(1), 'defender_alerts'
+            else:
+                raise ValueError('Unsupported adaptive report source')
+            source, event_type, capability = SOURCE_CONTRACTS[operation]
+            if (r.evidence_id in records or r.source_system != source or r.event_type != event_type
+                    or r.provenance.adapter_id != 'microsoft.' + operation + '.v1'
+                    or r.provenance.acquisition_kind != 'live_query' or r.mode != 'live'
+                    or (scope is not None and not start <= r.event_time < end)):
+                raise ValueError('Invalid report evidence provenance')
+            validate_entity_details(r.details, operation)
+            tenants.add(tenant)
+            records[r.evidence_id] = (r, capability, operation)
+    if len(tenants) > 1 or len(records) != progress.record_count:
+        raise ValueError('Report evidence scope or count mismatch')
+    seen = set()
+    coverage = []
+    decisions = state['decisions']
+    if (len(decisions) != progress.retrieval_count or len(observations) > len(decisions)
+            or len(decisions) - len(observations) > (1 if stop == 'policy_rejected' else 0)):
+        raise ValueError('Report retrieval history mismatch')
+    if {d['capability'] for d in decisions} != {x.value for x in progress.attempted_capabilities}:
+        raise ValueError('Report attempted capability mismatch')
+    for item, decision in zip(observations, decisions):
+        if (decision.get('objective') != item.objective.value or decision.get('capability') != item.capability.value
+                or item.capability not in OBJECTIVE_CAPABILITIES[item.objective]
+                or decision.get('operation') not in SOURCE_CONTRACTS
+                or SOURCE_CONTRACTS[decision['operation']][2] != item.capability.value):
+            raise ValueError('Report retrieval decision mismatch')
+        ids = item.evidence_ids
+        if (item.capability not in plan.authorized_capabilities or item.objective not in plan.objectives
+                or len(ids) != item.record_count or len(set(ids)) != len(ids)
+                or seen.intersection(ids) or any(i not in records or records[i][1] != item.capability.value
+                    or records[i][2] != decision['operation'] for i in ids)):
+            raise ValueError('Report retrieval coverage mismatch')
+        outcome = item.outcome.value
+        if (outcome == 'observed' and (not ids or item.truncated)
+                or outcome in ('empty', 'unavailable') and (ids or item.truncated)
+                or outcome == 'partial' and not item.truncated):
+            raise ValueError('Report retrieval outcome mismatch')
+        seen.update(ids)
+        coverage.append(item.model_dump(mode='json'))
+    if seen != set(records):
+        raise ValueError('Report citation coverage mismatch')
+    review = build_correlation_review(batches, investigation_id=investigation_id)
+    correlation = review['correlation']
+    if 'correlation' in state and state['correlation'] != correlation:
+        raise ValueError('Report correlation mismatch')
+    signals = defaultdict(list)
+    for signal in extract_security_signals(batches, investigation_id=investigation_id):
+        signals[signal.evidence_id].append(signal.signal.value)
+    facts = []
+    for eid, (r, capability, operation) in sorted(records.items()):
+        facts.append({'evidence_id': eid, 'source_system': r.source_system,
+            'source_namespace': r.provenance.source_namespace, 'event_type': r.event_type,
+            'recorded_time': utc(r.event_time),
+            'time_semantics': 'alert_creation' if capability == 'endpoint_alerts' else 'sign_in_event',
+            'observations': sorted(signals[eid])})
+    auth = correlation['authentication']['findings']
+    related = correlation['cross_source_relationships']
+    # Report each source finding independently. A possible mirror is never a
+    # proven duplicate or another independent incident.
+    hypotheses = []
+    counterevidence = []
+    conflicts = []
+    for i, finding in enumerate(auth):
+        ids = list(finding['supporting_evidence_ids'])
+        hypotheses.append({'id': f'auth-{i}', 'kind': 'possible_password_guessing',
+            'supporting_evidence_ids': ids, 'contradicting_evidence_ids': [],
+            'alternative_explanations': ['legitimate_authentication_retries'],
+            'missing_evidence': ['failure_cause', 'mfa_outcome', 'verified_account_owner'],
+            'assessment': 'plausible_not_established'})
+        account = finding['account_entity']
+        for eid, (r, capability, _) in sorted(records.items()):
+            if capability != 'endpoint_alerts':
+                continue
+            details = parse_details(r.details)
+            entities = {e['entity_id'] for e in details['entities'] if e['entity_type'] == 'account_entity'}
+            # Only contradict the specific *listed account match* proposition,
+            # not account compromise or the possibility of other involvement.
+            if entities and account not in entities:
+                counterevidence.append({'proposition': 'alert_lists_authentication_account',
+                    'authentication_finding_index': i, 'alert_evidence_id': eid,
+                    'evidence_ids': ids + [eid], 'interpretation': 'listed_accounts_do_not_match'})
+    for i, relationship in enumerate(related):
+        hypotheses.append({'id': f'related-{i}', 'kind': 'possible_account_security_incident',
+            'supporting_evidence_ids': relationship['authentication_evidence_ids'] + [relationship['alert_evidence_id']],
+            'contradicting_evidence_ids': [],
+            'alternative_explanations': ['unrelated_alert_activity_despite_shared_account'],
+            'missing_evidence': ['verified_endpoint_activity', 'causal_link', 'verified_account_owner'],
+            'assessment': 'plausible_not_established'})
+    # Opposing reported outcomes for matching entity/time/IP remain distinct
+    # observations, NOT proof that the providers disagree about the same event.
+    index = defaultdict(list)
+    for eid, (r, capability, _) in records.items():
+        if capability != 'identity_signins':
+            continue
+        details = parse_details(r.details)
+        account, ip = details.get('account_entity'), details.get('ip_entity')
+        outcome = classify_signin(r, details).value
+        if account and ip and outcome in ('successful_signin', 'failed_signin'):
+            index[(account, ip, utc(r.event_time))].append((eid, r.provenance.source_namespace, outcome))
+    for entries in index.values():
+        if len({x[2] for x in entries}) > 1:
+            conflicts.append({'evidence_ids': sorted(x[0] for x in entries),
+                'interpretation': 'opposing_reported_outcomes_same_entity_time',
+                'event_equivalence_established': False})
+    conflicts.sort(key=lambda x: x['evidence_ids'])
+    for hypothesis in hypotheses:
+        related_conflicts = [c for c in conflicts if set(c['evidence_ids']) & set(hypothesis['supporting_evidence_ids'])]
+        hypothesis['potential_counterevidence_ids'] = sorted({eid for c in related_conflicts for eid in c['evidence_ids']} - set(hypothesis['supporting_evidence_ids']))
+        if related_conflicts:
+            hypothesis['assessment'] = 'inconclusive_possible_conflict'
+            hypothesis['missing_evidence'].append('event_equivalence_and_outcome_verification')
+    has_alert = any(v[1] == 'endpoint_alerts' for v in records.values())
+    has_high_alert = any('high_severity_alert' in f['observations'] for f in facts)
+    if conflicts:
+        assessment, preferred = 'inconclusive', 'reconcile_observations'
+    elif related:
+        assessment, preferred = 'possible_security_incident', 'review_alert_association'
+    elif auth:
+        assessment, preferred = 'suspicious_activity_observed', 'review_authentication'
+    elif has_high_alert:
+        assessment, preferred = 'suspicious_activity_observed', 'review_provider_alert'
+    elif has_alert:
+        assessment, preferred = 'inconclusive', 'review_provider_alert'
+    else:
+        assessment, preferred = 'insufficient_evidence', 'review_coverage'
+    eligible = {'review_coverage', preferred}
+    if auth:
+        eligible.add('review_authentication')
+    if has_alert:
+        eligible.add('review_provider_alert')
+    if related:
+        eligible.add('review_alert_association')
+    gaps = ['compromise_not_established', 'causation_not_established',
+            'endpoint_execution_not_established', 'native_cross_provider_event_equivalence_not_established']
+    if any(v[1] == 'identity_signins' for v in records.values()):
+        gaps.extend(['mfa_outcome_not_established', 'authentication_actor_not_established'])
+    objective_coverage = [x.model_dump(mode='json') for x in assess_objectives(plan, observations)]
+    # Canonicalize unordered policy collections to make digests stable across
+    # Python processes (frozenset serialization order can otherwise change).
+    plan_data = plan.model_dump(mode='json')
+    plan_data['authorized_capabilities'] = sorted(plan_data['authorized_capabilities'])
+    progress_data = progress.model_dump(mode='json')
+    progress_data['attempted_capabilities'] = sorted(progress_data['attempted_capabilities'])
+    binding = {'investigation_id': investigation_id, 'execution_scope': scope,
+        'incident_family': state['incident_family'], 'plan': plan_data, 'progress': progress_data,
+        'decisions': state['decisions'], 'observations': coverage, 'stop_reason': stop,
+        'records': [records[eid][0].model_dump(mode='json') for eid in sorted(records)],
+        'correlation': correlation, 'mirror_reconciliation': review['mirror_reconciliation'], 'policy_version': VERSION}
+    report = {'report_version': VERSION, 'claim_policy_version': VERSION,
+        'investigation_id': investigation_id, 'evidence_digest': digest(binding),
+        'assessment': assessment, 'observed_facts': facts,
+        'correlation': correlation, 'mirror_reconciliation': review['mirror_reconciliation'],
+        'hypotheses': hypotheses, 'contradicting_evidence': counterevidence,
+        'unresolved_conflicts': conflicts, 'missing_evidence': sorted(gaps),
+        'retrieval_coverage': coverage, 'objective_coverage': objective_coverage,
+        'stop_reason': stop, 'evidence_record_count': len(records),
+        'mitre_candidates': [{'technique_id': 'T1110', 'status': 'candidate_not_confirmed',
+             'evidence_ids': list(f['supporting_evidence_ids'])} for f in auth],
+        'causation_established': False, 'compromise_established': False,
+        'action_executed': False, 'requires_human_review': True}
+    model_input = {'assessment': assessment, 'authentication_sequence_present': bool(auth),
+        'related_alert_present': bool(related), 'provider_alert_present': has_alert,
+        'high_severity_alert_present': has_high_alert, 'conflicting_observations_present': bool(conflicts),
+        'evidence_record_count': len(records), 'retrieval_outcomes': [x.outcome.value for x in observations],
+        'options': sorted(eligible)}
+    return report, model_input, preferred
+
+
+def render_adaptive_report(contract, focus, outcome, *, model_proposed_focus=None):
+    """Policy decides the first step; model advice is independently bounded.
+
+    Current evidence rules always have one preferred focus. An eligible model
+    proposal cannot overrule it. The report records agreement/disagreement,
+    not a claim of independent model accuracy or authenticated model provenance.
+    """
+    report, model_input, preferred = contract
+    outcomes = ('model_agreed', 'model_overridden', 'model_unavailable',
+                'model_rejected', 'no_evidence', 'policy_limited')
+    if type(focus) is not str or focus != preferred or focus not in model_input['options'] or outcome not in outcomes:
+        raise ValueError('Invalid policy synthesis selection')
+    expected_limited = ('no_evidence' if not report['evidence_record_count'] else
+                        'policy_limited' if report['stop_reason'] == 'policy_rejected' else None)
+    if expected_limited is not None and outcome != expected_limited:
+        raise ValueError('Invalid limited synthesis outcome')
+    if expected_limited is None and outcome in ('no_evidence', 'policy_limited'):
+        raise ValueError('Unexpected limited synthesis outcome')
+    if outcome in ('model_agreed', 'model_overridden'):
+        if type(model_proposed_focus) is not str or model_proposed_focus not in model_input['options']:
+            raise ValueError('Invalid model advisory focus')
+        agrees = model_proposed_focus == preferred
+        if (outcome == 'model_agreed') != agrees:
+            raise ValueError('Model agreement trace inconsistent')
+    else:
+        if model_proposed_focus is not None:
+            raise ValueError('Unexpected model advisory focus')
+        agrees = None
+    return {**report, 'synthesis_outcome': outcome, 'selected_focus': focus,
+        'focus_decision': {'source': 'deterministic_policy', 'policy_version': FOCUS_POLICY_VERSION,
+            'eligible_focus_count': len(model_input['options']),
+            'model_proposed_focus': model_proposed_focus, 'model_agrees_with_policy': agrees},
+        'recommended_next_steps': [FOCUSES[k] for k in [focus] + [x for x in model_input['options'] if x != focus]],
+        'analysis_status': 'quarantined' if outcome == 'model_rejected' else 'unverified'}
+
+
+def verify_adaptive_report(state, report, *, investigation_id):
+    contract = compile_adaptive_contract(state, investigation_id=investigation_id)
+    if type(report) is not dict or type(report.get('focus_decision')) is not dict:
+        raise ValueError('Invalid report or unsupported pre-correction report version')
+    expected = render_adaptive_report(contract, report.get('selected_focus'), report.get('synthesis_outcome'),
+        model_proposed_focus=report['focus_decision'].get('model_proposed_focus'))
+    # Canonical equality distinguishes booleans from numbers and rejects extra fields.
+    if digest(expected) != digest(report):
+        raise ValueError('Adaptive report reconciliation failed')
+    return expected
+
+
+def validate_synthesis_input(data):
+    flags = {'authentication_sequence_present', 'related_alert_present', 'provider_alert_present',
+             'high_severity_alert_present', 'conflicting_observations_present'}
+    if (type(data) is not dict or set(data) != flags | {'assessment', 'evidence_record_count', 'retrieval_outcomes', 'options'}
+            or any(type(data[k]) is not bool for k in flags)
+            or data['assessment'] not in ('possible_security_incident', 'suspicious_activity_observed', 'inconclusive', 'insufficient_evidence')
+            or type(data['evidence_record_count']) is not int or not 0 <= data['evidence_record_count'] <= 500
+            or type(data['retrieval_outcomes']) is not list or len(data['retrieval_outcomes']) > 8
+            or any(type(x) is not str or x not in ('observed', 'empty', 'partial', 'unavailable') for x in data['retrieval_outcomes'])
+            or type(data['options']) is not list or not 1 <= len(data['options']) <= len(FOCUSES)
+            or any(type(x) is not str or x not in FOCUSES for x in data['options'])
+            or len(set(data['options'])) != len(data['options'])):
+        raise ValueError('Invalid synthesis metadata')
+    return data

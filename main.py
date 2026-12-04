@@ -1677,3 +1677,87 @@ async def execute_adaptive_investigation(
             release_acquisition(thread_id)
 
 
+class AdaptiveReportReviewRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid', strict=True)
+    decision: Literal['approve', 'reject']
+    report_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
+
+
+def _adaptive_report_access(thread_id, investigator, response, request=None):
+    from adaptive_runtime import require_authorized_owner
+    from adaptive_graph import build_adaptive_graph
+    from persistent_state import create_checkpointer, state_database_path
+    from investigation_synthesis import report_view, new_review, audit
+
+    headers = {'Cache-Control': 'no-store, private'}
+    response.headers.update(headers)
+
+    def unavailable(status, detail):
+        return HTTPException(status_code=status, detail=detail, headers=headers)
+
+    try:
+        require_authorized_owner(investigator, thread_id)
+    except PermissionError:
+        raise unavailable(404, 'Investigation unavailable') from None
+    except Exception:
+        raise unavailable(503, 'Investigation unavailable') from None
+    if not claim_acquisition(thread_id):
+        raise unavailable(409, 'Investigation already in progress')
+    saver = None
+    try:
+        database = state_database_path().with_name('adaptive_investigations.sqlite3')
+        if not database.is_file():
+            raise unavailable(404, 'Investigation unavailable')
+        saver = create_checkpointer(database)
+        graph = build_adaptive_graph(checkpointer=saver)
+        config = {'configurable': {'thread_id': thread_id, 'checkpoint_ns': ''}}
+        snapshot = graph.get_state(config)
+        state = snapshot.values or {}
+        if not state:
+            raise unavailable(404, 'Investigation unavailable')
+        if snapshot.next or not state.get('stop_reason') or state.get('synthesis_report') is None:
+            raise unavailable(409, 'Adaptive report not available')
+        if (state.get('execution_scope') or {}).get('owner_id') != investigator.user_id:
+            raise unavailable(404, 'Investigation unavailable')
+        view = report_view(state, investigation_id=thread_id)
+        if request is None:
+            return view
+        try:
+            decision = new_review(state, actor=investigator, investigation_id=thread_id,
+                decision=request.decision, report_sha256=request.report_sha256)
+        except ValueError:
+            audit('adaptive_report_review_denied', 'denied', actor=investigator, investigation_id=thread_id)
+            raise unavailable(409, 'Report not reviewable or report changed') from None
+        # Record an auditable intent before checkpoint mutation. The audit log
+        # and checkpoint are separate local stores, not an atomic transaction.
+        audit('adaptive_report_review_requested', 'pending', actor=investigator, investigation_id=thread_id)
+        graph.update_state(snapshot.config, {'synthesis_review': decision}, as_node='finalize')
+        persisted = graph.get_state(config)
+        if persisted.next or persisted.values.get('synthesis_review') != decision:
+            raise RuntimeError('Report review persistence failed')
+        view = report_view(persisted.values, investigation_id=thread_id)
+        audit('adaptive_report_review_' + ('approved' if request.decision == 'approve' else 'rejected'),
+              'success', actor=investigator, investigation_id=thread_id)
+        return view
+    except HTTPException:
+        raise
+    except Exception:
+        raise unavailable(503, 'Adaptive report unavailable') from None
+    finally:
+        try:
+            if saver is not None:
+                saver.conn.close()
+        finally:
+            release_acquisition(thread_id)
+
+
+@app.get('/alerts/agent/investigations/{thread_id}/adaptive/report')
+def get_adaptive_report(thread_id: str, response: Response,
+        investigator: ReviewerContext = Depends(require_investigator)):
+    return _adaptive_report_access(thread_id, investigator, response)
+
+
+@app.post('/alerts/agent/investigations/{thread_id}/adaptive/report/review')
+def review_adaptive_report(thread_id: str, request: AdaptiveReportReviewRequest, response: Response,
+        investigator: ReviewerContext = Depends(require_investigator)):
+    return _adaptive_report_access(thread_id, investigator, response, request)

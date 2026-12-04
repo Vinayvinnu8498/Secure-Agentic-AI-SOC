@@ -341,17 +341,28 @@ async def retrieval_node(
     return changes
 
 
-def finalize_node(
+async def finalize_node(
     state: AdaptiveGraphState,
     runtime: Runtime[AdaptiveRuntimeContext],
 ):
 
-    validated_state(state, runtime)
+    context, _, _ = validated_state(state, runtime)
 
     if state["stop_reason"] is None:
         raise ValueError("Investigation termination required")
 
+    from investigation_synthesis import synthesize
+
+    try:
+        report = await asyncio.to_thread(synthesize, state, actor=context["actor"],
+                                        investigation_id=context["thread_id"])
+        synthesis = {"synthesis_report": report}
+    except Exception:
+        # Retrieval already completed. Fail closed for reporting without
+        # erasing evidence or changing the existing termination reason.
+        synthesis = {"synthesis_failure": "contract_or_audit_unavailable"}
     return {
+        **synthesis,
         "requires_human_review": True,
         "conclusion_established": False,
         "action_executed": False,

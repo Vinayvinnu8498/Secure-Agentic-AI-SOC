@@ -28,6 +28,9 @@ class AdaptiveGraphState(TypedDict, total=False):
     observations: list[dict]
     qualified_evidence_batches: list[dict]
     correlation: dict
+    synthesis_report: dict
+    synthesis_failure: str
+    synthesis_review: dict | None
 
     stop_reason: str | None
 
@@ -257,6 +260,10 @@ def validate_adaptive_checkpoint(
 
     if stop_reason is not None:
         StopReason(stop_reason)
+
+    if any(k in state for k in ("synthesis_report", "synthesis_review", "synthesis_failure")):
+        from investigation_synthesis import validate_report_review
+        validate_report_review(state, investigation_id=investigation_id)
 
 
 def initialize_adaptive_state(

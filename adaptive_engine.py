@@ -319,7 +319,7 @@ async def run_adaptive_investigation(
             stop_reason = StopReason.EVIDENCE_UNAVAILABLE
             break
 
-    return {
+    result = {
         "thread_id": thread_id,
         "incident_family": incident_family.value,
         "plan": plan.model_dump(mode="json"),
@@ -342,3 +342,13 @@ async def run_adaptive_investigation(
         "conclusion_established": False,
         "action_executed": False,
     }
+
+    from investigation_synthesis import synthesize
+    report_state = {**result, "investigation_id": thread_id,
+        "execution_scope": {"owner_id": actor.user_id, "start": start.isoformat(), "end": end.isoformat()}}
+    try:
+        result["synthesis_report"] = await asyncio.to_thread(
+            synthesize, report_state, actor=actor, investigation_id=thread_id)
+    except Exception:
+        result["synthesis_failure"] = "contract_or_audit_unavailable"
+    return result

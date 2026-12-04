@@ -27,6 +27,13 @@ ALLOWED_EVENTS = {
     "investigation_started",
     "investigation_quarantined",
     "privacy_protection_applied",
+    "adaptive_synthesis_completed",
+    "adaptive_synthesis_fallback",
+    "adaptive_synthesis_rejected",
+    "adaptive_report_review_requested",
+    "adaptive_report_review_approved",
+    "adaptive_report_review_rejected",
+    "adaptive_report_review_denied",
 
     # Human review events
     "human_review_requested",
@@ -101,6 +108,22 @@ def write_audit_event(
         raise ValueError(
             "Unsupported audit event outcome"
         )
+
+    adaptive_outcomes = {
+        "adaptive_synthesis_completed": "success",
+        "adaptive_synthesis_fallback": "success",
+        "adaptive_synthesis_rejected": "denied",
+        "adaptive_report_review_requested": "pending",
+        "adaptive_report_review_approved": "success",
+        "adaptive_report_review_rejected": "success",
+        "adaptive_report_review_denied": "denied",
+    }
+    if event_type in adaptive_outcomes:
+        if (outcome != adaptive_outcomes[event_type] or tool_name is not None
+                or alert_id is not None or privacy_metadata is not None or microsoft_metadata is not None
+                or not all(type(x) is str and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", x)
+                           for x in (thread_id, actor_id))):
+            raise ValueError("Invalid adaptive synthesis audit event")
 
     # Build structured audit record.
     event = {
@@ -243,7 +266,7 @@ _AUDIT_TOOL_NAMES = _AUDIT_TOOL_NAMES | {'lookup_microsoft_evidence'}
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",
-    "structured_evidence", "standalone_baseline", "alert_ingress",
+    "structured_evidence", "standalone_baseline", "alert_ingress", "adaptive_synthesis",
 })
 _PRIVACY_ENTITIES = frozenset({
     "EMAIL_ADDRESS", "PHONE_NUMBER", "US_SSN", "CREDIT_CARD",
