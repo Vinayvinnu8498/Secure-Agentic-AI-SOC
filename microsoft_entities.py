@@ -100,6 +100,10 @@ def validate_entity_details(details, capability):
     if not isinstance(details, str):
         raise ValueError("Invalid normalized evidence details")
 
+    if capability == "defender_process_events":
+        from process_evidence import parse_process_details
+        return parse_process_details(details)
+
     if capability == "defender_email_events":
         from email_evidence import parse_email_details
         return parse_email_details(details)

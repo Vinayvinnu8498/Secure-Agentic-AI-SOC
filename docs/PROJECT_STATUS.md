@@ -1,5 +1,23 @@
 # Project Status - 2026-11-30
 
+## Current checkpoint - P5.6 endpoint process investigation
+
+This checkpoint adds authorized Defender XDR process creation evidence after
+the reviewed phishing and email commit `adf9ef3`. Local acceptance passed
+98 focused tests, with one opt-in Ollama test skipped. The full regression
+result is 1,141 passed with two opt-in Ollama tests skipped.
+
+The endpoint path reports provider-observed process creation and keeps
+malicious execution, compromise and causation unconfirmed. Acceptance uses
+mocked Microsoft responses and the real local MCP, LangGraph and SQLite path.
+Live Defender tenant validation remains pending.
+
+
+Final endpoint acceptance passed 24 targeted tests covering process and email.
+The process review added UTC timestamp normalization and negative tests for
+malformed offsets, expired grants and wrong-tenant grants. No live validation
+was performed.
+
 ## Current checkpoint - P5.6 phishing and email investigation
 
 The working tree extends baseline `df3ec72` with the read-only

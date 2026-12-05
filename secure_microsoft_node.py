@@ -23,6 +23,7 @@ MicrosoftCapability = Literal[
     "defender_alerts",
     "entra_role_changes",
     "defender_email_events",
+    "defender_process_events",
 ]
 
 
@@ -44,6 +45,9 @@ SOURCE_CONTRACTS = {
     ),
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
+    ),
+    "defender_process_events": (
+        "defender_process", "Microsoft Defender XDR", "endpoint_process_creation"
     ),
     "defender_email_events": (
         "defender_email", "Microsoft Defender XDR", "email_processing"
@@ -110,6 +114,10 @@ def validate_microsoft_response(
             record.details,
             capability,
         )
+
+        if capability == "defender_process_events":
+            from process_evidence import validate_process_record
+            validate_process_record(record)
 
         if capability == "defender_email_events":
             from email_evidence import validate_email_record

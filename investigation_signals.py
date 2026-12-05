@@ -29,6 +29,7 @@ class SignalType(str, Enum):
     DIRECTORY_ROLE_CHANGE_FAILED = "directory_role_change_failed"
     DIRECTORY_ROLE_CHANGE_UNKNOWN = "directory_role_change_unknown"
 
+    PROCESS_CREATION_REPORTED = "process_creation_reported"
     PROVIDER_PHISHING_VERDICT = "provider_phishing_verdict"
 
     OTHER_SECURITY_ALERT = "other_security_alert"
@@ -191,6 +192,11 @@ def extract_security_signals(
                 )
             ):
                 classifications = classify_alert(details)
+
+            elif record.event_type == "endpoint_process_creation":
+                from process_evidence import validate_process_record
+                validate_process_record(record)
+                classifications = (SignalType.PROCESS_CREATION_REPORTED,)
 
             elif record.event_type == "email_processing":
                 from email_evidence import validate_email_record

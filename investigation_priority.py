@@ -17,6 +17,7 @@ SIGNAL_PRIORITIES = {
         "privilege_activity": 20,
     },
     "execution_alert": {
+        "endpoint_processes": 40,
         "endpoint_alerts": 30,
         "identity_signins": 10,
     },

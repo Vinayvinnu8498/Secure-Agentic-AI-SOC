@@ -1,5 +1,20 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## Current P5.6 checkpoint - endpoint process investigation
+
+Initial process coverage is available through the authorized
+`defender_process_events` capability on the existing endpoint objective.
+Report v1.4 cites process creation events and records missing evidence about
+process effects and malicious execution. Local acceptance passed 98 focused
+tests, with one opt-in Ollama test skipped. The full regression result is
+1,141 passed with two opt-in Ollama tests skipped. Live validation with authorized Defender telemetry remains
+a separate gate.
+
+
+Final endpoint acceptance passed 24 targeted tests. The device and image
+references support basic creation-event triage and repeat observations.
+Process intent, image provenance and downstream effects still need evidence.
+
 ## Current P5.6 checkpoint - phishing and email investigation
 
 The initial phishing and email scope covers Defender XDR email processing

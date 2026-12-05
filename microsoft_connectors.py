@@ -90,6 +90,22 @@ class MicrosoftEvidenceConnector:
                 "Timespan": f"{start}/{end}",
             }
 
+        elif capability == "defender_process_events":
+            audience = "https://graph.microsoft.com"
+            url = audience + "/v1.0/security/runHuntingQuery"
+            body = {
+                "Query": (
+                    "DeviceProcessEvents "
+                    f"| where Timestamp >= datetime({start}) "
+                    f"and Timestamp < datetime({end}) "
+                    '| where ActionType == "ProcessCreated" '
+                    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, FileName "
+                    "| order by Timestamp desc, DeviceId asc, ReportId asc "
+                    f"| take {limit}"
+                ),
+                "Timespan": f"{start}/{end}",
+            }
+
         elif capability == "sentinel_signins":
             if not self.workspace_id:
                 raise ConnectorError("Approved workspace required")
@@ -152,7 +168,11 @@ class MicrosoftEvidenceConnector:
 
                         content.extend(chunk)
 
-                    payload = json.loads(content)
+                    if capability in {"defender_email_events", "defender_process_events"}:
+                        from microsoft_hunting import unique_json_object
+                        payload = json.loads(content, object_pairs_hook=unique_json_object)
+                    else:
+                        payload = json.loads(content)
 
         except (httpx.HTTPError, ValueError):
             raise ConnectorError("Evidence retrieval failed") from None
@@ -174,12 +194,16 @@ class MicrosoftEvidenceConnector:
         ):
             raise ConnectorError("Invalid pagination metadata")
 
-        if capability == "defender_email_events":
-            from email_evidence import parse_hunting_results
+        if capability in {"defender_email_events", "defender_process_events"}:
+            from email_evidence import HUNTING_COLUMNS as EMAIL_COLUMNS
+            from process_evidence import HUNTING_COLUMNS as PROCESS_COLUMNS
+            from microsoft_hunting import parse_hunting_results
+
+            columns = EMAIL_COLUMNS if capability == "defender_email_events" else PROCESS_COLUMNS
             try:
-                records = parse_hunting_results(payload)
+                records = parse_hunting_results(payload, columns)
             except ValueError:
-                raise ConnectorError("Invalid email hunting response") from None
+                raise ConnectorError("Invalid hunting response") from None
         elif body is None:
             records = payload.get("value")
         else:

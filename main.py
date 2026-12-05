@@ -1309,6 +1309,7 @@ class MicrosoftAcquisitionRequest(AcquisitionBaseModel):
         "defender_alerts",
         "entra_role_changes",
         "defender_email_events",
+        "defender_process_events",
     ]
 
     start: AcquisitionDateTime

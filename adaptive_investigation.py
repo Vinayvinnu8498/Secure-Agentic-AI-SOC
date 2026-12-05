@@ -12,6 +12,7 @@ from pydantic import (
 class EvidenceCapability(str, Enum):
     IDENTITY_SIGNINS = "identity_signins"
     ENDPOINT_ALERTS = "endpoint_alerts"
+    ENDPOINT_PROCESSES = "endpoint_processes"
     FILE_ACTIVITY = "file_activity"
     NETWORK_ACTIVITY = "network_activity"
     PRIVILEGE_ACTIVITY = "privilege_activity"
@@ -46,6 +47,7 @@ OBJECTIVE_CAPABILITIES = {
     }),
     InvestigationObjective.ESTABLISH_ENDPOINT_ACTIVITY: frozenset({
         EvidenceCapability.ENDPOINT_ALERTS,
+        EvidenceCapability.ENDPOINT_PROCESSES,
     }),
     InvestigationObjective.DETERMINE_DATA_EXPOSURE: frozenset({
         EvidenceCapability.FILE_ACTIVITY,

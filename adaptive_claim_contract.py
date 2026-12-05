@@ -17,11 +17,13 @@ from microsoft_entities import validate_entity_details
 from safe_evidence import QualifiedEvidenceBatch
 
 from email_evidence import EMAIL_NAMESPACE, validate_email_record
+from process_evidence import PROCESS_NAMESPACE, validate_process_record
 from privilege_evidence import ROLE_NAMESPACE, validate_role_record, role_associations
 
 VERSION = '1.1'
 FOCUS_POLICY_VERSION = '1.0'
 SOURCE_CONTRACTS = {
+    'defender_process_events': ('Microsoft Defender XDR', 'endpoint_process_creation', 'endpoint_processes'),
     'defender_email_events': ('Microsoft Defender XDR', 'email_processing', 'email_activity'),
     'entra_signins': ('Microsoft Entra ID', 'identity_signin', 'identity_signins'),
     'sentinel_signins': ('Microsoft Sentinel', 'identity_signin', 'identity_signins'),
@@ -33,6 +35,7 @@ FOCUSES = {
     'review_authentication': 'Review authentication failure reasons, MFA outcome and verified account ownership.',
     'review_alert_association': 'Review the associated alert and obtain verified endpoint activity and device/account linkage.',
     'review_provider_alert': 'Review the provider alert and obtain its underlying activity evidence.',
+    'review_process_activity': 'Review the reported process creation and obtain authorized evidence about the image, its execution context and effects.',
     'review_email_activity': 'Verify the provider verdict, reported delivery and recipient identity, then review any user interaction and later authentication in authorized records.',
     'review_role_activity': 'Verify the reported role membership operation, affected principal, role scope, approval and business justification using authorized records.',
     'reconcile_observations': 'Reconcile possible mirrored or conflicting provider observations before relying on event equivalence.',
@@ -83,6 +86,7 @@ def compile_adaptive_contract(state, *, investigation_id):
             defender = DEFENDER_NAMESPACE.fullmatch(namespace)
             role = ROLE_NAMESPACE.fullmatch(namespace)
             email = EMAIL_NAMESPACE.fullmatch(namespace)
+            process = PROCESS_NAMESPACE.fullmatch(namespace)
             if match:
                 tenant = match.group(1) or match.group(2)
                 operation = 'entra_signins' if match.group(1) else 'sentinel_signins'
@@ -94,6 +98,9 @@ def compile_adaptive_contract(state, *, investigation_id):
             elif email:
                 tenant, operation = email.group(1), 'defender_email_events'
                 validate_email_record(r)
+            elif process:
+                tenant, operation = process.group(1), 'defender_process_events'
+                validate_process_record(r)
             else:
                 raise ValueError('Unsupported adaptive report source')
             source, event_type, capability = SOURCE_CONTRACTS[operation]
@@ -147,13 +154,18 @@ def compile_adaptive_contract(state, *, investigation_id):
     privilege_scope = 'privilege_activity' in {x.value for x in plan.authorized_capabilities}
     email_records = [r for r, capability, _ in records.values() if capability == 'email_activity']
     email_scope = 'email_activity' in {x.value for x in plan.authorized_capabilities}
+    process_records = [r for r, capability, _ in records.values() if capability == 'endpoint_processes']
+    process_scope = 'endpoint_processes' in {x.value for x in plan.authorized_capabilities}
     version = '1.2' if privilege_scope else VERSION
     if email_scope:
         version = '1.3'
+    if process_scope:
+        version = '1.4'
     time_semantics = {
         'endpoint_alerts': 'alert_creation',
         'privilege_activity': 'directory_audit_activity',
         'email_activity': 'email_processing_event',
+        'endpoint_processes': 'process_creation_event',
         'identity_signins': 'sign_in_event',
     }
     facts = []
@@ -254,9 +266,13 @@ def compile_adaptive_contract(state, *, investigation_id):
         assessment, preferred = 'suspicious_activity_observed', 'review_email_activity'
     elif role_records:
         assessment, preferred = 'inconclusive', 'review_role_activity'
+    elif process_records:
+        assessment, preferred = 'inconclusive', 'review_process_activity'
     else:
         assessment, preferred = 'insufficient_evidence', 'review_coverage'
     eligible = {'review_coverage', preferred}
+    if process_records:
+        eligible.add('review_process_activity')
     if email_records:
         eligible.add('review_email_activity')
     if role_records:
@@ -268,7 +284,11 @@ def compile_adaptive_contract(state, *, investigation_id):
     if related:
         eligible.add('review_alert_association')
     gaps = ['compromise_not_established', 'causation_not_established',
-            'endpoint_execution_not_established', 'native_cross_provider_event_equivalence_not_established']
+            'native_cross_provider_event_equivalence_not_established']
+    if not process_records:
+        gaps.append('endpoint_execution_not_established')
+    if process_scope:
+        gaps.extend(['malicious_execution_not_established', 'process_effects_not_established'])
     if any(v[1] == 'identity_signins' for v in records.values()):
         gaps.extend(['mfa_outcome_not_established', 'authentication_actor_not_established'])
     if privilege_scope:
@@ -321,6 +341,14 @@ def compile_adaptive_contract(state, *, investigation_id):
         ]
         model_input['email_activity_present'] = bool(email_records)
         model_input['email_association_present'] = bool(email_links)
+    if process_scope:
+        report['process_activity'] = [
+            dict(evidence_id=r.evidence_id, observation='provider_reported_process_creation', **validate_process_record(r))
+            for r in sorted(process_records, key=lambda r: r.evidence_id)
+        ]
+        report['process_creation_observed'] = bool(process_records)
+        report['malicious_execution_established'] = False
+        model_input['process_activity_present'] = bool(process_records)
     return report, model_input, preferred
 
 
@@ -376,6 +404,8 @@ def validate_synthesis_input(data):
     flags = {'authentication_sequence_present', 'related_alert_present', 'provider_alert_present',
              'high_severity_alert_present', 'conflicting_observations_present'}
     if type(data) is dict:
+        if 'process_activity_present' in data:
+            flags.add('process_activity_present')
         for activity, association in (
             ('role_activity_present', 'role_association_present'),
             ('email_activity_present', 'email_association_present'),
@@ -391,6 +421,7 @@ def validate_synthesis_input(data):
             or type(data['options']) is not list or not 1 <= len(data['options']) <= len(FOCUSES)
             or any(type(x) is not str or x not in FOCUSES for x in data['options'])
             or len(set(data['options'])) != len(data['options'])
+            or ('review_process_activity' in data['options'] and data.get('process_activity_present') is not True)
             or ('review_email_activity' in data['options'] and data.get('email_activity_present') is not True)
             or (data.get('email_association_present') is True and data.get('email_activity_present') is not True)
             or ('review_role_activity' in data['options'] and data.get('role_activity_present') is not True)

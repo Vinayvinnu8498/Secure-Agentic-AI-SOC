@@ -2,9 +2,10 @@
 
 import json
 import re
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 from correlation_identity import EntityType
+from microsoft_hunting import canonical_hunting_timestamp, reject_hunting_injection
 
 
 EMAIL_NAMESPACE = re.compile(r"ms\.defender_email\.([0-9a-f]{32})")
@@ -21,51 +22,8 @@ HUNTING_COLUMNS = {
 }
 
 
-def parse_hunting_results(payload):
-    schema, rows = payload.get("schema"), payload.get("results")
-    if not isinstance(schema, list) or len(schema) != len(HUNTING_COLUMNS):
-        raise ValueError("Invalid email hunting schema")
-    if any(
-        not isinstance(column, dict)
-        or type(column.get("name")) is not str
-        or type(column.get("type")) is not str
-        for column in schema
-    ) or {column["name"]: column["type"] for column in schema} != HUNTING_COLUMNS:
-        raise ValueError("Unexpected email hunting columns")
-    if not isinstance(rows, list):
-        raise ValueError("Invalid email hunting results")
-    names = {name.lower(): name for name in HUNTING_COLUMNS}
-    records = []
-    for row in rows:
-        if (
-            not isinstance(row, dict)
-            or len(row) != len(names)
-            or {name.lower() for name in row} != names.keys()
-            or any(type(value) is not str for value in row.values())
-        ):
-            raise ValueError("Invalid email hunting row")
-        records.append({names[name.lower()]: value for name, value in row.items()})
-    return records
-
-
-def canonical_hunting_timestamp(raw):
-    match = re.fullmatch(
-        r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,7}))?(Z|[+-]\d{2}:\d{2})",
-        raw,
-        flags=re.ASCII,
-    )
-    if match is None:
-        raise ValueError("Invalid hunting event timestamp")
-    second, fraction, offset = match.groups()
-    utc_second = datetime.fromisoformat(second + offset).astimezone(timezone.utc)
-    return utc_second.isoformat(), (fraction or "").ljust(7, "0")
-
-
 def normalize_email_event(item, *, entity_reference):
-    from prompt_injection_gate import inspect_prompt_injection
-
-    if inspect_prompt_injection({"events": [{"details": json.dumps(item, ensure_ascii=False)}]})["blocked"]:
-        raise PermissionError("Unsafe email evidence admission denied")
+    reject_hunting_injection(item)
     if not re.search(r"\bphish\b", item["ThreatTypes"], re.IGNORECASE):
         raise ValueError("Email evidence outside phishing query scope")
     message_id, report_id = item["NetworkMessageId"], item["ReportId"]

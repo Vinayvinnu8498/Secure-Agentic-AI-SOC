@@ -34,6 +34,9 @@ CAPABILITIES = {
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
     ),
+    "defender_process_events": (
+        "defender_process", "Microsoft Defender XDR", "endpoint_process_creation"
+    ),
     "defender_email_events": (
         "defender_email", "Microsoft Defender XDR", "email_processing"
     ),
@@ -148,6 +151,12 @@ class AuthorizedMicrosoftEvidence:
                     ),
                     "status": item.get("status"),
                 }
+
+            elif capability == "defender_process_events":
+                from process_evidence import normalize_process_event
+                native_id, event_time, details = normalize_process_event(
+                    item, entity_reference=entity_reference,
+                )
 
             elif capability == "defender_email_events":
                 from email_evidence import normalize_email_event

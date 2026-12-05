@@ -1,5 +1,40 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+## P5.6 endpoint process evidence
+
+The optional `defender_process_events` operation requires explicit connector
+configuration and an active, owner-bound case grant. It queries the Graph
+Security hunting endpoint with a fixed read-only `DeviceProcessEvents`
+projection, a `ProcessCreated` filter, a half-open window of at most 24 hours,
+and a maximum of 100 rows. Results at the row cap are partial. [Microsoft
+DeviceProcessEvents schema](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-deviceprocessevents-table)
+
+The query projects event time, Defender device ID, report counter, action
+type and image name. Device and image references are tenant- and case-scoped
+HMACs. The event reference uses the device, report counter and canonical
+timestamp. Command lines, paths, hostnames and account names are outside
+the projection. Duplicate or malformed results fail admission, and known
+injection patterns are rejected before normalization.
+
+The endpoint objective can collect process telemetry independently of
+Defender alerts. Report v1.4 cites admitted process creation events and
+requires human review. A creation event leaves image intent, process
+effects, causal linkage and malicious execution unconfirmed. The model
+receives controlled metadata and choices.
+
+Local acceptance passed 98 focused tests with one opt-in Ollama test
+skipped. The full regression result is 1,141 passed with two opt-in Ollama tests skipped. Microsoft OAuth
+and Graph were mocked. Live tenant permissions and telemetry availability
+await validation.
+
+
+Final endpoint acceptance passed 24 targeted tests. Event identity preserves
+100-nanosecond timestamp precision, and the existing evidence contract stores
+UTC event times at microsecond precision. Case-scoped device and image keys
+provide repeat-observation context for triage. Image names, arguments and
+paths are unavailable to the report, so it cannot determine process intent
+or identify an image by name.
+
 ## P5.6 phishing and email evidence
 
 Configure `defender_email_events` in `SOC_MICROSOFT_CAPABILITIES` and in the
