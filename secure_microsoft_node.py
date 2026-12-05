@@ -25,6 +25,7 @@ MicrosoftCapability = Literal[
     "defender_email_events",
     "defender_process_events",
     "defender_file_events",
+    "defender_network_events",
 ]
 
 
@@ -46,6 +47,9 @@ SOURCE_CONTRACTS = {
     ),
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
+    ),
+    "defender_network_events": (
+        "defender_network", "Microsoft Defender XDR", "endpoint_network_connection"
     ),
     "defender_file_events": (
         "defender_file", "Microsoft Defender XDR", "endpoint_file_activity"
@@ -118,6 +122,10 @@ def validate_microsoft_response(
             record.details,
             capability,
         )
+
+        if capability == "defender_network_events":
+            from network_evidence import validate_network_record
+            validate_network_record(record)
 
         if capability == "defender_file_events":
             from file_evidence import validate_file_record

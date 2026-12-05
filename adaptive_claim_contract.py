@@ -18,12 +18,14 @@ from safe_evidence import QualifiedEvidenceBatch
 
 from email_evidence import EMAIL_NAMESPACE, validate_email_record
 from file_evidence import FILE_NAMESPACE, validate_file_record
+from network_evidence import NETWORK_NAMESPACE, validate_network_record
 from process_evidence import PROCESS_NAMESPACE, validate_process_record
 from privilege_evidence import ROLE_NAMESPACE, validate_role_record, role_associations
 
 VERSION = '1.1'
 FOCUS_POLICY_VERSION = '1.0'
 SOURCE_CONTRACTS = {
+    'defender_network_events': ('Microsoft Defender XDR', 'endpoint_network_connection', 'network_activity'),
     'defender_file_events': ('Microsoft Defender XDR', 'endpoint_file_activity', 'file_activity'),
     'defender_process_events': ('Microsoft Defender XDR', 'endpoint_process_creation', 'endpoint_processes'),
     'defender_email_events': ('Microsoft Defender XDR', 'email_processing', 'email_activity'),
@@ -37,6 +39,7 @@ FOCUSES = {
     'review_authentication': 'Review authentication failure reasons, MFA outcome and verified account ownership.',
     'review_alert_association': 'Review the associated alert and obtain verified endpoint activity and device/account linkage.',
     'review_provider_alert': 'Review the provider alert and obtain its underlying activity evidence.',
+    'review_network_activity': 'Review the reported connections, remote endpoint, access authorization and any independent evidence of data transfer.',
     'review_file_activity': 'Review the reported file operations and obtain authorized evidence of file contents, access authorization, and any transfer or destination.',
     'review_process_activity': 'Review the reported process creation and obtain authorized evidence about the image, its execution context and effects.',
     'review_email_activity': 'Verify the provider verdict, reported delivery and recipient identity, then review any user interaction and later authentication in authorized records.',
@@ -91,6 +94,7 @@ def compile_adaptive_contract(state, *, investigation_id):
             email = EMAIL_NAMESPACE.fullmatch(namespace)
             process = PROCESS_NAMESPACE.fullmatch(namespace)
             file_source = FILE_NAMESPACE.fullmatch(namespace)
+            network_source = NETWORK_NAMESPACE.fullmatch(namespace)
             if match:
                 tenant = match.group(1) or match.group(2)
                 operation = 'entra_signins' if match.group(1) else 'sentinel_signins'
@@ -108,6 +112,9 @@ def compile_adaptive_contract(state, *, investigation_id):
             elif file_source:
                 tenant, operation = file_source.group(1), 'defender_file_events'
                 validate_file_record(r)
+            elif network_source:
+                tenant, operation = network_source.group(1), 'defender_network_events'
+                validate_network_record(r)
             else:
                 raise ValueError('Unsupported adaptive report source')
             source, event_type, capability = SOURCE_CONTRACTS[operation]
@@ -165,6 +172,8 @@ def compile_adaptive_contract(state, *, investigation_id):
     process_scope = 'endpoint_processes' in {x.value for x in plan.authorized_capabilities}
     file_records = [r for r, capability, _ in records.values() if capability == 'file_activity']
     file_scope = 'file_activity' in {x.value for x in plan.authorized_capabilities}
+    network_records = [r for r, capability, _ in records.values() if capability == 'network_activity']
+    network_scope = 'network_activity' in {x.value for x in plan.authorized_capabilities}
     version = '1.2' if privilege_scope else VERSION
     if email_scope:
         version = '1.3'
@@ -172,12 +181,15 @@ def compile_adaptive_contract(state, *, investigation_id):
         version = '1.4'
     if file_scope:
         version = '1.5'
+    if network_scope:
+        version = '1.6'
     time_semantics = {
         'endpoint_alerts': 'alert_creation',
         'privilege_activity': 'directory_audit_activity',
         'email_activity': 'email_processing_event',
         'endpoint_processes': 'process_creation_event',
         'file_activity': 'file_system_event',
+        'network_activity': 'network_connection_event',
         'identity_signins': 'sign_in_event',
     }
     facts = []
@@ -282,9 +294,13 @@ def compile_adaptive_contract(state, *, investigation_id):
         assessment, preferred = 'inconclusive', 'review_file_activity'
     elif process_records:
         assessment, preferred = 'inconclusive', 'review_process_activity'
+    elif network_records:
+        assessment, preferred = 'inconclusive', 'review_network_activity'
     else:
         assessment, preferred = 'insufficient_evidence', 'review_coverage'
     eligible = {'review_coverage', preferred}
+    if network_records:
+        eligible.add('review_network_activity')
     if file_records:
         eligible.add('review_file_activity')
     if process_records:
@@ -316,6 +332,11 @@ def compile_adaptive_contract(state, *, investigation_id):
     if file_scope:
         gaps.extend(['file_contents_not_established', 'unauthorized_access_not_established',
                      'transfer_destination_not_established', 'data_exfiltration_not_established'])
+    if network_scope:
+        gaps.extend(['lateral_movement_not_established', 'remote_session_not_established',
+                     'transferred_content_not_established'])
+        if not file_scope:
+            gaps.append('data_exfiltration_not_established')
     objective_coverage = [x.model_dump(mode='json') for x in assess_objectives(plan, observations)]
     # Canonicalize unordered policy collections to make digests stable across
     # Python processes (frozenset serialization order can otherwise change).
@@ -376,6 +397,14 @@ def compile_adaptive_contract(state, *, investigation_id):
         report['data_exposure_established'] = False
         report['data_exfiltration_established'] = False
         model_input['file_activity_present'] = bool(file_records)
+    if network_scope:
+        report['network_activity'] = [
+            dict(evidence_id=r.evidence_id, **validate_network_record(r))
+            for r in sorted(network_records, key=lambda r: (r.event_time, r.evidence_id))
+        ]
+        report['lateral_movement_established'] = False
+        report['data_exfiltration_established'] = False
+        model_input['network_activity_present'] = bool(network_records)
     return report, model_input, preferred
 
 
@@ -431,7 +460,7 @@ def validate_synthesis_input(data):
     flags = {'authentication_sequence_present', 'related_alert_present', 'provider_alert_present',
              'high_severity_alert_present', 'conflicting_observations_present'}
     if type(data) is dict:
-        flags.update({'process_activity_present', 'file_activity_present'} & data.keys())
+        flags.update({'process_activity_present', 'file_activity_present', 'network_activity_present'} & data.keys())
         for activity, association in (
             ('role_activity_present', 'role_association_present'),
             ('email_activity_present', 'email_association_present'),
@@ -447,6 +476,7 @@ def validate_synthesis_input(data):
             or type(data['options']) is not list or not 1 <= len(data['options']) <= len(FOCUSES)
             or any(type(x) is not str or x not in FOCUSES for x in data['options'])
             or len(set(data['options'])) != len(data['options'])
+            or ('review_network_activity' in data['options'] and data.get('network_activity_present') is not True)
             or ('review_file_activity' in data['options'] and data.get('file_activity_present') is not True)
             or ('review_process_activity' in data['options'] and data.get('process_activity_present') is not True)
             or ('review_email_activity' in data['options'] and data.get('email_activity_present') is not True)

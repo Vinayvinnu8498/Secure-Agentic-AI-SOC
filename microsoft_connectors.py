@@ -135,6 +135,28 @@ class MicrosoftEvidenceConnector:
                 "Timespan": f"{start}/{end}",
             }
 
+        elif capability == "defender_network_events":
+            from network_evidence import HUNTING_COLUMNS, NETWORK_ACTIONS
+
+            hunting_columns = HUNTING_COLUMNS
+            action_filter = ", ".join(json.dumps(action) for action in NETWORK_ACTIONS)
+            audience = "https://graph.microsoft.com"
+            url = audience + "/v1.0/security/runHuntingQuery"
+            body = {
+                "Query": (
+                    "DeviceNetworkEvents "
+                    f"| where Timestamp >= datetime({start}) "
+                    f"and Timestamp < datetime({end}) "
+                    f"| where ActionType in ({action_filter}) "
+                    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, "
+                    "RemoteIP, RemotePort = tostring(RemotePort), Protocol, "
+                    "InitiatingProcessFileName, InitiatingProcessAccountUpn "
+                    "| order by Timestamp desc, DeviceId asc, ReportId asc "
+                    f"| take {limit}"
+                ),
+                "Timespan": f"{start}/{end}",
+            }
+
         elif capability == "sentinel_signins":
             if not self.workspace_id:
                 raise ConnectorError("Approved workspace required")

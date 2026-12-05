@@ -1,5 +1,45 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+## P5.6 network evidence and combined investigations
+
+The `defender_network_events` operation uses the same read-only Microsoft Graph
+Security hunting endpoint and owner-bound case grant as the other Defender
+sources. The fixed `DeviceNetworkEvents` query admits reported connection
+successes and failures over a half-open window of at most 24 hours and up to
+100 rows. It projects event time, device and report identity, action, remote
+endpoint and protocol, and initiating image and account names. Normalization
+retains tenant- and case-scoped device, IP, image, and account references,
+plus controlled outcome, port and protocol. Raw identifiers stay within
+acquisition. Schema, UTC timestamps, provenance, duplicates, time bounds,
+privacy and injection checks apply before checkpoint admission. [Defender
+network schema](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-devicenetworkevents-table)
+
+The `combined` family uses the configured capabilities intersected with the
+active case grant and a server-selected cap of eight retrievals, eight planner
+decisions and 400 records. Each capability is attempted at most once per
+investigation. LangGraph checkpoints qualified evidence and recovers the
+same deterministic report and correlation from SQLite for human review.
+
+Existing same-account authentication associations cover delivered email
+and later role changes. A new network observation can link to a prior
+authentication sequence within 30 minutes via the reported initiating account,
+or to prior process creation within ten minutes via the same Defender device
+and image references. A successful TCP connection can link to a file operation
+within five minutes via the same device and a compatible reported SMB or NFS
+service port. Each association cites its supporting observations. Image names
+can describe multiple process instances, and compatible service activity
+leaves session and file transfer identity unresolved. Report v1.6 keeps
+malicious execution, compromise, lateral movement, exposure and exfiltration
+unconfirmed whenever those claims are in scope.
+
+Local acceptance exercised mocked Microsoft acquisition through the real
+MCP, graph, checkpoint and review path. Full regression: 1,167 passed and one opt-in advisory synthesis test failed.
+Actual Ollama tests verified multi-source planning and deterministic
+report focus. Both installed models missed the advisory agreement threshold.
+Live Microsoft consent, telemetry and query behavior remain P5.7 validation
+work.
+
+
 ## P5.6 file activity evidence
 
 The `defender_file_events` operation requires explicit connector enablement and

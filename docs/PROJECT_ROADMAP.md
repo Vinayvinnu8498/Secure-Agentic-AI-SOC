@@ -1,5 +1,24 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## P5.6 consolidated acceptance and P5.7 readiness
+
+P5.6 local validation covers grant-checked Defender connection retrieval
+and combined correlation across the six investigation domains. Local
+regression: 1,167 passed and one opt-in advisory synthesis test failed. The actual local advisory acceptance check remains
+open. Multisource planning and deterministic focus passed, and agreement
+with the preferred focus was below threshold on both installed models.
+
+P5.7 can proceed to read-only validation in an existing authorized lab tenant.
+Check application consent and least-privilege permissions for each operation,
+telemetry availability and retention for each table, and the approved
+Sentinel workspace scope if Sentinel is included. Exercise a small bounded
+request for each enabled capability and capture provenance, empty/partial
+coverage, and the outcome of denied requests. Verify actual response types,
+provider action values, time boundaries, throttling behavior and redaction
+before admitting live evidence. Keep production rollout gated on those
+results. [Graph security hunting API](https://learn.microsoft.com/en-us/graph/api/security-security-runhuntingquery?view=graph-rest-1.0)
+
+
 ## Current P5.6 checkpoint - file activity and data exposure
 
 The initial file evidence scope covers Defender creation, modification, deletion

@@ -299,6 +299,8 @@ def correlate_identity_and_alerts(
     alerts_by_account = defaultdict(list)
     email_records = []
     file_records = []
+    process_records = []
+    network_records = []
     records = {}
 
     for raw_batch in batches:
@@ -314,6 +316,10 @@ def correlate_identity_and_alerts(
                 email_records.append(record)
             if record.event_type == "endpoint_file_activity":
                 file_records.append(record)
+            if record.event_type == "endpoint_process_creation":
+                process_records.append(record)
+            if record.event_type == "endpoint_network_connection":
+                network_records.append(record)
             if record.event_type != "security_alert":
                 continue
 
@@ -462,6 +468,13 @@ def correlate_identity_and_alerts(
 
         result["correlation_version"] = "1.3"
         result["file_path_relationships"] = group_file_path_observations(file_records)
+    if network_records:
+        from endpoint_correlation import correlate_network_activity
+
+        result["correlation_version"] = "1.4"
+        result["endpoint_activity_relationships"] = correlate_network_activity(
+            network_records, process_records, file_records, authentication["findings"], records,
+        )
     return result
 
 

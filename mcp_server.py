@@ -336,6 +336,7 @@ async def lookup_microsoft_evidence(
         "defender_email_events",
         "defender_process_events",
         "defender_file_events",
+        "defender_network_events",
     }:
         raise ToolError("Unsupported evidence capability")
 

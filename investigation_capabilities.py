@@ -18,6 +18,7 @@ class IncidentFamily(str, Enum):
     NETWORK = "network"
     PRIVILEGE = "privilege"
     EMAIL = "email"
+    COMBINED = "combined"
     UNKNOWN = "unknown"
 
 
@@ -39,6 +40,7 @@ INCIDENT_OBJECTIVES = MappingProxyType({
     IncidentFamily.NETWORK: (
         InvestigationObjective.ESTABLISH_NETWORK_ACTIVITY,
         InvestigationObjective.ESTABLISH_ENDPOINT_ACTIVITY,
+        InvestigationObjective.ESTABLISH_IDENTITY_ACTIVITY,
     ),
     IncidentFamily.PRIVILEGE: (
         InvestigationObjective.ASSESS_PRIVILEGE_CHANGES,
@@ -48,6 +50,14 @@ INCIDENT_OBJECTIVES = MappingProxyType({
         InvestigationObjective.ESTABLISH_EMAIL_ACTIVITY,
         InvestigationObjective.ESTABLISH_IDENTITY_ACTIVITY,
         InvestigationObjective.ESTABLISH_ENDPOINT_ACTIVITY,
+    ),
+    IncidentFamily.COMBINED: (
+        InvestigationObjective.ESTABLISH_IDENTITY_ACTIVITY,
+        InvestigationObjective.ASSESS_PRIVILEGE_CHANGES,
+        InvestigationObjective.ESTABLISH_EMAIL_ACTIVITY,
+        InvestigationObjective.ESTABLISH_ENDPOINT_ACTIVITY,
+        InvestigationObjective.DETERMINE_DATA_EXPOSURE,
+        InvestigationObjective.ESTABLISH_NETWORK_ACTIVITY,
     ),
     IncidentFamily.UNKNOWN: (
         InvestigationObjective.VALIDATE_ALERT,
@@ -77,6 +87,11 @@ MICROSOFT_BINDINGS = (
         EvidenceCapability.ENDPOINT_ALERTS,
         "microsoft",
         "defender_alerts",
+    ),
+    CapabilityBinding(
+        EvidenceCapability.NETWORK_ACTIVITY,
+        "microsoft",
+        "defender_network_events",
     ),
     CapabilityBinding(
         EvidenceCapability.FILE_ACTIVITY,

@@ -1311,6 +1311,7 @@ class MicrosoftAcquisitionRequest(AcquisitionBaseModel):
         "defender_email_events",
         "defender_process_events",
         "defender_file_events",
+        "defender_network_events",
     ]
 
     start: AcquisitionDateTime
@@ -1475,6 +1476,7 @@ class AdaptiveInvestigationRequest(AcquisitionBaseModel):
         "network",
         "privilege",
         "email",
+        "combined",
         "unknown",
     ]
 

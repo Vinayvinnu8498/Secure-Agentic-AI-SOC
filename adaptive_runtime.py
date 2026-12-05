@@ -100,10 +100,15 @@ async def start_authorized_adaptive_run(
     )
 
     # The caller and model cannot supply arbitrary budgets.
+    budget = (
+        InvestigationBudget(max_retrievals=8, max_records=400, max_planner_decisions=8)
+        if incident_family is IncidentFamily.COMBINED
+        else InvestigationBudget()
+    )
     plan = build_investigation_plan(
         incident_family=incident_family,
         bindings=bindings,
-        budget=InvestigationBudget(),
+        budget=budget,
     )
 
     config = {

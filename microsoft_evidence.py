@@ -34,6 +34,9 @@ CAPABILITIES = {
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
     ),
+    "defender_network_events": (
+        "defender_network", "Microsoft Defender XDR", "endpoint_network_connection"
+    ),
     "defender_file_events": (
         "defender_file", "Microsoft Defender XDR", "endpoint_file_activity"
     ),
@@ -154,6 +157,12 @@ class AuthorizedMicrosoftEvidence:
                     ),
                     "status": item.get("status"),
                 }
+
+            elif capability == "defender_network_events":
+                from network_evidence import normalize_network_event
+                native_id, event_time, details = normalize_network_event(
+                    item, entity_reference=entity_reference,
+                )
 
             elif capability == "defender_file_events":
                 from file_evidence import normalize_file_event

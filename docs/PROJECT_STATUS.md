@@ -1,5 +1,29 @@
 # Project Status - 2026-11-30
 
+## Current checkpoint - P5.6 consolidated acceptance
+
+File activity acceptance passed 24 targeted tests and was committed at
+`2fb25b2`. The network capability adds bounded, read-only Defender
+`DeviceNetworkEvents` evidence. The combined incident family can collect
+authorized identity, privilege, email, process, file and network evidence
+in one owner-bound investigation. Report v1.6 cites provisional associations
+and preserves mandatory human review.
+
+- Targeted network acceptance: 12 passed.
+- Combined acceptance: 1 passed through API, MCP, LangGraph and SQLite, with 13 records across six capabilities.
+- Opt-in Ollama acceptance: multisource planning and persistent correlated
+  synthesis passed on both installed models. Advisory agreement was 4/8
+  with `llama3.2:1b` and 3/8 with `llama3.2:3b`, below the 6/8 threshold.
+  Each model returned 10/10 valid responses and the deterministic focus was
+  correct in all 10 cases. The default model and acceptance threshold remain
+  as configured.
+- Full regression: 1,167 passed and the independent opt-in advisory synthesis benchmark failed. The previous baseline was 1,153 passing tests.
+
+The final network and combined security review found no confirmed defects. Real local MCP, LangGraph, SQLite and report review were exercised. Microsoft
+OAuth and Graph interactions used fixtures. Live Microsoft tenant validation
+remains pending. No paid cloud resources were enabled.
+
+
 ## Current checkpoint - P5.6 file activity and data exposure
 
 Endpoint process acceptance is committed at `85487ca`. This checkpoint adds

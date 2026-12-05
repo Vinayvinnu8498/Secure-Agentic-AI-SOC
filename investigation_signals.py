@@ -29,6 +29,8 @@ class SignalType(str, Enum):
     DIRECTORY_ROLE_CHANGE_FAILED = "directory_role_change_failed"
     DIRECTORY_ROLE_CHANGE_UNKNOWN = "directory_role_change_unknown"
 
+    NETWORK_CONNECTION_SUCCESS_REPORTED = "network_connection_success_reported"
+    NETWORK_CONNECTION_FAILURE_REPORTED = "network_connection_failure_reported"
     FILE_CREATION_REPORTED = "file_creation_reported"
     FILE_MODIFICATION_REPORTED = "file_modification_reported"
     FILE_DELETION_REPORTED = "file_deletion_reported"
@@ -196,6 +198,11 @@ def extract_security_signals(
                 )
             ):
                 classifications = classify_alert(details)
+
+            elif record.event_type == "endpoint_network_connection":
+                from network_evidence import validate_network_record
+                action = validate_network_record(record)["action"]
+                classifications = (SignalType(f"network_connection_{action}_reported"),)
 
             elif record.event_type == "endpoint_file_activity":
                 from file_evidence import validate_file_record

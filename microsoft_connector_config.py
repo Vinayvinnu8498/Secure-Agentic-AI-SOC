@@ -12,6 +12,7 @@ SUPPORTED_CAPABILITIES = frozenset({
     "defender_email_events",
     "defender_process_events",
     "defender_file_events",
+    "defender_network_events",
 })
 
 
