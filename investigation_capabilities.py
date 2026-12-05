@@ -79,6 +79,11 @@ MICROSOFT_BINDINGS = (
         "defender_alerts",
     ),
     CapabilityBinding(
+        EvidenceCapability.EMAIL_ACTIVITY,
+        "microsoft",
+        "defender_email_events",
+    ),
+    CapabilityBinding(
         EvidenceCapability.PRIVILEGE_ACTIVITY,
         "microsoft",
         "entra_role_changes",

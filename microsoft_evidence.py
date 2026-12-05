@@ -34,6 +34,9 @@ CAPABILITIES = {
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
     ),
+    "defender_email_events": (
+        "defender_email", "Microsoft Defender XDR", "email_processing"
+    ),
     "entra_role_changes": (
         "entra_audit", "Microsoft Entra ID", "directory_role_membership"
     ),
@@ -145,6 +148,12 @@ class AuthorizedMicrosoftEvidence:
                     ),
                     "status": item.get("status"),
                 }
+
+            elif capability == "defender_email_events":
+                from email_evidence import normalize_email_event
+                native_id, event_time, details = normalize_email_event(
+                    item, entity_reference=entity_reference,
+                )
 
             elif capability == "entra_role_changes":
                 from privilege_evidence import normalize_role_change

@@ -92,6 +92,7 @@ class MicrosoftEvidenceGateway:
                 "sentinel_signins",
                 "defender_alerts",
                 "entra_role_changes",
+                "defender_email_events",
             }
             else "unsupported"
         )

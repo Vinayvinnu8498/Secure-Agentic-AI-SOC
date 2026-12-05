@@ -1308,6 +1308,7 @@ class MicrosoftAcquisitionRequest(AcquisitionBaseModel):
         "sentinel_signins",
         "defender_alerts",
         "entra_role_changes",
+        "defender_email_events",
     ]
 
     start: AcquisitionDateTime

@@ -16,11 +16,13 @@ from investigation_correlation import SOURCE_NAMESPACE, DEFENDER_NAMESPACE
 from microsoft_entities import validate_entity_details
 from safe_evidence import QualifiedEvidenceBatch
 
+from email_evidence import EMAIL_NAMESPACE, validate_email_record
 from privilege_evidence import ROLE_NAMESPACE, validate_role_record, role_associations
 
 VERSION = '1.1'
 FOCUS_POLICY_VERSION = '1.0'
 SOURCE_CONTRACTS = {
+    'defender_email_events': ('Microsoft Defender XDR', 'email_processing', 'email_activity'),
     'entra_signins': ('Microsoft Entra ID', 'identity_signin', 'identity_signins'),
     'sentinel_signins': ('Microsoft Sentinel', 'identity_signin', 'identity_signins'),
     'defender_alerts': ('Microsoft Defender XDR', 'security_alert', 'endpoint_alerts'),
@@ -31,6 +33,7 @@ FOCUSES = {
     'review_authentication': 'Review authentication failure reasons, MFA outcome and verified account ownership.',
     'review_alert_association': 'Review the associated alert and obtain verified endpoint activity and device/account linkage.',
     'review_provider_alert': 'Review the provider alert and obtain its underlying activity evidence.',
+    'review_email_activity': 'Verify the provider verdict, reported delivery and recipient identity, then review any user interaction and later authentication in authorized records.',
     'review_role_activity': 'Verify the reported role membership operation, affected principal, role scope, approval and business justification using authorized records.',
     'reconcile_observations': 'Reconcile possible mirrored or conflicting provider observations before relying on event equivalence.',
 }
@@ -79,6 +82,7 @@ def compile_adaptive_contract(state, *, investigation_id):
             match = SOURCE_NAMESPACE.fullmatch(namespace)
             defender = DEFENDER_NAMESPACE.fullmatch(namespace)
             role = ROLE_NAMESPACE.fullmatch(namespace)
+            email = EMAIL_NAMESPACE.fullmatch(namespace)
             if match:
                 tenant = match.group(1) or match.group(2)
                 operation = 'entra_signins' if match.group(1) else 'sentinel_signins'
@@ -87,6 +91,9 @@ def compile_adaptive_contract(state, *, investigation_id):
             elif role:
                 tenant, operation = role.group(1), 'entra_role_changes'
                 validate_role_record(r)
+            elif email:
+                tenant, operation = email.group(1), 'defender_email_events'
+                validate_email_record(r)
             else:
                 raise ValueError('Unsupported adaptive report source')
             source, event_type, capability = SOURCE_CONTRACTS[operation]
@@ -138,14 +145,23 @@ def compile_adaptive_contract(state, *, investigation_id):
         signals[signal.evidence_id].append(signal.signal.value)
     role_records = [r for r, capability, _ in records.values() if capability == 'privilege_activity']
     privilege_scope = 'privilege_activity' in {x.value for x in plan.authorized_capabilities}
+    email_records = [r for r, capability, _ in records.values() if capability == 'email_activity']
+    email_scope = 'email_activity' in {x.value for x in plan.authorized_capabilities}
     version = '1.2' if privilege_scope else VERSION
+    if email_scope:
+        version = '1.3'
+    time_semantics = {
+        'endpoint_alerts': 'alert_creation',
+        'privilege_activity': 'directory_audit_activity',
+        'email_activity': 'email_processing_event',
+        'identity_signins': 'sign_in_event',
+    }
     facts = []
     for eid, (r, capability, operation) in sorted(records.items()):
         facts.append({'evidence_id': eid, 'source_system': r.source_system,
             'source_namespace': r.provenance.source_namespace, 'event_type': r.event_type,
             'recorded_time': utc(r.event_time),
-            'time_semantics': ('alert_creation' if capability == 'endpoint_alerts' else
-                               'directory_audit_activity' if capability == 'privilege_activity' else 'sign_in_event'),
+            'time_semantics': time_semantics[capability],
             'observations': sorted(signals[eid])})
     auth = correlation['authentication']['findings']
     related = correlation['cross_source_relationships']
@@ -187,6 +203,14 @@ def compile_adaptive_contract(state, *, investigation_id):
             'alternative_explanations': ['authorized_administrative_change', 'independent_activity_for_same_account'],
             'missing_evidence': ['role_scope', 'change_authorization', 'causal_link', 'verified_actor_identity'],
             'assessment': 'plausible_not_established'})
+    email_links = correlation.get('email_authentication_relationships', [])
+    for i, link in enumerate(email_links):
+        hypotheses.append({'id': f'email-{i}', 'kind': 'possible_email_authentication_association',
+            'supporting_evidence_ids': [link['email_evidence_id']] + link['authentication_evidence_ids'],
+            'contradicting_evidence_ids': [],
+            'alternative_explanations': ['independent_activity_for_matching_address'],
+            'missing_evidence': ['verified_recipient_identity', 'user_interaction', 'causal_link'],
+            'assessment': 'plausible_not_established'})
     # Opposing reported outcomes for matching entity/time/IP remain distinct
     # observations, NOT proof that the providers disagree about the same event.
     index = defaultdict(list)
@@ -218,17 +242,23 @@ def compile_adaptive_contract(state, *, investigation_id):
         assessment, preferred = 'possible_security_incident', 'review_role_activity'
     elif related:
         assessment, preferred = 'possible_security_incident', 'review_alert_association'
+    elif email_links:
+        assessment, preferred = 'possible_security_incident', 'review_email_activity'
     elif auth:
         assessment, preferred = 'suspicious_activity_observed', 'review_authentication'
     elif has_high_alert:
         assessment, preferred = 'suspicious_activity_observed', 'review_provider_alert'
     elif has_alert:
         assessment, preferred = 'inconclusive', 'review_provider_alert'
+    elif email_records:
+        assessment, preferred = 'suspicious_activity_observed', 'review_email_activity'
     elif role_records:
         assessment, preferred = 'inconclusive', 'review_role_activity'
     else:
         assessment, preferred = 'insufficient_evidence', 'review_coverage'
     eligible = {'review_coverage', preferred}
+    if email_records:
+        eligible.add('review_email_activity')
     if role_records:
         eligible.add('review_role_activity')
     if auth:
@@ -244,6 +274,9 @@ def compile_adaptive_contract(state, *, investigation_id):
     if privilege_scope:
         gaps.extend(['role_scope_not_established', 'role_change_authorization_not_established',
                      'effective_privileges_not_established'])
+    if email_scope:
+        gaps.extend(['recipient_identity_not_verified', 'user_interaction_not_established',
+                     'post_delivery_disposition_not_established'])
     objective_coverage = [x.model_dump(mode='json') for x in assess_objectives(plan, observations)]
     # Canonicalize unordered policy collections to make digests stable across
     # Python processes (frozenset serialization order can otherwise change).
@@ -281,6 +314,13 @@ def compile_adaptive_contract(state, *, investigation_id):
         report['role_associations'] = role_links
         model_input['role_activity_present'] = bool(role_records)
         model_input['role_association_present'] = bool(role_links)
+    if email_scope:
+        report['email_activity'] = [
+            dict(evidence_id=r.evidence_id, provider_verdict='phishing', **validate_email_record(r))
+            for r in sorted(email_records, key=lambda r: r.evidence_id)
+        ]
+        model_input['email_activity_present'] = bool(email_records)
+        model_input['email_association_present'] = bool(email_links)
     return report, model_input, preferred
 
 
@@ -335,9 +375,13 @@ def verify_adaptive_report(state, report, *, investigation_id):
 def validate_synthesis_input(data):
     flags = {'authentication_sequence_present', 'related_alert_present', 'provider_alert_present',
              'high_severity_alert_present', 'conflicting_observations_present'}
-    optional = {'role_activity_present', 'role_association_present'}
-    if type(data) is dict and optional & data.keys():
-        flags |= optional
+    if type(data) is dict:
+        for activity, association in (
+            ('role_activity_present', 'role_association_present'),
+            ('email_activity_present', 'email_association_present'),
+        ):
+            if activity in data or association in data:
+                flags.update((activity, association))
     if (type(data) is not dict or set(data) != flags | {'assessment', 'evidence_record_count', 'retrieval_outcomes', 'options'}
             or any(type(data[k]) is not bool for k in flags)
             or data['assessment'] not in ('possible_security_incident', 'suspicious_activity_observed', 'inconclusive', 'insufficient_evidence')
@@ -347,6 +391,8 @@ def validate_synthesis_input(data):
             or type(data['options']) is not list or not 1 <= len(data['options']) <= len(FOCUSES)
             or any(type(x) is not str or x not in FOCUSES for x in data['options'])
             or len(set(data['options'])) != len(data['options'])
+            or ('review_email_activity' in data['options'] and data.get('email_activity_present') is not True)
+            or (data.get('email_association_present') is True and data.get('email_activity_present') is not True)
             or ('review_role_activity' in data['options'] and data.get('role_activity_present') is not True)
             or (data.get('role_association_present') is True and data.get('role_activity_present') is not True)):
         raise ValueError('Invalid synthesis metadata')

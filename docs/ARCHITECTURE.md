@@ -1,5 +1,38 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+## P5.6 phishing and email evidence
+
+Configure `defender_email_events` in `SOC_MICROSOFT_CAPABILITIES` and in the
+owner-bound case grant to make the operation available. The existing MCP gateway
+enforces role, owner, tenant, capability, time window and audit. The connector
+calls Microsoft Graph Security `POST /v1.0/security/runHuntingQuery` with a fixed
+`EmailEvents` projection and a provider phishing verdict filter. The query
+accepts up to 100 rows over a half-open time window of up to 24 hours. Results
+at the row limit are reported as partial. The documented Graph application
+permission is `ThreatHunting.Read.All`. [Graph runHuntingQuery reference](https://learn.microsoft.com/en-us/graph/api/security-security-runhuntingquery?view=graph-rest-1.0)
+
+The connector projects identifiers, recipient address, timestamp, threat verdict
+and delivery action. Only tenant- and case-scoped HMAC references and controlled
+values survive normalization. Message bodies, subjects, sender details, URLs and
+attachments are outside the query. Qualified evidence passes privacy and prompt
+injection admission before crossing MCP and is validated again before entering
+LangGraph state.
+
+The adaptive email objective can prioritize authorized sign-in evidence after
+a provider phishing verdict. Correlation requires reported delivery, a matching
+same-tenant recipient address and sign-in UPN reference, and an authentication
+sequence that starts after the email event and ends within 30 minutes. Report
+contract v1.3 cites the admitted observations, records coverage and evidence
+gaps, and requires owner-bound human review. An association leaves recipient
+ownership, user interaction, compromise and causation unresolved.
+
+Local acceptance used fixed OAuth, Graph and model fixtures with real MCP
+protocol handling, LangGraph, SQLite and API review. **183** focused acceptance
+and **1,127** full regression tests passed. Both runs skipped the two opt-in
+local Ollama tests. Live tenant permissions and
+Defender email telemetry availability await validation.
+
+
 <!-- SR02B-CLOSURE-20261202 -->
 ## Current security checkpoint - 2026-12-02
 

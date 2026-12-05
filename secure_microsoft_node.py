@@ -22,6 +22,7 @@ MicrosoftCapability = Literal[
     "sentinel_signins",
     "defender_alerts",
     "entra_role_changes",
+    "defender_email_events",
 ]
 
 
@@ -43,6 +44,9 @@ SOURCE_CONTRACTS = {
     ),
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
+    ),
+    "defender_email_events": (
+        "defender_email", "Microsoft Defender XDR", "email_processing"
     ),
     "entra_role_changes": (
         "entra_audit", "Microsoft Entra ID", "directory_role_membership"
@@ -106,6 +110,10 @@ def validate_microsoft_response(
             record.details,
             capability,
         )
+
+        if capability == "defender_email_events":
+            from email_evidence import validate_email_record
+            validate_email_record(record)
 
         provenance = record.provenance
 

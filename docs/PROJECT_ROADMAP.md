@@ -1,5 +1,17 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## Current P5.6 checkpoint - phishing and email investigation
+
+The initial phishing and email scope covers Defender XDR email processing
+events with a provider phishing verdict, reported delivery action and provisional
+correlation to a later authentication sequence. Local acceptance passed
+(**183** focused tests and **1,127** full regression tests passed, with two
+opt-in local Ollama tests skipped in each run).
+Final email acceptance passed all 11 focused email tests. Live Microsoft validation remains
+a separate gate for an already authorized tenant with suitable email telemetry.
+Keep this checkpoint within P5 and retain the fixed phase order below.
+
+
 <!-- SR02B-CLOSURE-20261202 -->
 ## Current security checkpoint - 2026-12-02
 

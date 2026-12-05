@@ -15,6 +15,7 @@ class EntityType(str, Enum):
     ACCOUNT = "account"
     IP_ADDRESS = "ip_address"
     DEVICE = "device"
+    EMAIL_EVENT = "email-event"
 
 
 ACCOUNT_PATTERN = re.compile(
@@ -36,6 +37,9 @@ def normalize_entity(entity_type, value):
 
     if not isinstance(entity_type, EntityType):
         raise ValueError("Unsupported entity type")
+
+    if entity_type == EntityType.EMAIL_EVENT:
+        return value if type(value) is str and 0 < len(value) <= 4096 else None
 
     if type(value) is not str or len(value) > 320:
         return None

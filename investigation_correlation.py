@@ -297,6 +297,8 @@ def correlate_identity_and_alerts(
     )
 
     alerts_by_account = defaultdict(list)
+    email_records = []
+    records = {}
 
     for raw_batch in batches:
 
@@ -306,6 +308,9 @@ def correlate_identity_and_alerts(
 
         for record in batch.records:
 
+            records[record.evidence_id] = record
+            if record.event_type == "email_processing":
+                email_records.append(record)
             if record.event_type != "security_alert":
                 continue
 
@@ -429,7 +434,7 @@ def correlate_identity_and_alerts(
                 "requires_human_review": True,
             })
 
-    return {
+    result = {
         "investigation_id": investigation_id,
         "correlation_version": "1.1",
         "authentication": authentication,
@@ -441,6 +446,16 @@ def correlate_identity_and_alerts(
         "action_executed": False,
         "requires_human_review": True,
     }
+
+    if email_records:
+        from email_evidence import associate_email_and_authentication
+
+        result["correlation_version"] = "1.2"
+        result["email_authentication_relationships"] = associate_email_and_authentication(
+            email_records, authentication["findings"], records,
+        )
+    return result
+
 
 def summarize_correlation_for_planner(correlation):
 

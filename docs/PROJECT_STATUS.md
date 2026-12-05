@@ -1,5 +1,26 @@
 # Project Status - 2026-11-30
 
+## Current checkpoint - P5.6 phishing and email investigation
+
+The working tree extends baseline `df3ec72` with the read-only
+`defender_email_events` capability for the adaptive `email` incident family.
+Local acceptance uses mocked Microsoft OAuth and Graph responses with the
+authenticated MCP transport, LangGraph, SQLite checkpoints and report review API.
+The tests verify grant denial before provider access, bounded retrieval, evidence
+minimization, citation-backed correlation and owner-bound human review.
+
+Local verification: **183** focused acceptance and **1,127** full regression
+tests passed using the existing Python virtual environment. Both runs skipped
+the two opt-in local Ollama tests. The nine new email tests passed.
+
+Live Microsoft tenant validation remains pending. No paid cloud resources were
+enabled.
+
+Final email acceptance passed all 11 focused email tests. The review added
+early rejection of known injection patterns and canonical event identity
+validation for equivalent timestamps and recipient spellings.
+
+
 <!-- SR02B-CLOSURE-20261202 -->
 ## Current security checkpoint - 2026-12-02
 

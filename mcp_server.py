@@ -333,6 +333,7 @@ async def lookup_microsoft_evidence(
         "sentinel_signins",
         "defender_alerts",
         "entra_role_changes",
+        "defender_email_events",
     }:
         raise ToolError("Unsupported evidence capability")
 

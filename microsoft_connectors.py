@@ -72,6 +72,24 @@ class MicrosoftEvidenceConnector:
                 "$top": limit,
             }
 
+        elif capability == "defender_email_events":
+            audience = "https://graph.microsoft.com"
+            url = audience + "/v1.0/security/runHuntingQuery"
+            body = {
+                "Query": (
+                    "EmailEvents "
+                    f"| where Timestamp >= datetime({start}) "
+                    f"and Timestamp < datetime({end}) "
+                    '| where ThreatTypes has "Phish" '
+                    "| project Timestamp, NetworkMessageId, ReportId, "
+                    "RecipientEmailAddress, DeliveryAction, ThreatTypes "
+                    "| order by Timestamp desc, NetworkMessageId asc, ReportId asc, "
+                    "RecipientEmailAddress asc "
+                    f"| take {limit}"
+                ),
+                "Timespan": f"{start}/{end}",
+            }
+
         elif capability == "sentinel_signins":
             if not self.workspace_id:
                 raise ConnectorError("Approved workspace required")
@@ -156,7 +174,13 @@ class MicrosoftEvidenceConnector:
         ):
             raise ConnectorError("Invalid pagination metadata")
 
-        if body is None:
+        if capability == "defender_email_events":
+            from email_evidence import parse_hunting_results
+            try:
+                records = parse_hunting_results(payload)
+            except ValueError:
+                raise ConnectorError("Invalid email hunting response") from None
+        elif body is None:
             records = payload.get("value")
         else:
             tables = payload.get("tables")

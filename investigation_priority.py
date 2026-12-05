@@ -3,6 +3,10 @@
 # Only previously authorized retrieval choices are considered.
 
 SIGNAL_PRIORITIES = {
+    "provider_phishing_verdict": {
+        "identity_signins": 30,
+        "endpoint_alerts": 10,
+    },
     "failed_signin": {
         "identity_signins": 30,
         "privilege_activity": 20,
