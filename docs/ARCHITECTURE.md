@@ -1,5 +1,32 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+## P5.6 file activity evidence
+
+The `defender_file_events` operation requires explicit connector enablement and
+an active, owner-bound case grant. It runs a fixed, read-only Microsoft Graph
+Security hunting query over `DeviceFileEvents` with a half-open window of at most
+24 hours and a maximum of 100 rows. The action filter admits individual creation,
+modification, deletion and rename events. Results at the row cap are partial.
+[Defender XDR DeviceFileEvents schema](https://learn.microsoft.com/en-us/defender-xdr/advanced-hunting-devicefileevents-table)
+
+The query computes a digest of the reported folder and file name in Graph.
+The adapter replaces the digest with a tenant- and case-scoped HMAC before MCP
+admission and scopes the Defender device reference the same way. Protocol is
+reduced to local, SMB, NFS or unknown. The projection limits sensitivity
+context to reported label presence.
+
+LangGraph admits qualified evidence and persists the case checkpoint in SQLite.
+Correlation groups repeated observations at the same reported path on the
+same device in the admitted case. Reuse of a path can involve different file
+objects. Report v1.5 cites each observed operation and requires owner-bound human
+review. Label presence or SMB/NFS activity alone leaves exposure, unauthorized
+access and exfiltration unconfirmed.
+
+Local acceptance passed 109 focused tests with one opt-in Ollama test skipped.
+Full regression: 1,153 passed with two opt-in Ollama tests skipped. Tests use mocked Microsoft OAuth and Graph
+responses and real local MCP, LangGraph, SQLite and report review logic.
+
+
 ## P5.6 endpoint process evidence
 
 The optional `defender_process_events` operation requires explicit connector

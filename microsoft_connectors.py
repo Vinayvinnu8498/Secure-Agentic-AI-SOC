@@ -34,6 +34,7 @@ class MicrosoftEvidenceConnector:
 
         params = None
         body = None
+        hunting_columns = None
 
         if capability == "entra_signins":
             audience = "https://graph.microsoft.com"
@@ -73,6 +74,8 @@ class MicrosoftEvidenceConnector:
             }
 
         elif capability == "defender_email_events":
+            from email_evidence import HUNTING_COLUMNS
+            hunting_columns = HUNTING_COLUMNS
             audience = "https://graph.microsoft.com"
             url = audience + "/v1.0/security/runHuntingQuery"
             body = {
@@ -91,6 +94,8 @@ class MicrosoftEvidenceConnector:
             }
 
         elif capability == "defender_process_events":
+            from process_evidence import HUNTING_COLUMNS
+            hunting_columns = HUNTING_COLUMNS
             audience = "https://graph.microsoft.com"
             url = audience + "/v1.0/security/runHuntingQuery"
             body = {
@@ -100,6 +105,30 @@ class MicrosoftEvidenceConnector:
                     f"and Timestamp < datetime({end}) "
                     '| where ActionType == "ProcessCreated" '
                     "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, FileName "
+                    "| order by Timestamp desc, DeviceId asc, ReportId asc "
+                    f"| take {limit}"
+                ),
+                "Timespan": f"{start}/{end}",
+            }
+
+        elif capability == "defender_file_events":
+            from file_evidence import FILE_ACTIONS, HUNTING_COLUMNS
+
+            hunting_columns = HUNTING_COLUMNS
+            action_filter = ", ".join(json.dumps(action) for action in FILE_ACTIONS)
+            audience = "https://graph.microsoft.com"
+            url = audience + "/v1.0/security/runHuntingQuery"
+            body = {
+                "Query": (
+                    "DeviceFileEvents "
+                    f"| where Timestamp >= datetime({start}) "
+                    f"and Timestamp < datetime({end}) "
+                    f"| where ActionType in ({action_filter}) "
+                    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, "
+                    "RequestProtocol, LabelPresence = iff(isnotempty(SensitivityLabel), "
+                    '"present", "unreported"), '
+                    "PathKey = iff(isnotempty(FolderPath) and isnotempty(FileName), "
+                    'hash_sha256(tostring(pack_array(FolderPath, FileName))), "") '
                     "| order by Timestamp desc, DeviceId asc, ReportId asc "
                     f"| take {limit}"
                 ),
@@ -168,7 +197,7 @@ class MicrosoftEvidenceConnector:
 
                         content.extend(chunk)
 
-                    if capability in {"defender_email_events", "defender_process_events"}:
+                    if hunting_columns is not None:
                         from microsoft_hunting import unique_json_object
                         payload = json.loads(content, object_pairs_hook=unique_json_object)
                     else:
@@ -194,14 +223,11 @@ class MicrosoftEvidenceConnector:
         ):
             raise ConnectorError("Invalid pagination metadata")
 
-        if capability in {"defender_email_events", "defender_process_events"}:
-            from email_evidence import HUNTING_COLUMNS as EMAIL_COLUMNS
-            from process_evidence import HUNTING_COLUMNS as PROCESS_COLUMNS
+        if hunting_columns is not None:
             from microsoft_hunting import parse_hunting_results
 
-            columns = EMAIL_COLUMNS if capability == "defender_email_events" else PROCESS_COLUMNS
             try:
-                records = parse_hunting_results(payload, columns)
+                records = parse_hunting_results(payload, hunting_columns)
             except ValueError:
                 raise ConnectorError("Invalid hunting response") from None
         elif body is None:

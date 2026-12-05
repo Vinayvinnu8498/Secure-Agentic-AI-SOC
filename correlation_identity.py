@@ -17,6 +17,8 @@ class EntityType(str, Enum):
     DEVICE = "device"
     EMAIL_EVENT = "email-event"
     PROCESS_EVENT = "process-event"
+    FILE_EVENT = "file-event"
+    FILE_PATH = "file-path"
     DEFENDER_DEVICE = "defender-device"
     PROCESS_IMAGE = "process-image"
 
@@ -41,7 +43,7 @@ def normalize_entity(entity_type, value):
     if not isinstance(entity_type, EntityType):
         raise ValueError("Unsupported entity type")
 
-    if entity_type in (EntityType.EMAIL_EVENT, EntityType.PROCESS_EVENT):
+    if entity_type in (EntityType.EMAIL_EVENT, EntityType.PROCESS_EVENT, EntityType.FILE_EVENT):
         return value if type(value) is str and 0 < len(value) <= 4096 else None
 
     if type(value) is not str or len(value) > 320:
@@ -57,7 +59,7 @@ def normalize_entity(entity_type, value):
     ):
         return None
 
-    if entity_type == EntityType.DEFENDER_DEVICE:
+    if entity_type in (EntityType.DEFENDER_DEVICE, EntityType.FILE_PATH):
         return value.lower()
 
     if entity_type == EntityType.PROCESS_IMAGE:

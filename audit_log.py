@@ -224,6 +224,7 @@ def write_audit_event(
             "entra_role_changes",
             "defender_email_events",
             "defender_process_events",
+            "defender_file_events",
             "unsupported",
         }:
             raise ValueError("Invalid audit capability")

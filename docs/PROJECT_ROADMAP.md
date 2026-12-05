@@ -1,5 +1,15 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## Current P5.6 checkpoint - file activity and data exposure
+
+The initial file evidence scope covers Defender creation, modification, deletion
+and rename events with pseudonymous path correlation and controlled context for
+sensitivity label presence and request protocol. Report v1.5 records gaps in file
+contents, access authorization and transfer destination. Local focused acceptance
+passed 109 tests with one opt-in Ollama skip. Full regression: 1,153 passed with two opt-in Ollama tests skipped.
+Live Defender validation remains separate.
+
+
 ## Current P5.6 checkpoint - endpoint process investigation
 
 Initial process coverage is available through the authorized

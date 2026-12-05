@@ -79,6 +79,11 @@ MICROSOFT_BINDINGS = (
         "defender_alerts",
     ),
     CapabilityBinding(
+        EvidenceCapability.FILE_ACTIVITY,
+        "microsoft",
+        "defender_file_events",
+    ),
+    CapabilityBinding(
         EvidenceCapability.ENDPOINT_PROCESSES,
         "microsoft",
         "defender_process_events",

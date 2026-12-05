@@ -1057,6 +1057,7 @@ def select_adaptive_synthesis_focus(model_input):
                 'Otherwise if a provider alert is present choose review_provider_alert. ' +
                 ('Otherwise if email activity is present choose review_email_activity. ' if 'email_activity_present' in model_input else '') +
                 ('Otherwise if role activity is present choose review_role_activity. ' if 'role_activity_present' in model_input else '') +
+                ('Otherwise if file activity is present choose review_file_activity. ' if 'file_activity_present' in model_input else '') +
                 ('Otherwise if process activity is present choose review_process_activity. ' if 'process_activity_present' in model_input else '') +
                 'Otherwise choose review_coverage. Do not infer compromise, causation or remediation. '
                 'The application determines facts and uncertainty; never invent claims. '

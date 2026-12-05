@@ -1,5 +1,19 @@
 # Project Status - 2026-11-30
 
+## Current checkpoint - P5.6 file activity and data exposure
+
+Endpoint process acceptance is committed at `85487ca`. This checkpoint adds
+authorized Defender file activity for the adaptive data exposure investigation.
+Locally verified file reports cite creation, modification, deletion and rename,
+group matching device and path references, and require owner-bound human review.
+Exposure and exfiltration remain unconfirmed.
+
+Final file acceptance passed 24 targeted file and process tests.
+The focused suite passed 109 tests with one opt-in Ollama test skipped.
+Full regression: 1,153 passed with two opt-in Ollama tests skipped. Microsoft responses were mocked. Live tenant
+validation remains pending.
+
+
 ## Current checkpoint - P5.6 endpoint process investigation
 
 This checkpoint adds authorized Defender XDR process creation evidence after

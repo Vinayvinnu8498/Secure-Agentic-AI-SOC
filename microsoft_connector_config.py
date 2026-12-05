@@ -11,6 +11,7 @@ SUPPORTED_CAPABILITIES = frozenset({
     "entra_role_changes",
     "defender_email_events",
     "defender_process_events",
+    "defender_file_events",
 })
 
 
