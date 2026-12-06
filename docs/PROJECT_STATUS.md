@@ -1,5 +1,44 @@
 # Project Status - 2026-11-30
 
+## P5.7 live Entra directory role-change acceptance
+
+The Entra directory role-change stage passed live acceptance for case
+`e715db01-85c5-4490-9f21-669d355a7be7`. Read-only inspection reconciled the
+owner-bound grant, the MCP audit sequence and two live evidence records
+against the SQLite checkpoint and grounded report v1.2. The retrieval was
+complete for the bounded query. Human review remains pending, and no action
+was executed. Verification reused retained artifacts without rerunning the
+live investigation.
+
+The sanitized receipt records the verified source and counts. It omits tenant
+and owner identifiers, event IDs, timestamps, provider rows and credentials.
+[Acceptance receipt](P57_ENTRA_ROLE_ACCEPTANCE.json)
+
+The checkpoint regression slice passed 122 tests with one opt-in Ollama test
+skipped. The existing independent Ollama advisory failure remains open.
+
+The Log Analytics and Sentinel stages remain open. The existing
+`sentinel_signins` capability requires an eligible workspace with
+`SigninLogs`. Entra ID Free cannot feed those sign-in logs through the native
+connector.
+[Microsoft Entra connector prerequisites](https://learn.microsoft.com/en-us/azure/sentinel/connect-azure-active-directory)
+
+## Current checkpoint - P5.7 live Microsoft preflight
+
+P5.6 implementation is committed at `b607f8c`. The independent Ollama advisory
+benchmark remains below its unchanged threshold. P5.7 adds a local configuration
+check and an explicit live Microsoft diagnostic with a signed SOC case owner,
+an active case grant, and a one-row probe per authorized source.
+
+P5.7 verification used Microsoft and Azure CLI fixtures. Targeted acceptance passed 17 tests. The
+standard regression passed 1,183 tests with the two Ollama opt-ins skipped.
+The prior advisory failure remains recorded below.
+The fixture results above apply to the consolidated preflight. Live Entra
+role-change acceptance is recorded separately. Workspace onboarding and the
+remaining live telemetry sources await verification.
+[PowerShell and portal runbook](P57_MICROSOFT_PREFLIGHT.md)
+
+
 ## Current checkpoint - P5.6 consolidated acceptance
 
 File activity acceptance passed 24 targeted tests and was committed at

@@ -1,5 +1,29 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+## P5.7 Microsoft preflight boundary
+
+`microsoft_cloud_preflight.py` defaults to local checks. It verifies the signed
+reviewer token with the existing review API audience and uses the evidence
+gateway to validate the owner, tenant, workspace, capability and time scope.
+Live evidence checks reuse the same token provider, connector, audit events
+and admission rules. Every evidence query is fixed and capped at one row.
+The diagnostic emits status labels and counts instead of evidence payloads.
+
+Azure CLI uses an existing operator session for fixed ARM metadata reads.
+Subscription tenant and workspace customer ID must match before the app queries
+the workspace. Graph and Log Analytics app authentication are separate from
+effective permission, and an admitted sample is separate from both. Configuration
+checks never consult Azure CLI or the Microsoft token endpoints.
+
+The directory role-change stage is live-verified. An Entra-only case grant
+admitted two records through authenticated MCP with directory audit provenance.
+Read-only verification reconciled the persisted report and its two citations
+with the audit count. The report remains pending human review. Log Analytics
+and Sentinel remain separate provider acceptance stages.
+[Sanitized acceptance receipt](P57_ENTRA_ROLE_ACCEPTANCE.json)
+[PowerShell and portal runbook](P57_MICROSOFT_PREFLIGHT.md)
+
+
 ## P5.6 network evidence and combined investigations
 
 The `defender_network_events` operation uses the same read-only Microsoft Graph

@@ -1,5 +1,27 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## P5.7 Microsoft cloud preflight
+
+The preflight checks local Entra configuration, owner authorization and grant
+scope before any egress. A live run then checks the approved Azure subscription,
+workspace identity and Sentinel onboarding through an existing Azure CLI
+operator session. It checks application authentication and authorized
+Microsoft Graph and Log Analytics queries separately.
+
+Live Entra role-change acceptance passed with two records, matching MCP audit
+metadata and a reconciled SQLite report pending human review.
+[Sanitized acceptance receipt](P57_ENTRA_ROLE_ACCEPTANCE.json)
+
+The next stage verifies an existing authorized Log Analytics workspace and
+Sentinel onboarding before any data-plane query. Keep the subscription spending
+limit in place. Native Entra sign-in ingestion requires P1 or P2, which is
+outside this Entra Free stage. An accepted empty result confirms query access
+and leaves telemetry availability open.
+[Azure spending limit](https://learn.microsoft.com/en-us/azure/billing/billing-spending-limit)
+[Entra-to-Sentinel prerequisites](https://learn.microsoft.com/en-us/azure/sentinel/connect-azure-active-directory)
+[PowerShell and portal runbook](P57_MICROSOFT_PREFLIGHT.md)
+
+
 ## P5.6 consolidated acceptance and P5.7 readiness
 
 P5.6 local validation covers grant-checked Defender connection retrieval

@@ -10,6 +10,10 @@ class ConnectorError(RuntimeError):
     pass
 
 
+class ConnectorAuthorizationError(ConnectorError):
+    pass
+
+
 class MicrosoftEvidenceConnector:
     def __init__(self, token_provider, *, workspace_id=None, transport=None):
         self.token_provider = token_provider
@@ -202,6 +206,10 @@ class MicrosoftEvidenceConnector:
                     headers={"Authorization": "Bearer " + token},
                 ) as response:
 
+                    if response.status_code in (401, 403):
+                        raise ConnectorAuthorizationError(
+                            "Evidence provider authorization denied"
+                        )
                     if response.status_code != 200:
                         raise ConnectorError(
                             "Evidence provider rejected request"

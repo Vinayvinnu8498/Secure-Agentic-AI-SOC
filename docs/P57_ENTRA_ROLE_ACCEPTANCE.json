@@ -1,0 +1,20 @@
+{
+  "case_id": "e715db01-85c5-4490-9f21-669d355a7be7",
+  "verification": "local_read_only_artifact_reconciliation",
+  "capability": "entra_role_changes",
+  "acquisition_kind": "live_query",
+  "source_system": "Microsoft Entra ID",
+  "event_type": "directory_role_membership",
+  "adapter_id": "microsoft.entra_role_changes.v1",
+  "record_count": 2,
+  "truncated": false,
+  "authorized_case_grant": true,
+  "authenticated_mcp": true,
+  "evidence_provenance": true,
+  "persisted_report": true,
+  "grounded_citations": true,
+  "report_version": "1.2",
+  "human_review_pending": true,
+  "conclusion_established": false,
+  "action_executed": false
+}
