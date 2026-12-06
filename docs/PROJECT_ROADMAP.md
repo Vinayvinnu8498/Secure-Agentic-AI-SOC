@@ -7,6 +7,10 @@ The selective policy evaluates what the model adds after deterministic evidence
 priorities, with results reported separately for the frozen cases and an unseen
 holdout. Existing cloud validation and the independent Ollama advisory benchmark
 remain separate.
+The frozen baseline and targeted network correction are preserved in `24348b4`.
+Deterministic execution remains the foundation. Model advice is bounded, optional
+and separate from grounded report claims and review decisions. Neither installed
+model showed an investigation-wide gain over the matched deterministic policy.
 [Effectiveness evaluation](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md)
 
 
@@ -22,14 +26,18 @@ Live Entra role-change acceptance passed with two records, matching MCP audit
 metadata and a reconciled SQLite report pending human review.
 [Sanitized acceptance receipt](P57_ENTRA_ROLE_ACCEPTANCE.json)
 
-The next stage verifies an existing authorized Log Analytics workspace and
-Sentinel onboarding before any data-plane query. Keep the subscription spending
-limit in place. Native Entra sign-in ingestion requires P1 or P2, which is
-outside this Entra Free stage. An accepted empty result confirms query access
-and leaves telemetry availability open.
+Live Azure metadata confirmed the existing workspace, its 0.1 GB daily cap,
+the subscription spending limit, Sentinel onboarding and the `AuditLogs`
+Analytics table. A bounded, owner-granted `sentinel_role_changes` workflow is
+locally accepted. The next P5.7 gate is approval for tenant `AuditLogs` export
+to this workspace and app-authenticated acquisition of a real admitted role
+record with provenance, persistence and pending review. Native Entra sign-in
+ingestion requires P1 or P2, which is outside this Entra Free stage. An accepted
+empty result confirms query access for its interval.
 [Azure spending limit](https://learn.microsoft.com/en-us/azure/billing/billing-spending-limit)
 [Entra-to-Sentinel prerequisites](https://learn.microsoft.com/en-us/azure/sentinel/connect-azure-active-directory)
 [PowerShell and portal runbook](P57_MICROSOFT_PREFLIGHT.md)
+[Azure AuditLogs stage](P57_AZURE_SENTINEL_READINESS.md)
 
 
 ## P5.6 consolidated acceptance and P5.7 readiness

@@ -20,7 +20,7 @@ from email_evidence import EMAIL_NAMESPACE, validate_email_record
 from file_evidence import FILE_NAMESPACE, validate_file_record
 from network_evidence import NETWORK_NAMESPACE, validate_network_record
 from process_evidence import PROCESS_NAMESPACE, validate_process_record
-from privilege_evidence import ROLE_NAMESPACE, validate_role_record, role_associations
+from privilege_evidence import ROLE_NAMESPACE, SENTINEL_ROLE_NAMESPACE, validate_role_record, role_associations
 
 VERSION = '1.1'
 FOCUS_POLICY_VERSION = '1.0'
@@ -33,6 +33,7 @@ SOURCE_CONTRACTS = {
     'sentinel_signins': ('Microsoft Sentinel', 'identity_signin', 'identity_signins'),
     'defender_alerts': ('Microsoft Defender XDR', 'security_alert', 'endpoint_alerts'),
     'entra_role_changes': ('Microsoft Entra ID', 'directory_role_membership', 'privilege_activity'),
+    'sentinel_role_changes': ('Microsoft Sentinel', 'directory_role_membership', 'privilege_activity'),
 }
 FOCUSES = {
     'review_coverage': 'Collect or review missing authorized telemetry before strengthening the assessment.',
@@ -91,6 +92,7 @@ def compile_adaptive_contract(state, *, investigation_id):
             match = SOURCE_NAMESPACE.fullmatch(namespace)
             defender = DEFENDER_NAMESPACE.fullmatch(namespace)
             role = ROLE_NAMESPACE.fullmatch(namespace)
+            sentinel_role = SENTINEL_ROLE_NAMESPACE.fullmatch(namespace)
             email = EMAIL_NAMESPACE.fullmatch(namespace)
             process = PROCESS_NAMESPACE.fullmatch(namespace)
             file_source = FILE_NAMESPACE.fullmatch(namespace)
@@ -100,8 +102,9 @@ def compile_adaptive_contract(state, *, investigation_id):
                 operation = 'entra_signins' if match.group(1) else 'sentinel_signins'
             elif defender:
                 tenant, operation = defender.group(1), 'defender_alerts'
-            elif role:
-                tenant, operation = role.group(1), 'entra_role_changes'
+            elif role or sentinel_role:
+                tenant = (role or sentinel_role).group(1)
+                operation = 'entra_role_changes' if role else 'sentinel_role_changes'
                 validate_role_record(r)
             elif email:
                 tenant, operation = email.group(1), 'defender_email_events'

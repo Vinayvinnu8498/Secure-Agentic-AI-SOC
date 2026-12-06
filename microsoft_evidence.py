@@ -31,6 +31,9 @@ CAPABILITIES = {
     "sentinel_signins": (
         "sentinel", "Microsoft Sentinel", "identity_signin"
     ),
+    "sentinel_role_changes": (
+        "sentinel_audit", "Microsoft Sentinel", "directory_role_membership"
+    ),
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
     ),
@@ -102,11 +105,13 @@ class AuthorizedMicrosoftEvidence:
         ):
             raise ValueError("Invalid case identity")
 
+        scope = {"tenant_id": self.tenant_id} if capability == "sentinel_role_changes" else {}
         result = await self.connector.retrieve(
             capability,
             start=start,
             end=end,
             limit=limit,
+            **scope,
         )
 
         if result.get("capability") != capability:
@@ -115,13 +120,14 @@ class AuthorizedMicrosoftEvidence:
         acquired = datetime.now(timezone.utc)
         namespace, source_system, event_type = CAPABILITIES[capability]
 
-        if capability == "sentinel_signins":
+        if capability in {"sentinel_signins", "sentinel_role_changes"}:
             workspace = UUID(self.connector.workspace_id).hex
-            namespace = f"ms.sentinel.{self.tenant_id}.{workspace}"
+            namespace = f"ms.{namespace}.{self.tenant_id}.{workspace}"
         else:
             namespace = f"ms.{namespace}.{self.tenant_id}"
 
         records = []
+        audit_events = {}
 
         correlation = (
             load_correlation_identity()
@@ -188,6 +194,12 @@ class AuthorizedMicrosoftEvidence:
                 event_time = item.get("activityDateTime")
                 details = normalize_role_change(item, entity_reference=entity_reference)
 
+            elif capability == "sentinel_role_changes":
+                from sentinel_audit_evidence import normalize_sentinel_audit
+                native_id, event_time, details = normalize_sentinel_audit(
+                    item, tenant_id=self.tenant_id, entity_reference=entity_reference,
+                )
+
             elif capability == "sentinel_signins":
                 native_id = item.get("Id")
                 event_time = item.get("TimeGenerated")
@@ -235,6 +247,14 @@ class AuthorizedMicrosoftEvidence:
 
             if not start <= timestamp < end:
                 raise ValueError("Evidence outside authorized time range")
+
+            if capability == "sentinel_role_changes":
+                content = (event_time, details)
+                if native_id in audit_events:
+                    if audit_events[native_id] != content:
+                        raise ValueError("Conflicting AuditLogs event identity")
+                    continue
+                audit_events[native_id] = content
 
             import json
 

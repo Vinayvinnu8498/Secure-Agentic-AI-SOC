@@ -331,6 +331,7 @@ async def lookup_microsoft_evidence(
     if capability not in {
         "entra_signins",
         "sentinel_signins",
+        "sentinel_role_changes",
         "defender_alerts",
         "entra_role_changes",
         "defender_email_events",

@@ -1,4 +1,4 @@
-# Project Status - 2026-11-30
+# Project Status - 2026-12-06
 
 ## AI investigation effectiveness checkpoint
 
@@ -9,8 +9,8 @@ Frozen-case decisive evidence coverage reached 95.49% and relationship
 recall reached 91.67% with the selective deterministic and 1B arms.
 All measured reports had zero unsupported claims. Neither model showed a
 net gain over matched selective determinism. Full regression passed 1,217
-tests with two Ollama opt-ins skipped. The original advisory failure
-remains recorded.
+tests with two Ollama opt-ins skipped at the initial selective checkpoint.
+The original independent 75% advisory benchmark remains failed.
 [Comparison report](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md)
 
 Targeted network retests recovered the missed sign-in sequence without adding
@@ -18,6 +18,34 @@ a retrieval slot. Substituting the retested rows gives 98.61% decisive coverage
 and 100% relationship recall on the frozen selective deterministic and 1B arms,
 with zero unsupported claims. On separately frozen ambiguous follow-up choices,
 3B scored 8/12 compared with 7/12 for deterministic priority and 6/12 for 1B.
+The network correction and bounded follow-up adviser are committed in
+`24348b4`. The frozen corpus and preserved 72-run baseline matched their
+recorded SHA-256 checksums during final review. Deterministic policy owns
+retrieval, evidence admission and report claims. Model advice stays separate
+from execution and the human review decision.
+
+
+## P5.7 Azure Log Analytics and Sentinel directory audit
+
+Live Azure Resource Manager reads verified the existing enabled subscription
+with its spending limit on, `law-secure-ai-soc` in `rg-secure-ai-soc` in
+`westus2`, a 0.1 GB daily ingestion cap, the matching Sentinel onboarding
+resource, and the `AuditLogs` Analytics table. The tenant diagnostic settings
+showed no enabled `AuditLogs` export to that workspace. Sentinel onboarding and
+table availability are verified. Application-authenticated retrieval and live
+evidence admission remain pending.
+
+The `sentinel_role_changes` capability now supports bounded directory audit
+retrieval from that workspace in the existing authenticated MCP and adaptive
+privilege workflow. Local acceptance uses fixture Microsoft responses and
+exercises the real authorization, checkpoint and grounded review paths.
+Focused acceptance passed 98 tests. Full regression on this checkpoint,
+including the final AI changes, passed 1,252 tests with two Ollama opt-ins
+skipped. The independent advisory failure remains recorded.
+The live stage requires approval for Entra `AuditLogs` export to the existing
+workspace and an application-authenticated, owner-authorized case probe after
+ingestion. No resources, licensing or export settings were changed.
+[Azure readiness and acceptance runbook](P57_AZURE_SENTINEL_READINESS.md)
 
 
 ## P5.7 live Entra directory role-change acceptance
@@ -37,7 +65,7 @@ and owner identifiers, event IDs, timestamps, provider rows and credentials.
 The checkpoint regression slice passed 122 tests with one opt-in Ollama test
 skipped. The existing independent Ollama advisory failure remains open.
 
-The Log Analytics and Sentinel stages remain open. The existing
+The Log Analytics live telemetry gate remains open. The existing
 `sentinel_signins` capability requires an eligible workspace with
 `SigninLogs`. Entra ID Free cannot feed those sign-in logs through the native
 connector.
@@ -54,8 +82,8 @@ P5.7 verification used Microsoft and Azure CLI fixtures. Targeted acceptance pas
 standard regression passed 1,183 tests with the two Ollama opt-ins skipped.
 The prior advisory failure remains recorded below.
 The fixture results above apply to the consolidated preflight. Live Entra
-role-change acceptance is recorded separately. Workspace onboarding and the
-remaining live telemetry sources await verification.
+role-change acceptance is recorded separately. The later workspace checkpoint
+above records live onboarding and the remaining telemetry gate.
 [PowerShell and portal runbook](P57_MICROSOFT_PREFLIGHT.md)
 
 

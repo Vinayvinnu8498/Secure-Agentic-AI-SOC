@@ -16,6 +16,7 @@ from email_evidence import HUNTING_COLUMNS as EMAIL_COLUMNS
 from file_evidence import HUNTING_COLUMNS as FILE_COLUMNS
 from microsoft_auth import MicrosoftTokenProvider
 from microsoft_connectors import MicrosoftEvidenceConnector
+from microsoft_kql_templates import SENTINEL_AUDIT_COLUMNS
 from network_evidence import HUNTING_COLUMNS as NETWORK_COLUMNS
 from process_evidence import HUNTING_COLUMNS as PROCESS_COLUMNS
 from test_microsoft_runtime import ACTOR, CLIENT, END, START, TENANT, environment
@@ -37,6 +38,7 @@ RAW_IP = "198.51.100.87"
 RAW_PROVIDER_ERROR = "fixture-upstream-error-do-not-print"
 GRAPH = "https://graph.microsoft.com"
 LOG_ANALYTICS = "https://api.loganalytics.io"
+AUDIT_OPERATION = "sentinel_role_changes"
 GRANTED = (
     "entra_signins",
     "entra_role_changes",
@@ -124,11 +126,23 @@ def preflight_fixture(environment, monkeypatch):
     def evidence_handler(request):
         timestamp = (START + timedelta(minutes=1)).isoformat()
         if request.url.host == "api.loganalytics.azure.com":
-            evidence_requests.append("sentinel_signins")
             assert request.method == "POST"
             assert request.url.path == f"/v1/workspaces/{WORKSPACE}/query"
             assert request.headers["Authorization"] == f"Bearer {LOG_TOKEN}"
-            assert json.loads(request.content)["query"].endswith("| take 1")
+            query = json.loads(request.content)["query"]
+            if query.startswith("AuditLogs "):
+                evidence_requests.append(AUDIT_OPERATION)
+                assert f'AADTenantId =~ "{TENANT}"' in query
+                assert "| take 1 " in query
+                rows = [[timestamp, RAW_ID, TENANT, "Add member to role", "success",
+                         RAW_USER, 1, json.dumps([RAW_USER])]] if state["all_samples"] else []
+                return httpx.Response(200, json={"tables": [{
+                    "name": "PrimaryResult",
+                    "columns": [{"name": name, "type": kind} for name, kind in SENTINEL_AUDIT_COLUMNS.items()],
+                    "rows": rows,
+                }]})
+            evidence_requests.append("sentinel_signins")
+            assert query.endswith("| take 1")
             return httpx.Response(200, json={"tables": [{
                 "columns": [{"name": field} for field in (
                     "TimeGenerated", "Id", "UserPrincipalName", "IPAddress", "ResultType",
@@ -227,7 +241,7 @@ def preflight_fixture(environment, monkeypatch):
             }
         onboarding = RESOURCE_ID + "/providers/Microsoft.SecurityInsights/onboardingStates/default"
         if path.startswith(onboarding + "?"):
-            return {"id": onboarding}
+            return {"id": onboarding + "/foreign" if state.get("onboarding_scope_mismatch") else onboarding}
         assert path.startswith(RESOURCE_ID + "?")
         return {
             "id": RESOURCE_ID,
@@ -398,6 +412,34 @@ def test_live_verified_requires_all_telemetry_and_azure_checks(preflight_fixture
         "sentinel_onboarding": "verified",
     }
     assert all(output["capabilities"][name]["telemetry"] == "verified" for name in GRANTED)
+
+
+@pytest.mark.parametrize("result", ["verified", "empty", "scope_mismatch"])
+def test_staged_audit_preflight_uses_only_approved_workspace(preflight_fixture, monkeypatch, result):
+    fixture = preflight_fixture
+    monkeypatch.setenv("SOC_MICROSOFT_CAPABILITIES", AUDIT_OPERATION)
+    fixture["grant"]["capabilities"] = [AUDIT_OPERATION]
+    fixture["write_grant"]()
+    fixture["state"]["all_samples"] = result == "verified"
+    fixture["state"]["onboarding_scope_mismatch"] = result == "scope_mismatch"
+
+    output = fixture["run"](live=True, subscription_id=SUBSCRIPTION, workspace_resource_id=RESOURCE_ID)
+    capability = output["capabilities"][AUDIT_OPERATION]
+    assert output["status"] == "live_incomplete"
+    assert output["connectivity"]["graph"] == "not_run"
+    assert len(fixture["arm"]) == 3
+    if result == "scope_mismatch":
+        assert output["azure"]["sentinel_onboarding"] == "scope_mismatch"
+        assert capability["configuration"] == "blocked"
+        assert not fixture["oauth"] and not fixture["evidence"]
+    else:
+        assert output["azure"]["sentinel_onboarding"] == "verified"
+        assert capability["telemetry"] == result
+        assert capability["record_count"] == (1 if result == "verified" else 0)
+        assert capability["effective_permission"] == "verified_by_query"
+        assert set(fixture["oauth"]) == {LOG_ANALYTICS}
+        assert fixture["evidence"] == [AUDIT_OPERATION]
+    assert all(value not in json.dumps(output) for value in (TENANT, WORKSPACE, RAW_ID, RAW_USER, LOG_TOKEN))
 
 
 def test_invalid_azure_resource_scope_stops_all_live_access(preflight_fixture):

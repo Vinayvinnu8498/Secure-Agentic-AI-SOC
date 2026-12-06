@@ -113,6 +113,11 @@ MICROSOFT_BINDINGS = (
         "microsoft",
         "entra_role_changes",
     ),
+    CapabilityBinding(
+        EvidenceCapability.PRIVILEGE_ACTIVITY,
+        "microsoft",
+        "sentinel_role_changes",
+    ),
 )
 
 

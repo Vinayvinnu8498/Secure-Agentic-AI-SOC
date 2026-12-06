@@ -65,6 +65,10 @@ The staged live investigation passed with two admitted directory role-change
 records and a reconciled persisted report pending human review.
 [Sanitized acceptance receipt](P57_ENTRA_ROLE_ACCEPTANCE.json)
 
+For the staged Entra Free AuditLogs capability `sentinel_role_changes` and
+the verified existing Azure workspace, use the separate workspace runbook.
+[Azure Sentinel readiness](P57_AZURE_SENTINEL_READINESS.md)
+
 ## Confirm the existing Microsoft configuration
 
 1. In the [Microsoft Entra admin center](https://entra.microsoft.com), switch to

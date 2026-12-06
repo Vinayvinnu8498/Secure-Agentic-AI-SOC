@@ -4,9 +4,10 @@ from uuid import UUID
 import os
 
 
-SUPPORTED_CAPABILITIES = frozenset({
+WORKSPACE_CAPABILITIES = frozenset({"sentinel_signins", "sentinel_role_changes"})
+
+SUPPORTED_CAPABILITIES = WORKSPACE_CAPABILITIES | frozenset({
     "entra_signins",
-    "sentinel_signins",
     "defender_alerts",
     "entra_role_changes",
     "defender_email_events",
@@ -41,7 +42,7 @@ class MicrosoftConnectorConfig:
             raise ValueError("Unsupported Microsoft capability")
 
         if (
-            "sentinel_signins" in self.capabilities
+            self.capabilities & WORKSPACE_CAPABILITIES
             and not self.workspace_id
         ):
             raise ValueError("Sentinel workspace required")

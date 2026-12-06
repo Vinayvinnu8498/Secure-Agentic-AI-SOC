@@ -1306,6 +1306,7 @@ class MicrosoftAcquisitionRequest(AcquisitionBaseModel):
     capability: AcquisitionLiteral[
         "entra_signins",
         "sentinel_signins",
+        "sentinel_role_changes",
         "defender_alerts",
         "entra_role_changes",
         "defender_email_events",

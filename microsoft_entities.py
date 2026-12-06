@@ -116,6 +116,10 @@ def validate_entity_details(details, capability):
         from email_evidence import parse_email_details
         return parse_email_details(details)
 
+    if capability in {"entra_role_changes", "sentinel_role_changes"}:
+        from privilege_evidence import parse_role_details
+        return parse_role_details(details)
+
     try:
         parsed = json.loads(details)
     except (ValueError, TypeError):
@@ -160,10 +164,6 @@ def validate_entity_details(details, capability):
                 raise ValueError(
                     "Invalid sign-in entity reference"
                 )
-
-    elif capability == "entra_role_changes":
-        from privilege_evidence import parse_role_details
-        parse_role_details(details)
 
     elif capability == "defender_alerts":
 

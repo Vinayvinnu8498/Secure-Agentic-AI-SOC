@@ -1,14 +1,16 @@
 """Render fixed Microsoft evidence queries from typed bounds.
 
 The Graph hunting and Log Analytics query payloads carry query text and a
-timespan. Only canonical UTC timestamps and an integer row cap enter the
-query text. Capability, table, filters and projections come from an
-allowlist maintained with the evidence contracts.
+timespan. Only canonical UTC timestamps, an integer row cap, and the
+configured Entra tenant UUID for AuditLogs enter the query text. Capability,
+table, filters and projections come from an allowlist maintained with the
+evidence contracts.
 """
 
 import json
 from datetime import datetime, timedelta, timezone
 from types import MappingProxyType
+from uuid import UUID
 
 from email_evidence import HUNTING_COLUMNS as EMAIL_COLUMNS
 from file_evidence import FILE_ACTIONS, HUNTING_COLUMNS as FILE_COLUMNS
@@ -23,6 +25,17 @@ SENTINEL_SIGNIN_COLUMNS = (
     "IPAddress",
     "ResultType",
 )
+
+SENTINEL_AUDIT_COLUMNS = MappingProxyType({
+    "ActivityDateTime": "datetime",
+    "Id": "string",
+    "AADTenantId": "string",
+    "OperationName": "string",
+    "Result": "string",
+    "InitiatorUpn": "string",
+    "TargetInventorySize": "long",
+    "TargetUserUpns": "string",
+})
 
 DEFENDER_HUNTING_COLUMNS = MappingProxyType({
     "defender_email_events": EMAIL_COLUMNS,
@@ -76,6 +89,19 @@ _TEMPLATES = MappingProxyType({
         "TimeGenerated",
         "| project " + ", ".join(SENTINEL_SIGNIN_COLUMNS) + " ",
     ),
+    "sentinel_role_changes": (
+        "AuditLogs",
+        "ActivityDateTime",
+        "| project ActivityDateTime, Id, AADTenantId, OperationName, Result, TargetResources, "
+        "InitiatorUpn = tostring(InitiatedBy.user.userPrincipalName), "
+        "TargetInventorySize = iff(isnull(TargetResources), tolong(0), "
+        "coalesce(tolong(array_length(TargetResources)), tolong(-1))) "
+        "| mv-apply EventTarget = TargetResources to typeof(dynamic) limit 100 on ("
+        "summarize TargetUserUpns = make_set_if(tostring(EventTarget.userPrincipalName), "
+        'tostring(EventTarget.type) == "User" and isnotempty(tostring(EventTarget.userPrincipalName)), 100)) '
+        "| project ActivityDateTime, Id, AADTenantId, OperationName, Result, InitiatorUpn, "
+        "TargetInventorySize, TargetUserUpns = tostring(TargetUserUpns)",
+    ),
 })
 
 KQL_CAPABILITIES = frozenset(_TEMPLATES)
@@ -103,17 +129,32 @@ def bounded_query_window(*, start, end, limit):
     return start.isoformat().replace("+00:00", "Z"), end.isoformat().replace("+00:00", "Z")
 
 
-def render_kql_request(capability, *, start, end, limit):
+def render_kql_request(capability, *, start, end, limit, tenant_id=None):
     if type(capability) is not str or capability not in _TEMPLATES:
         raise PermissionError("Unsupported KQL evidence capability")
     start, end = bounded_query_window(start=start, end=end, limit=limit)
     table, timestamp, pipeline = _TEMPLATES[capability]
-    query = (
+    scope = (
         f"{table} | where {timestamp} >= datetime({start}) "
         f"and {timestamp} < datetime({end}) "
-        f"{pipeline}| take {limit}"
     )
     timespan = f"{start}/{end}"
+    if capability == "sentinel_role_changes":
+        try:
+            tenant = UUID(tenant_id) if type(tenant_id) is str else None
+        except ValueError:
+            tenant = None
+        if tenant is None or tenant.int == 0:
+            raise ValueError("Configured Entra tenant required for AuditLogs")
+        # Source scope is the Entra AADTenantId, not the workspace ID. The
+        # per-event subquery emits one projection after the row cap is applied.
+        query = (
+            f'{scope}| where AADTenantId =~ "{tenant}" '
+            '| where OperationName in ("Add member to role", "Remove member from role") '
+            f"| order by ActivityDateTime desc, Id asc | take {limit} {pipeline}"
+        )
+        return {"query": query, "timespan": timespan}
+    query = f"{scope}{pipeline}| take {limit}"
     if capability == "sentinel_signins":
         return {"query": query, "timespan": timespan}
     return {"Query": query, "Timespan": timespan}

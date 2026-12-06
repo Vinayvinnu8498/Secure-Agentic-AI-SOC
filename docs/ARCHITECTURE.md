@@ -41,10 +41,36 @@ checks never consult Azure CLI or the Microsoft token endpoints.
 The directory role-change stage is live-verified. An Entra-only case grant
 admitted two records through authenticated MCP with directory audit provenance.
 Read-only verification reconciled the persisted report and its two citations
-with the audit count. The report remains pending human review. Log Analytics
-and Sentinel remain separate provider acceptance stages.
+with the audit count. The report remains pending human review.
 [Sanitized acceptance receipt](P57_ENTRA_ROLE_ACCEPTANCE.json)
 [PowerShell and portal runbook](P57_MICROSOFT_PREFLIGHT.md)
+
+
+### Log Analytics directory audit
+
+`sentinel_role_changes` requires explicit enablement and a case owner grant
+for the configured Entra tenant and workspace. Its fixed `AuditLogs` query
+accepts directory-role add and remove operations, bounds `ActivityDateTime`
+to a half-open UTC window of at most 24 hours, and caps retrieval at 100 rows.
+The provider timespan also limits `TimeGenerated`, so delayed ingestion can
+leave a bounded result empty. Preflight checks that the operator's ARM
+subscription and workspace metadata match the configured scope before trying
+the application query. Its staged probe caps retrieval at one row.
+
+The workspace adapter validates the response schema, event tenant, timestamp
+and injection boundaries before qualification. It retains tenant- and
+case-scoped event and account references, fixed operation and result labels,
+and a tenant/workspace provenance namespace. Identical normalized results
+collapse and conflicting records for an event fail admission. The adaptive
+privilege path persists qualified evidence through authenticated MCP and
+rebuilds grounded citations for human review. A reported role operation
+leaves approval, actual privilege and compromise unresolved. Graph and
+workspace records can reflect the same upstream Entra audit event.
+
+Live Azure control-plane reads confirmed Sentinel onboarding and the existing
+Analytics table. The workspace had no enabled tenant `AuditLogs` export, so
+Microsoft app authentication and live evidence through this workspace remain
+separate acceptance gates. [Azure readiness runbook](P57_AZURE_SENTINEL_READINESS.md)
 
 
 ## P5.6 network evidence and combined investigations

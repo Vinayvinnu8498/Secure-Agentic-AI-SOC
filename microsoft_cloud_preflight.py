@@ -17,7 +17,7 @@ from adaptive_runtime import normalize_window
 from auth import JWT_AUDIENCE, verify_soc_jwt
 from correlation_identity import load_correlation_identity
 from microsoft_auth import MicrosoftAuthenticationError, MicrosoftTokenProvider
-from microsoft_connector_config import MicrosoftConnectorConfig
+from microsoft_connector_config import MicrosoftConnectorConfig, WORKSPACE_CAPABILITIES
 from microsoft_connectors import ConnectorAuthorizationError, ConnectorError
 from microsoft_runtime import build_microsoft_gateway
 
@@ -34,6 +34,7 @@ REQUIRED_PERMISSIONS = {
     "defender_file_events": "ThreatHunting.Read.All",
     "defender_network_events": "ThreatHunting.Read.All",
     "sentinel_signins": "workspace SigninLogs query access",
+    "sentinel_role_changes": "workspace AuditLogs query access",
 }
 WORKSPACE_RESOURCE_ID = re.compile(
     r"/subscriptions/(?P<subscription>[0-9a-f-]{36})"
@@ -254,34 +255,36 @@ async def run_preflight(
         output["status"] = "configuration_checked"
         return output
 
-    await _probe_azure(
-        azure, config, subscription, workspace, sentinel_granted="sentinel_signins" in authorized,
-    )
-    graph_operations = authorized - {"sentinel_signins"}
+    workspace_operations = authorized & WORKSPACE_CAPABILITIES
+    await _probe_azure(azure, config, subscription, workspace, sentinel_granted=bool(workspace_operations))
+    graph_operations = authorized - WORKSPACE_CAPABILITIES
     if graph_operations:
         connectivity["graph"] = await _authenticate(provider, GRAPH)
         if connectivity["graph"] == "authenticated":
             for capability in sorted(graph_operations):
                 await _probe_capability(capabilities[capability], gateway, actor, case_id, capability, start, end)
-    sentinel = capabilities["sentinel_signins"]
-    if "sentinel_signins" in authorized:
+    if workspace_operations:
         if (
             azure["subscription"] != "verified"
             or azure["workspace"] != "verified"
             or azure["sentinel_onboarding"] == "scope_mismatch"
         ):
-            sentinel["configuration"] = "blocked"
+            for capability in workspace_operations:
+                capabilities[capability]["configuration"] = "blocked"
         else:
             connectivity["log_analytics"] = await _authenticate(provider, LOG_ANALYTICS)
             if connectivity["log_analytics"] == "authenticated":
-                await _probe_capability(sentinel, gateway, actor, case_id, "sentinel_signins", start, end)
+                for capability in sorted(workspace_operations):
+                    await _probe_capability(capabilities[capability], gateway, actor, case_id, capability, start, end)
     hunting = [status for status in capabilities.values() if status["required_permission"] == "ThreatHunting.Read.All"]
     if any(status["effective_permission"] == "verified_by_query" for status in hunting):
         connectivity["defender_hunting"] = "verified_by_query"
     elif any(status["configuration"] == "authorized" for status in hunting):
         connectivity["defender_hunting"] = "not_verified"
 
-    required = REQUIRED_PERMISSIONS.keys() - {"defender_alerts"}
+    required = (REQUIRED_PERMISSIONS.keys() - {"defender_alerts", "sentinel_role_changes"}) | (
+        authorized & {"sentinel_role_changes"}
+    )
     all_samples = all(capabilities[name]["telemetry"] == "verified" for name in required)
     alerts = capabilities["defender_alerts"]
     alerts_ok = "defender_alerts" not in authorized or alerts["telemetry"] in {"verified", "empty"}

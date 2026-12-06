@@ -30,11 +30,13 @@ class MicrosoftEvidenceConnector:
         )
         self.transport = transport
 
-    async def retrieve(self, capability, *, start, end, limit=100):
+    async def retrieve(self, capability, *, start, end, limit=100, tenant_id=None):
         if type(capability) is not str:
             raise PermissionError("Unsupported evidence capability")
         if capability in KQL_CAPABILITIES:
-            body = render_kql_request(capability, start=start, end=end, limit=limit)
+            body = render_kql_request(
+                capability, start=start, end=end, limit=limit, tenant_id=tenant_id,
+            )
         else:
             start, end = bounded_query_window(start=start, end=end, limit=limit)
             body = None
@@ -84,7 +86,7 @@ class MicrosoftEvidenceConnector:
             audience = "https://graph.microsoft.com"
             url = audience + "/v1.0/security/runHuntingQuery"
 
-        elif capability == "sentinel_signins":
+        elif capability in {"sentinel_signins", "sentinel_role_changes"}:
             if not self.workspace_id:
                 raise ConnectorError("Approved workspace required")
 
@@ -138,7 +140,7 @@ class MicrosoftEvidenceConnector:
 
                         content.extend(chunk)
 
-                    if hunting_columns is not None:
+                    if hunting_columns is not None or capability == "sentinel_role_changes":
                         from microsoft_hunting import unique_json_object
                         payload = json.loads(content, object_pairs_hook=unique_json_object)
                     else:
@@ -171,6 +173,13 @@ class MicrosoftEvidenceConnector:
                 records = parse_hunting_results(payload, hunting_columns)
             except ValueError:
                 raise ConnectorError("Invalid hunting response") from None
+        elif capability == "sentinel_role_changes":
+            from sentinel_audit_evidence import parse_sentinel_audit_results
+
+            try:
+                records = parse_sentinel_audit_results(payload, limit)
+            except ValueError:
+                raise ConnectorError("Invalid Sentinel AuditLogs response") from None
         elif body is None:
             records = payload.get("value")
         else:

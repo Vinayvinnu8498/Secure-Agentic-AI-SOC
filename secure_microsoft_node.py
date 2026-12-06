@@ -13,13 +13,14 @@ from mcp.client.streamable_http import streamable_http_client
 from review_service import ReviewerContext
 from secure_mcp_node import require_mcp_actor
 from mcp_credentials import issue_internal_mcp_token
-from microsoft_connector_config import MicrosoftConnectorConfig
+from microsoft_connector_config import MicrosoftConnectorConfig, WORKSPACE_CAPABILITIES
 from safe_evidence import QualifiedEvidenceBatch
 
 
 MicrosoftCapability = Literal[
     "entra_signins",
     "sentinel_signins",
+    "sentinel_role_changes",
     "defender_alerts",
     "entra_role_changes",
     "defender_email_events",
@@ -44,6 +45,9 @@ SOURCE_CONTRACTS = {
     ),
     "sentinel_signins": (
         "sentinel", "Microsoft Sentinel", "identity_signin"
+    ),
+    "sentinel_role_changes": (
+        "sentinel_audit", "Microsoft Sentinel", "directory_role_membership"
     ),
     "defender_alerts": (
         "defender", "Microsoft Defender XDR", "security_alert"
@@ -111,7 +115,7 @@ def validate_microsoft_response(
     tenant = UUID(config.tenant_id).hex
     namespace = f"ms.{namespace}.{tenant}"
 
-    if capability == "sentinel_signins":
+    if capability in WORKSPACE_CAPABILITIES:
         namespace += "." + UUID(config.workspace_id).hex
 
     from microsoft_entities import validate_entity_details
@@ -138,6 +142,9 @@ def validate_microsoft_response(
         if capability == "defender_email_events":
             from email_evidence import validate_email_record
             validate_email_record(record)
+        if capability in {"entra_role_changes", "sentinel_role_changes"}:
+            from privilege_evidence import validate_role_record
+            validate_role_record(record)
 
         provenance = record.provenance
 

@@ -5,6 +5,7 @@ from datetime import datetime
 from correlation_identity import EntityType
 
 ROLE_NAMESPACE = re.compile(r"ms\.entra_audit\.([0-9a-f]{32})")
+SENTINEL_ROLE_NAMESPACE = re.compile(r"ms\.sentinel_audit\.([0-9a-f]{32})\.([0-9a-f]{32})")
 ACCOUNT = re.compile(r"ENT1-account-[0-9a-f]{64}")
 OPERATIONS = {"Add member to role": "add_member", "Remove member from role": "remove_member"}
 RESULTS = frozenset({"success", "failure", "timeout", "unknown"})
@@ -82,11 +83,24 @@ def parse_role_details(raw):
 
 
 def validate_role_record(record):
+    provenance = record.provenance
+    namespace = provenance.source_namespace
+    if SENTINEL_ROLE_NAMESPACE.fullmatch(namespace):
+        from sentinel_audit_evidence import SENTINEL_AUDIT_EVENT_REFERENCE
+
+        valid_source = (
+            record.source_system == 'Microsoft Sentinel'
+            and provenance.adapter_id == 'microsoft.sentinel_role_changes.v1'
+            and SENTINEL_AUDIT_EVENT_REFERENCE.fullmatch(record.source_event_id) is not None
+        )
+    else:
+        valid_source = (
+            record.source_system == 'Microsoft Entra ID'
+            and provenance.adapter_id == 'microsoft.entra_role_changes.v1'
+            and ROLE_NAMESPACE.fullmatch(namespace) is not None
+        )
     if (record.event_type != 'directory_role_membership'
-            or record.source_system != 'Microsoft Entra ID'
-            or not ROLE_NAMESPACE.fullmatch(record.provenance.source_namespace)
-            or record.provenance.adapter_id != 'microsoft.entra_role_changes.v1'
-            or record.provenance.acquisition_kind != 'live_query' or record.mode != 'live'):
+            or not valid_source or provenance.acquisition_kind != 'live_query' or record.mode != 'live'):
         raise ValueError('Invalid role evidence provenance')
     return parse_role_details(record.details)
 
@@ -114,7 +128,8 @@ def role_associations(role_records, auth_findings, records):
         details = validate_role_record(role)
         if details['operation'] != 'add_member' or details['result'] != 'success':
             continue
-        tenant = ROLE_NAMESPACE.fullmatch(role.provenance.source_namespace).group(1)
+        namespace = role.provenance.source_namespace
+        tenant = (ROLE_NAMESPACE.fullmatch(namespace) or SENTINEL_ROLE_NAMESPACE.fullmatch(namespace)).group(1)
         for finding in auth_findings:
             source = SOURCE_NAMESPACE.fullmatch(finding['source_namespace'])
             if source is None or tenant != (source.group(1) or source.group(2)):
