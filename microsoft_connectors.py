@@ -1,9 +1,17 @@
 
-from datetime import datetime, timezone
+from datetime import datetime
 from uuid import UUID
 import json
 
 import httpx
+
+from microsoft_kql_templates import (
+    DEFENDER_HUNTING_COLUMNS,
+    KQL_CAPABILITIES,
+    SENTINEL_SIGNIN_COLUMNS,
+    bounded_query_window,
+    render_kql_request,
+)
 
 
 class ConnectorError(RuntimeError):
@@ -23,21 +31,15 @@ class MicrosoftEvidenceConnector:
         self.transport = transport
 
     async def retrieve(self, capability, *, start, end, limit=100):
-        if (
-            start.utcoffset() is None
-            or end.utcoffset() is None
-            or start >= end
-            or (end - start).total_seconds() > 86400
-            or type(limit) is not int
-            or not 1 <= limit <= 100
-        ):
-            raise ValueError("Invalid bounded evidence query")
-
-        start = start.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
-        end = end.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+        if type(capability) is not str:
+            raise PermissionError("Unsupported evidence capability")
+        if capability in KQL_CAPABILITIES:
+            body = render_kql_request(capability, start=start, end=end, limit=limit)
+        else:
+            start, end = bounded_query_window(start=start, end=end, limit=limit)
+            body = None
 
         params = None
-        body = None
         hunting_columns = None
 
         if capability == "entra_signins":
@@ -77,89 +79,10 @@ class MicrosoftEvidenceConnector:
                 "$top": limit,
             }
 
-        elif capability == "defender_email_events":
-            from email_evidence import HUNTING_COLUMNS
-            hunting_columns = HUNTING_COLUMNS
+        elif capability in DEFENDER_HUNTING_COLUMNS:
+            hunting_columns = DEFENDER_HUNTING_COLUMNS[capability]
             audience = "https://graph.microsoft.com"
             url = audience + "/v1.0/security/runHuntingQuery"
-            body = {
-                "Query": (
-                    "EmailEvents "
-                    f"| where Timestamp >= datetime({start}) "
-                    f"and Timestamp < datetime({end}) "
-                    '| where ThreatTypes has "Phish" '
-                    "| project Timestamp, NetworkMessageId, ReportId, "
-                    "RecipientEmailAddress, DeliveryAction, ThreatTypes "
-                    "| order by Timestamp desc, NetworkMessageId asc, ReportId asc, "
-                    "RecipientEmailAddress asc "
-                    f"| take {limit}"
-                ),
-                "Timespan": f"{start}/{end}",
-            }
-
-        elif capability == "defender_process_events":
-            from process_evidence import HUNTING_COLUMNS
-            hunting_columns = HUNTING_COLUMNS
-            audience = "https://graph.microsoft.com"
-            url = audience + "/v1.0/security/runHuntingQuery"
-            body = {
-                "Query": (
-                    "DeviceProcessEvents "
-                    f"| where Timestamp >= datetime({start}) "
-                    f"and Timestamp < datetime({end}) "
-                    '| where ActionType == "ProcessCreated" '
-                    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, FileName "
-                    "| order by Timestamp desc, DeviceId asc, ReportId asc "
-                    f"| take {limit}"
-                ),
-                "Timespan": f"{start}/{end}",
-            }
-
-        elif capability == "defender_file_events":
-            from file_evidence import FILE_ACTIONS, HUNTING_COLUMNS
-
-            hunting_columns = HUNTING_COLUMNS
-            action_filter = ", ".join(json.dumps(action) for action in FILE_ACTIONS)
-            audience = "https://graph.microsoft.com"
-            url = audience + "/v1.0/security/runHuntingQuery"
-            body = {
-                "Query": (
-                    "DeviceFileEvents "
-                    f"| where Timestamp >= datetime({start}) "
-                    f"and Timestamp < datetime({end}) "
-                    f"| where ActionType in ({action_filter}) "
-                    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, "
-                    "RequestProtocol, LabelPresence = iff(isnotempty(SensitivityLabel), "
-                    '"present", "unreported"), '
-                    "PathKey = iff(isnotempty(FolderPath) and isnotempty(FileName), "
-                    'hash_sha256(tostring(pack_array(FolderPath, FileName))), "") '
-                    "| order by Timestamp desc, DeviceId asc, ReportId asc "
-                    f"| take {limit}"
-                ),
-                "Timespan": f"{start}/{end}",
-            }
-
-        elif capability == "defender_network_events":
-            from network_evidence import HUNTING_COLUMNS, NETWORK_ACTIONS
-
-            hunting_columns = HUNTING_COLUMNS
-            action_filter = ", ".join(json.dumps(action) for action in NETWORK_ACTIONS)
-            audience = "https://graph.microsoft.com"
-            url = audience + "/v1.0/security/runHuntingQuery"
-            body = {
-                "Query": (
-                    "DeviceNetworkEvents "
-                    f"| where Timestamp >= datetime({start}) "
-                    f"and Timestamp < datetime({end}) "
-                    f"| where ActionType in ({action_filter}) "
-                    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, "
-                    "RemoteIP, RemotePort = tostring(RemotePort), Protocol, "
-                    "InitiatingProcessFileName, InitiatingProcessAccountUpn "
-                    "| order by Timestamp desc, DeviceId asc, ReportId asc "
-                    f"| take {limit}"
-                ),
-                "Timespan": f"{start}/{end}",
-            }
 
         elif capability == "sentinel_signins":
             if not self.workspace_id:
@@ -170,18 +93,6 @@ class MicrosoftEvidenceConnector:
                 "https://api.loganalytics.azure.com/v1/workspaces/"
                 + self.workspace_id + "/query"
             )
-
-            body = {
-                "query": (
-                    "SigninLogs "
-                    f"| where TimeGenerated >= datetime({start}) "
-                    f"and TimeGenerated < datetime({end}) "
-                    "| project TimeGenerated, Id, UserPrincipalName, "
-                    "IPAddress, ResultType "
-                    f"| take {limit}"
-                ),
-                "timespan": f"{start}/{end}",
-            }
 
         else:
             raise PermissionError("Unsupported evidence capability")
@@ -292,17 +203,9 @@ class MicrosoftEvidenceConnector:
                 for column in raw_columns
             ]
 
-            expected_columns = {
-                "TimeGenerated",
-                "Id",
-                "UserPrincipalName",
-                "IPAddress",
-                "ResultType",
-            }
-
             if (
-                len(columns) != len(expected_columns)
-                or set(columns) != expected_columns
+                len(columns) != len(SENTINEL_SIGNIN_COLUMNS)
+                or set(columns) != set(SENTINEL_SIGNIN_COLUMNS)
             ):
                 raise ConnectorError("Unexpected Sentinel columns")
 

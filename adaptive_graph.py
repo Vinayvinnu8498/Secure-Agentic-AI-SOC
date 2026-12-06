@@ -6,7 +6,7 @@ from investigation_correlation import (
 
 
 import asyncio
-from typing import TypedDict
+from typing import NotRequired, TypedDict
 
 from langgraph.graph import StateGraph, START, END
 from langgraph.runtime import Runtime
@@ -58,6 +58,7 @@ class AdaptiveRuntimeContext(TypedDict):
     thread_id: str
     start: datetime
     end: datetime
+    deterministic_only: NotRequired[bool]
 
 
 def validated_state(state, runtime):
@@ -162,25 +163,34 @@ async def planning_node(
     ]
 
     try:
+        assessments = model_assessments(
+            plan, observations, batches=state["qualified_evidence_batches"],
+            investigation_id=context["thread_id"],
+        )
         with privacy_audit_context(
             thread_id=context["thread_id"],
             actor_id=context["actor"].user_id,
         ):
-            selected, trace = await asyncio.to_thread(
-                select_traced_decision,
-                select_adaptive_decision_with_ollama,
-                [
-                    objective.value
-                    for objective in plan.objectives
-                ],
-                model_assessments(
-                    plan,
-                    observations,
-                    batches=state["qualified_evidence_batches"],
-                    investigation_id=context["thread_id"],
-                ),
-                choices,
-            )
+            if state.get("reasoning_policy") == "selective":
+                from investigation_selective import choose_selective, has_attributed_process_connection
+
+                family = state.get("focus_family", state["incident_family"])
+                remaining = plan.budget.max_retrievals - progress.retrieval_count
+                selected, trace = await asyncio.to_thread(
+                    choose_selective, select_adaptive_decision_with_ollama, assessments, choices,
+                    family=family,
+                    decisions=state["decisions"], deterministic_only=context.get("deterministic_only", False),
+                    remaining_retrievals=remaining,
+                    attributed_process_connection=(
+                        family == "network" and remaining == 1 and has_attributed_process_connection(state)
+                    ),
+                )
+            else:
+                selected, trace = await asyncio.to_thread(
+                    select_traced_decision, select_adaptive_decision_with_ollama,
+                    [objective.value for objective in plan.objectives], assessments, choices,
+                    deterministic_only=context.get("deterministic_only", False),
+                )
 
         if (
             type(selected) is not int
@@ -354,8 +364,10 @@ async def finalize_node(
     from investigation_synthesis import synthesize
 
     try:
-        report = await asyncio.to_thread(synthesize, state, actor=context["actor"],
-                                        investigation_id=context["thread_id"])
+        report = await asyncio.to_thread(
+            synthesize, state, actor=context["actor"], investigation_id=context["thread_id"],
+            deterministic_only=context.get("deterministic_only", False) or state.get("reasoning_policy") == "selective",
+        )
         synthesis = {"synthesis_report": report}
     except Exception:
         # Retrieval already completed. Fail closed for reporting without

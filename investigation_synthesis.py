@@ -23,7 +23,7 @@ def audit(event, outcome, *, actor, investigation_id):
         raise RuntimeError('Synthesis audit unavailable')
 
 
-def synthesize(state, *, actor, investigation_id):
+def synthesize(state, *, actor, investigation_id, deterministic_only=False):
     from llm_client import select_adaptive_synthesis_focus, privacy_audit_context
     from adaptive_graph_state import validate_adaptive_checkpoint
 
@@ -36,6 +36,8 @@ def synthesize(state, *, actor, investigation_id):
         outcome = 'no_evidence'
     elif state['stop_reason'] == 'policy_rejected':
         outcome = 'policy_limited'
+    elif deterministic_only:
+        outcome = 'deterministic_only'
     else:
         try:
             with privacy_audit_context(thread_id=investigation_id, actor_id=actor.user_id):
@@ -55,6 +57,7 @@ def synthesize(state, *, actor, investigation_id):
     event, status = {
         'model_agreed': ('adaptive_synthesis_completed', 'success'),
         'model_overridden': ('adaptive_synthesis_completed', 'success'),
+        'deterministic_only': ('adaptive_synthesis_completed', 'success'),
         'no_evidence': ('adaptive_synthesis_fallback', 'success'),
         'policy_limited': ('adaptive_synthesis_fallback', 'success'),
         'model_unavailable': ('adaptive_synthesis_fallback', 'success'),

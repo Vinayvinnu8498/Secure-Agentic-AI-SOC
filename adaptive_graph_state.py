@@ -16,6 +16,8 @@ class AdaptiveGraphState(TypedDict, total=False):
     investigation_id: str
     incident_family: str
     execution_scope: dict
+    reasoning_policy: str
+    focus_family: str
 
     plan: dict
     progress: dict
@@ -64,6 +66,20 @@ def validate_decision_trace(trace, capability):
         raise ValueError("Invalid decision trace structure")
 
     version = trace["policy_version"]
+    from investigation_selective import TRACE_SOURCES, TRACE_VERSION
+    if version == TRACE_VERSION:
+        count = trace["candidate_count"]
+        eligible = trace["highest_priority_candidate_count"]
+        source = trace["decision_source"]
+        if (
+            type(source) is not str or source not in TRACE_SOURCES
+            or type(count) is not int or type(eligible) is not int or not 1 <= eligible <= count <= 42
+            or type(trace["priority_score"]) is not int or trace["priority_score"] != 0
+            or trace["supporting_signals"] != []
+            or (source != "domain_priority" and eligible < 2)
+        ):
+            raise ValueError("Invalid selective retrieval trace")
+        return
 
     if version not in ("1.0", PRIORITY_POLICY_VERSION):
         raise ValueError("Unsupported priority policy version")
@@ -127,7 +143,12 @@ def validate_decision_trace(trace, capability):
         if score == 0 and highest_count != count:
             raise ValueError("Invalid zero-priority candidate count")
 
-    if trace["decision_source"] != expected_source:
+    deterministic_sources = {
+        "ollama_single_option": "deterministic_single_option",
+        "ollama_tiebreak": "deterministic_tiebreak",
+        "deterministic_priority": "deterministic_priority",
+    }
+    if trace["decision_source"] not in (expected_source, deterministic_sources[expected_source]):
         raise ValueError("Decision source mismatch")
 
 
@@ -139,6 +160,13 @@ def validate_adaptive_checkpoint(
 
     if state.get("investigation_id") != investigation_id:
         raise PermissionError("Investigation identity mismatch")
+    if state.get("reasoning_policy") not in (None, "selective"):
+        raise ValueError("Unknown investigation reasoning policy")
+    if "focus_family" in state:
+        from investigation_capabilities import IncidentFamily
+        if state.get("reasoning_policy") != "selective":
+            raise ValueError("Unscoped investigation focus")
+        IncidentFamily(state["focus_family"])
 
     if (
         state.get("action_executed") is not False

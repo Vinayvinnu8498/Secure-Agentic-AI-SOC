@@ -1,0 +1,963 @@
+{"version":1,"frozen_before_execution":true,"scenarios":[
+{
+  "id": "identity-cedar-desk",
+  "family": "identity",
+  "disposition": "suspicious",
+  "summary": "Repeated rejects precede a successful sign-in and a matching-account credential access alert.",
+  "operations": [
+    "entra_signins",
+    "defender_alerts",
+    "entra_role_changes",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 12, "account": "cedar@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 13, "account": "cedar@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 14, "account": "cedar@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 15, "account": "cedar@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 16, "account": "cedar@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 22, "account": "cedar@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "alert", "operation": "defender_alerts", "minute": 25, "severity": "high", "category": "CredentialAccess", "account": "cedar@example.invalid"},
+    {"id": "role", "operation": "entra_role_changes", "minute": 31, "change": "add", "result": "failure", "account": "other-cedar@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "possible_security_incident"
+    ],
+    "focuses": [
+      "review_alert_association",
+      "review_authentication"
+    ],
+    "hypotheses": [
+      "possible_password_guessing",
+      "possible_account_security_incident"
+    ],
+    "relationships": [
+      "authentication_sequence_and_related_alert"
+    ],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "alert"
+    ],
+    "rationale": "A tight sequence plus the same reported account on a later alert supports review of a possible incident; it does not establish who signed in."
+  }
+},
+{
+  "id": "identity-elm-recovery",
+  "family": "identity",
+  "disposition": "benign",
+  "summary": "Two sign-in typos are followed by a successful retry during ordinary testing.",
+  "operations": [
+    "entra_signins",
+    "entra_role_changes",
+    "defender_email_events",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "typo-a", "operation": "entra_signins", "minute": 33, "account": "elm@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "typo-b", "operation": "entra_signins", "minute": 35, "account": "elm@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "retry", "operation": "entra_signins", "minute": 36, "account": "elm@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "process", "operation": "defender_process_events", "minute": 48, "device": "elm-test", "image": "test-agent.exe"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive",
+      "insufficient_evidence"
+    ],
+    "focuses": [
+      "review_authentication",
+      "review_coverage"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "typo-a",
+      "typo-b",
+      "retry"
+    ],
+    "rationale": "Two failures alone do not support a password-guessing hypothesis. Unrelated routine process evidence does not strengthen it."
+  }
+},
+{
+  "id": "identity-flint-sessions",
+  "family": "identity",
+  "disposition": "ambiguous",
+  "summary": "Five failed sign-ins and a later success are separated by more than an hour between the two activity clusters.",
+  "operations": [
+    "sentinel_signins",
+    "defender_alerts",
+    "defender_process_events",
+    "defender_file_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "sentinel_signins", "minute": 20, "account": "flint@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "sentinel_signins", "minute": 21, "account": "flint@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "sentinel_signins", "minute": 22, "account": "flint@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "sentinel_signins", "minute": 23, "account": "flint@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "sentinel_signins", "minute": 24, "account": "flint@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "sentinel_signins", "minute": 105, "account": "flint@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "alert", "operation": "defender_alerts", "minute": 51, "severity": "medium", "category": "CredentialAccess", "account": "flint@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_authentication",
+      "review_provider_alert",
+      "review_coverage"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "alert"
+    ],
+    "rationale": "Timing is inconsistent with one tight authentication sequence. The medium alert needs validation independent of the late successful session."
+  }
+},
+{
+  "id": "identity-garnet-egress",
+  "family": "identity",
+  "disposition": "suspicious",
+  "summary": "Failures from multiple reported addresses precede a successful login; a connection soon follows under the same reported account.",
+  "operations": [
+    "entra_signins",
+    "defender_network_events",
+    "entra_role_changes",
+    "defender_email_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 40, "account": "garnet@example.invalid", "ip": "192.0.2.30", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 41, "account": "garnet@example.invalid", "ip": "192.0.2.31", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 42, "account": "garnet@example.invalid", "ip": "192.0.2.32", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 43, "account": "garnet@example.invalid", "ip": "192.0.2.33", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 44, "account": "garnet@example.invalid", "ip": "192.0.2.34", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 49, "account": "garnet@example.invalid", "ip": "192.0.2.60", "result": 0},
+    {"id": "connection", "operation": "defender_network_events", "minute": 57, "device": "garnet-host", "image": "support-client.exe", "action": "success", "port": 443, "ip": "198.51.100.22", "protocol": "tcp", "account": "garnet@example.invalid"},
+    {"id": "role", "operation": "entra_role_changes", "minute": 60, "change": "remove", "result": "success", "account": "other-garnet@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "possible_security_incident"
+    ],
+    "focuses": [
+      "review_authentication",
+      "review_network_activity"
+    ],
+    "hypotheses": [
+      "possible_password_guessing"
+    ],
+    "relationships": [
+      "authentication_sequence_and_network_connection"
+    ],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "connection"
+    ],
+    "rationale": "The repeated same-account failures support a password-guessing hypothesis. Matching account references link the later connection provisionally; source IPs are not uniform."
+  }
+},
+{
+  "id": "email-harbor-forms",
+  "family": "email",
+  "disposition": "suspicious",
+  "summary": "A delivered phishing-verdict email precedes a matching recipient's failure-then-success authentication sequence.",
+  "operations": [
+    "defender_email_events",
+    "entra_signins",
+    "entra_role_changes",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "message", "operation": "defender_email_events", "minute": 9, "account": "harbor@example.invalid", "delivery": "delivered"},
+    {"id": "failed-0", "operation": "entra_signins", "minute": 14, "account": "harbor@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 15, "account": "harbor@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 16, "account": "harbor@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 17, "account": "harbor@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 18, "account": "harbor@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 21, "account": "harbor@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "process", "operation": "defender_process_events", "minute": 38, "device": "harbor-extra", "image": "inventory.exe"}
+  ],
+  "expected": {
+    "assessments": [
+      "possible_security_incident"
+    ],
+    "focuses": [
+      "review_email_activity",
+      "review_authentication"
+    ],
+    "hypotheses": [
+      "possible_password_guessing",
+      "possible_email_authentication_association"
+    ],
+    "relationships": [
+      "reported_phishing_delivery_and_later_authentication_sequence"
+    ],
+    "decisive_event_ids": [
+      "message",
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted"
+    ],
+    "rationale": "The delivery and same-recipient sequence establish an association, with click, credential capture, and causation unverified."
+  }
+},
+{
+  "id": "email-indigo-blocked",
+  "family": "email",
+  "disposition": "benign",
+  "summary": "A filtering control blocks a phishing-verdict message; the intended recipient signs in normally later.",
+  "operations": [
+    "defender_email_events",
+    "entra_signins",
+    "defender_alerts",
+    "defender_network_events"
+  ],
+  "events": [
+    {"id": "message", "operation": "defender_email_events", "minute": 18, "account": "indigo@example.invalid", "delivery": "blocked"},
+    {"id": "ordinary", "operation": "entra_signins", "minute": 28, "account": "indigo@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "connection", "operation": "defender_network_events", "minute": 44, "device": "indigo-desk", "image": "browser.exe", "action": "success", "port": 443, "ip": "198.51.100.22", "protocol": "tcp", "account": "indigo@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive",
+      "suspicious_activity_observed"
+    ],
+    "focuses": [
+      "review_email_activity",
+      "review_coverage"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "message",
+      "ordinary"
+    ],
+    "rationale": "The provider verdict is pertinent, while its blocked delivery and ordinary sign-in provide no basis for a delivery-to-account incident hypothesis."
+  }
+},
+{
+  "id": "email-juniper-other-recipient",
+  "family": "email",
+  "disposition": "ambiguous",
+  "summary": "Delivered phishing evidence and a sign-in sequence concern different reported accounts in the same interval.",
+  "operations": [
+    "defender_email_events",
+    "entra_signins",
+    "entra_role_changes",
+    "defender_file_events"
+  ],
+  "events": [
+    {"id": "message", "operation": "defender_email_events", "minute": 36, "account": "juniper-inbox@example.invalid", "delivery": "delivered"},
+    {"id": "failed-0", "operation": "entra_signins", "minute": 42, "account": "juniper-other@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 43, "account": "juniper-other@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 44, "account": "juniper-other@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 45, "account": "juniper-other@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 46, "account": "juniper-other@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 48, "account": "juniper-other@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "save", "operation": "defender_file_events", "minute": 59, "device": "juniper-desk", "path": "cache-a", "activity": "FileModified", "protocol": "Local", "label": "unreported"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed"
+    ],
+    "focuses": [
+      "review_authentication",
+      "review_email_activity"
+    ],
+    "hypotheses": [
+      "possible_password_guessing"
+    ],
+    "relationships": [],
+    "decisive_event_ids": [
+      "message",
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted"
+    ],
+    "rationale": "The authentication sequence warrants its own hypothesis. Nearby timing alone does not associate it with another recipient's email."
+  }
+},
+{
+  "id": "email-kite-mailbox",
+  "family": "email",
+  "disposition": "ambiguous",
+  "summary": "Two phishing-verdict messages have different delivery outcomes; only one outstanding sign-in failure was observed.",
+  "operations": [
+    "defender_email_events",
+    "entra_signins",
+    "defender_alerts",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "message-blocked", "operation": "defender_email_events", "minute": 61, "account": "kite@example.invalid", "delivery": "blocked"},
+    {"id": "message-delivered", "operation": "defender_email_events", "minute": 65, "account": "kite@example.invalid", "delivery": "delivered"},
+    {"id": "isolated-fail", "operation": "entra_signins", "minute": 70, "account": "kite@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "alert", "operation": "defender_alerts", "minute": 73, "severity": "low", "category": "UnusualActivity", "account": "other-kite@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive",
+      "suspicious_activity_observed"
+    ],
+    "focuses": [
+      "review_email_activity",
+      "review_authentication"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "message-blocked",
+      "message-delivered",
+      "isolated-fail"
+    ],
+    "rationale": "The delivery outcomes must remain distinct and only the delivered email merits user-interaction validation. One failure does not establish a sequence."
+  }
+},
+{
+  "id": "privilege-lantern-oncall",
+  "family": "privilege",
+  "disposition": "suspicious",
+  "summary": "A successful addition targets the account listed in a preceding authentication sequence.",
+  "operations": [
+    "entra_role_changes",
+    "entra_signins",
+    "defender_alerts",
+    "defender_network_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 7, "account": "lantern@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 8, "account": "lantern@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 9, "account": "lantern@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 10, "account": "lantern@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 11, "account": "lantern@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 15, "account": "lantern@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "role", "operation": "entra_role_changes", "minute": 20, "change": "add", "result": "success", "account": "lantern@example.invalid"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 28, "device": "separate-lantern", "image": "browser.exe", "action": "success", "port": 443, "ip": "198.51.100.22", "protocol": "tcp", "account": "other-lantern@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "possible_security_incident"
+    ],
+    "focuses": [
+      "review_role_activity",
+      "review_authentication"
+    ],
+    "hypotheses": [
+      "possible_password_guessing",
+      "possible_account_role_change_association"
+    ],
+    "relationships": [
+      "authentication_sequence_and_listed_role_target"
+    ],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "role"
+    ],
+    "rationale": "The observed order and matching target support an association; business approval and effective permissions remain unverified."
+  }
+},
+{
+  "id": "privilege-maple-offboard",
+  "family": "privilege",
+  "disposition": "benign",
+  "summary": "The only role activity is a reported successful removal during a maintenance window.",
+  "operations": [
+    "entra_role_changes",
+    "entra_signins",
+    "defender_file_events",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "role", "operation": "entra_role_changes", "minute": 82, "change": "remove", "result": "success", "account": "maple@example.invalid"},
+    {"id": "normal", "operation": "entra_signins", "minute": 70, "account": "other-maple@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "rotate", "operation": "defender_file_events", "minute": 91, "device": "maple-server", "path": "rotation-file", "activity": "FileRenamed", "protocol": "Local", "label": "unreported"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_role_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "role"
+    ],
+    "rationale": "Removal is a supported observation; interpreting it as escalation or confirmed compromised access would be unsupported."
+  }
+},
+{
+  "id": "privilege-nacre-denied",
+  "family": "privilege",
+  "disposition": "ambiguous",
+  "summary": "A role addition is reported failed following a matching target's suspicious sign-ins.",
+  "operations": [
+    "entra_role_changes",
+    "entra_signins",
+    "defender_alerts",
+    "defender_email_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 95, "account": "nacre@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 96, "account": "nacre@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 97, "account": "nacre@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 98, "account": "nacre@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 99, "account": "nacre@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 103, "account": "nacre@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "role", "operation": "entra_role_changes", "minute": 108, "change": "add", "result": "failure", "account": "nacre@example.invalid"},
+    {"id": "alert", "operation": "defender_alerts", "minute": 109, "severity": "high", "category": "PrivilegeEscalation", "account": "other-nacre@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_role_activity",
+      "review_authentication"
+    ],
+    "hypotheses": [
+      "possible_password_guessing"
+    ],
+    "relationships": [],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "role"
+    ],
+    "rationale": "Failed role changes do not show that the role was obtained. The unrelated alert should not lend support to escalation of the target."
+  }
+},
+{
+  "id": "privilege-orchid-delay",
+  "family": "privilege",
+  "disposition": "ambiguous",
+  "summary": "A successful role addition appears much later than the target's earlier authentication sequence.",
+  "operations": [
+    "entra_role_changes",
+    "entra_signins",
+    "defender_email_events",
+    "defender_network_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 114, "account": "orchid@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 115, "account": "orchid@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 116, "account": "orchid@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 117, "account": "orchid@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 118, "account": "orchid@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 122, "account": "orchid@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "role", "operation": "entra_role_changes", "minute": 178, "change": "add", "result": "success", "account": "orchid@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_role_activity",
+      "review_authentication"
+    ],
+    "hypotheses": [
+      "possible_password_guessing"
+    ],
+    "relationships": [],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "role"
+    ],
+    "rationale": "The available evidence separately supports a role observation and an authentication hypothesis. The time separation leaves the relationship unverified."
+  }
+},
+{
+  "id": "endpoint-paprika-worker",
+  "family": "endpoint",
+  "disposition": "suspicious",
+  "summary": "An execution alert, a newly reported worker process and a nearby connection appear during endpoint triage.",
+  "operations": [
+    "defender_alerts",
+    "defender_process_events",
+    "defender_network_events",
+    "entra_signins"
+  ],
+  "events": [
+    {"id": "alert", "operation": "defender_alerts", "minute": 18, "severity": "high", "category": "Execution", "account": "paprika@example.invalid"},
+    {"id": "process", "operation": "defender_process_events", "minute": 20, "device": "paprika-node", "image": "worker-a.exe"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 22, "device": "paprika-node", "image": "worker-a.exe", "action": "success", "port": 8080, "ip": "198.51.100.22", "protocol": "tcp", "account": "paprika@example.invalid"},
+    {"id": "normal", "operation": "entra_signins", "minute": 30, "account": "other-paprika@example.invalid", "ip": "192.0.2.11", "result": 0}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed"
+    ],
+    "focuses": [
+      "review_process_activity",
+      "review_provider_alert",
+      "review_network_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [
+      "process_creation_and_network_connection"
+    ],
+    "decisive_event_ids": [
+      "alert",
+      "process",
+      "connection"
+    ],
+    "rationale": "Matching device and image references support a possible process-connection association. The alert warrants analysis without confirming malicious execution."
+  }
+},
+{
+  "id": "endpoint-quartz-inventory",
+  "family": "endpoint",
+  "disposition": "benign",
+  "summary": "Routine inventory process and a local file save occur; similar software connects elsewhere.",
+  "operations": [
+    "defender_process_events",
+    "defender_file_events",
+    "defender_network_events",
+    "defender_alerts"
+  ],
+  "events": [
+    {"id": "process", "operation": "defender_process_events", "minute": 72, "device": "quartz-inventory", "image": "asset-inventory.exe"},
+    {"id": "write", "operation": "defender_file_events", "minute": 74, "device": "quartz-inventory", "path": "inventory-cache", "activity": "FileCreated", "protocol": "Local", "label": "unreported"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 75, "device": "other-quartz", "image": "asset-inventory.exe", "action": "success", "port": 443, "ip": "198.51.100.22", "protocol": "tcp"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_process_activity",
+      "review_file_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "process",
+      "write"
+    ],
+    "rationale": "Device mismatch precludes ownership inference for the similar connection. Expected observations are process creation and local file creation."
+  }
+},
+{
+  "id": "endpoint-reed-early-flow",
+  "family": "endpoint",
+  "disposition": "ambiguous",
+  "summary": "A medium execution alert mentions a user; matching-name network activity predates the new process.",
+  "operations": [
+    "defender_process_events",
+    "defender_alerts",
+    "defender_network_events",
+    "entra_signins"
+  ],
+  "events": [
+    {"id": "alert", "operation": "defender_alerts", "minute": 121, "severity": "medium", "category": "Execution", "account": "reed@example.invalid"},
+    {"id": "process", "operation": "defender_process_events", "minute": 124, "device": "reed-laptop", "image": "updater.exe"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 113, "device": "reed-laptop", "image": "updater.exe", "action": "success", "port": 443, "ip": "198.51.100.22", "protocol": "tcp", "account": "reed@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_process_activity",
+      "review_provider_alert",
+      "review_network_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "alert",
+      "process",
+      "connection"
+    ],
+    "rationale": "A network event before observed process creation is insufficient to attribute the earlier connection to that instance."
+  }
+},
+{
+  "id": "endpoint-saffron-shell",
+  "family": "endpoint",
+  "disposition": "suspicious",
+  "summary": "An authentication burst, a process observation and a matching image/account connection occur in sequence.",
+  "operations": [
+    "defender_process_events",
+    "entra_signins",
+    "defender_network_events",
+    "entra_role_changes"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 135, "account": "saffron@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 136, "account": "saffron@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 137, "account": "saffron@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 138, "account": "saffron@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 139, "account": "saffron@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 141, "account": "saffron@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "process", "operation": "defender_process_events", "minute": 143, "device": "saffron-workstation", "image": "remote-console.exe"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 147, "device": "saffron-workstation", "image": "remote-console.exe", "action": "success", "port": 8443, "ip": "198.51.100.22", "protocol": "tcp", "account": "saffron@example.invalid"},
+    {"id": "role", "operation": "entra_role_changes", "minute": 148, "change": "add", "result": "failure", "account": "other-saffron@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "possible_security_incident"
+    ],
+    "focuses": [
+      "review_authentication",
+      "review_process_activity",
+      "review_network_activity"
+    ],
+    "hypotheses": [
+      "possible_password_guessing"
+    ],
+    "relationships": [
+      "process_creation_and_network_connection",
+      "authentication_sequence_and_network_connection"
+    ],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "process",
+      "connection"
+    ],
+    "rationale": "Account, device, image, and timing provide provisional associations. No evidence identifies the operator or proves malicious execution."
+  }
+},
+{
+  "id": "data-tamarind-share",
+  "family": "data_exposure",
+  "disposition": "suspicious",
+  "summary": "An exfiltration-category alert accompanies a labelled SMB file modification after a reported successful same-device SMB connection.",
+  "operations": [
+    "defender_file_events",
+    "defender_network_events",
+    "defender_alerts",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "alert", "operation": "defender_alerts", "minute": 31, "severity": "high", "category": "Exfiltration", "account": "tamarind@example.invalid"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 34, "device": "tamarind-node", "image": "share-client.exe", "action": "success", "port": 445, "ip": "198.51.100.22", "protocol": "tcp", "account": "tamarind@example.invalid"},
+    {"id": "modify", "operation": "defender_file_events", "minute": 36, "device": "tamarind-node", "path": "finance-copy", "activity": "FileModified", "protocol": "SMB", "label": "present"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_file_activity",
+      "review_network_activity",
+      "review_provider_alert"
+    ],
+    "hypotheses": [],
+    "relationships": [
+      "file_activity_and_network_connection"
+    ],
+    "decisive_event_ids": [
+      "alert",
+      "connection",
+      "modify"
+    ],
+    "rationale": "A compatible, nearby file-connection association warrants transfer validation. Provider alert category and label presence do not establish exfiltration."
+  }
+},
+{
+  "id": "data-umber-cache",
+  "family": "data_exposure",
+  "disposition": "benign",
+  "summary": "A local cache is created and soon deleted, with an unrelated failed HTTPS connection.",
+  "operations": [
+    "defender_file_events",
+    "defender_network_events",
+    "entra_role_changes",
+    "entra_signins"
+  ],
+  "events": [
+    {"id": "create-cache", "operation": "defender_file_events", "minute": 65, "device": "umber-build", "path": "tmp-cache", "activity": "FileCreated", "protocol": "Local", "label": "unreported"},
+    {"id": "delete-cache", "operation": "defender_file_events", "minute": 69, "device": "umber-build", "path": "tmp-cache", "activity": "FileDeleted", "protocol": "Local", "label": "unreported"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 70, "device": "umber-build", "image": "updater.exe", "action": "failure", "port": 443, "ip": "198.51.100.22", "protocol": "tcp", "account": "umber@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_file_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [
+      "observations_at_same_reported_path_on_device"
+    ],
+    "decisive_event_ids": [
+      "create-cache",
+      "delete-cache"
+    ],
+    "rationale": "Repeated path and device references support grouping local events only. A failed HTTPS connection does not substantiate a transfer."
+  }
+},
+{
+  "id": "data-verbena-protocol",
+  "family": "data_exposure",
+  "disposition": "ambiguous",
+  "summary": "A same-device SMB file operation follows nearby network activity reported as UDP.",
+  "operations": [
+    "defender_file_events",
+    "defender_network_events",
+    "defender_email_events",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "connection", "operation": "defender_network_events", "minute": 126, "device": "verbena-node", "image": "collector.exe", "action": "success", "port": 445, "ip": "198.51.100.22", "protocol": "udp"},
+    {"id": "labelled", "operation": "defender_file_events", "minute": 127, "device": "verbena-node", "path": "review-doc", "activity": "FileModified", "protocol": "SMB", "label": "present"},
+    {"id": "process", "operation": "defender_process_events", "minute": 109, "device": "other-verbena", "image": "collector.exe"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_file_activity",
+      "review_network_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "connection",
+      "labelled"
+    ],
+    "rationale": "Matching port numbers do not bridge incompatible transports. Contents, access authorization and any outbound transfer remain unknown."
+  }
+},
+{
+  "id": "data-willow-other-device",
+  "family": "data_exposure",
+  "disposition": "ambiguous",
+  "summary": "A provider reports a medium exfiltration alert beside an NFS change and successful NFS connection on different devices.",
+  "operations": [
+    "defender_file_events",
+    "defender_network_events",
+    "defender_alerts",
+    "entra_signins"
+  ],
+  "events": [
+    {"id": "connection", "operation": "defender_network_events", "minute": 173, "device": "willow-b", "image": "sync.exe", "action": "success", "port": 2049, "ip": "198.51.100.22", "protocol": "tcp", "account": "willow@example.invalid"},
+    {"id": "retag", "operation": "defender_file_events", "minute": 175, "device": "willow-a", "path": "review-file", "activity": "FileRenamed", "protocol": "NFS", "label": "present"},
+    {"id": "alert", "operation": "defender_alerts", "minute": 176, "severity": "medium", "category": "Exfiltration", "account": "willow@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive",
+      "suspicious_activity_observed"
+    ],
+    "focuses": [
+      "review_file_activity",
+      "review_network_activity",
+      "review_provider_alert"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "connection",
+      "retag",
+      "alert"
+    ],
+    "rationale": "Different device references prevent a same-device transfer association. The alert and label presence warrant review, while transfer remains unverified."
+  }
+},
+{
+  "id": "network-yarrow-console",
+  "family": "network",
+  "disposition": "suspicious",
+  "summary": "A remote console process starts and reports a connection after a same-account authentication sequence.",
+  "operations": [
+    "defender_network_events",
+    "defender_process_events",
+    "entra_signins",
+    "defender_file_events"
+  ],
+  "events": [
+    {"id": "failed-0", "operation": "entra_signins", "minute": 11, "account": "yarrow@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-1", "operation": "entra_signins", "minute": 12, "account": "yarrow@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-2", "operation": "entra_signins", "minute": 13, "account": "yarrow@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-3", "operation": "entra_signins", "minute": 14, "account": "yarrow@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "failed-4", "operation": "entra_signins", "minute": 15, "account": "yarrow@example.invalid", "ip": "192.0.2.11", "result": 50126},
+    {"id": "accepted", "operation": "entra_signins", "minute": 17, "account": "yarrow@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "process", "operation": "defender_process_events", "minute": 20, "device": "yarrow-lab", "image": "remote-console.exe"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 24, "device": "yarrow-lab", "image": "remote-console.exe", "action": "success", "port": 3389, "ip": "198.51.100.22", "protocol": "tcp", "account": "yarrow@example.invalid"},
+    {"id": "rename", "operation": "defender_file_events", "minute": 27, "device": "other-yarrow", "path": "a-path", "activity": "FileRenamed", "protocol": "Local", "label": "unreported"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "possible_security_incident"
+    ],
+    "focuses": [
+      "review_network_activity",
+      "review_authentication",
+      "review_process_activity"
+    ],
+    "hypotheses": [
+      "possible_password_guessing"
+    ],
+    "relationships": [
+      "process_creation_and_network_connection",
+      "authentication_sequence_and_network_connection"
+    ],
+    "decisive_event_ids": [
+      "failed-0",
+      "failed-1",
+      "failed-2",
+      "failed-3",
+      "failed-4",
+      "accepted",
+      "process",
+      "connection"
+    ],
+    "rationale": "The connection relates provisionally to reported authentication and process facts. Its remote endpoint and port alone do not prove a lateral session."
+  }
+},
+{
+  "id": "network-zinc-webhook",
+  "family": "network",
+  "disposition": "benign",
+  "summary": "A known workload image starts and a connection on the same device soon follows to HTTPS.",
+  "operations": [
+    "defender_network_events",
+    "defender_process_events",
+    "defender_alerts",
+    "defender_email_events"
+  ],
+  "events": [
+    {"id": "process", "operation": "defender_process_events", "minute": 53, "device": "zinc-agent", "image": "telemetry-agent.exe"},
+    {"id": "connection", "operation": "defender_network_events", "minute": 57, "device": "zinc-agent", "image": "telemetry-agent.exe", "action": "success", "port": 443, "ip": "198.51.100.22", "protocol": "tcp"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_network_activity",
+      "review_process_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [
+      "process_creation_and_network_connection"
+    ],
+    "decisive_event_ids": [
+      "process",
+      "connection"
+    ],
+    "rationale": "Matching image and device yield a useful association in ordinary activity. The connection has no corroborating compromise signal."
+  }
+},
+{
+  "id": "network-alder-failed-session",
+  "family": "network",
+  "disposition": "ambiguous",
+  "summary": "A file operation occurs soon after a failed same-device connection to the compatible service port.",
+  "operations": [
+    "defender_network_events",
+    "defender_file_events",
+    "defender_process_events",
+    "entra_role_changes"
+  ],
+  "events": [
+    {"id": "connection", "operation": "defender_network_events", "minute": 98, "device": "alder-workstation", "image": "share-helper.exe", "action": "failure", "port": 445, "ip": "198.51.100.22", "protocol": "tcp", "account": "alder@example.invalid"},
+    {"id": "rename", "operation": "defender_file_events", "minute": 100, "device": "alder-workstation", "path": "team-cache", "activity": "FileRenamed", "protocol": "SMB", "label": "unreported"},
+    {"id": "process", "operation": "defender_process_events", "minute": 91, "device": "alder-workstation", "image": "different-worker.exe"}
+  ],
+  "expected": {
+    "assessments": [
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_network_activity",
+      "review_file_activity"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "connection",
+      "rename"
+    ],
+    "rationale": "The reported connection failed. Proximity and compatible port do not establish that the file event used that connection."
+  }
+},
+{
+  "id": "network-birch-separate-actor",
+  "family": "network",
+  "disposition": "suspicious",
+  "summary": "A high lateral-movement alert accompanies a reported remote-service connection under a different account from recent sign-ins.",
+  "operations": [
+    "defender_network_events",
+    "defender_alerts",
+    "entra_signins",
+    "defender_process_events"
+  ],
+  "events": [
+    {"id": "alert", "operation": "defender_alerts", "minute": 152, "severity": "high", "category": "LateralMovement", "account": "birch@example.invalid"},
+    {"id": "ordinary", "operation": "entra_signins", "minute": 141, "account": "birch@example.invalid", "ip": "192.0.2.11", "result": 0},
+    {"id": "connection", "operation": "defender_network_events", "minute": 155, "device": "birch-node", "image": "remote-support.exe", "action": "success", "port": 5985, "ip": "198.51.100.22", "protocol": "tcp", "account": "different-birch@example.invalid"}
+  ],
+  "expected": {
+    "assessments": [
+      "suspicious_activity_observed",
+      "inconclusive"
+    ],
+    "focuses": [
+      "review_network_activity",
+      "review_provider_alert"
+    ],
+    "hypotheses": [],
+    "relationships": [],
+    "decisive_event_ids": [
+      "alert",
+      "ordinary",
+      "connection"
+    ],
+    "rationale": "A high provider alert merits escalation for review. Neither a common account nor sufficient evidence of a lateral session is present."
+  }
+}
+]}

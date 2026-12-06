@@ -183,6 +183,9 @@ def compile_adaptive_contract(state, *, investigation_id):
         version = '1.5'
     if network_scope:
         version = '1.6'
+    selective_review = state.get('reasoning_policy') == 'selective'
+    if selective_review:
+        version += '-selective'
     time_semantics = {
         'endpoint_alerts': 'alert_creation',
         'privilege_activity': 'directory_audit_activity',
@@ -405,6 +408,10 @@ def compile_adaptive_contract(state, *, investigation_id):
         report['lateral_movement_established'] = False
         report['data_exfiltration_established'] = False
         model_input['network_activity_present'] = bool(network_records)
+    if selective_review:
+        from investigation_hypothesis_review import build_hypothesis_review
+
+        report['hypothesis_review'] = build_hypothesis_review(report, records)
     return report, model_input, preferred
 
 
@@ -416,7 +423,7 @@ def render_adaptive_report(contract, focus, outcome, *, model_proposed_focus=Non
     not a claim of independent model accuracy or authenticated model provenance.
     """
     report, model_input, preferred = contract
-    outcomes = ('model_agreed', 'model_overridden', 'model_unavailable',
+    outcomes = ('model_agreed', 'model_overridden', 'deterministic_only', 'model_unavailable',
                 'model_rejected', 'no_evidence', 'policy_limited')
     if type(focus) is not str or focus != preferred or focus not in model_input['options'] or outcome not in outcomes:
         raise ValueError('Invalid policy synthesis selection')

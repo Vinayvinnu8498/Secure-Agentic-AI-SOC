@@ -1,0 +1,148 @@
+{
+  "cases": [
+    {
+      "id": "ambiguity-identity-cairn",
+      "family": "identity",
+      "observations": [
+        "Two providers report opposite outcomes for the same account and minute.",
+        "Both entries use the same apparent source but lack a shared event or session identifier.",
+        "The unresolved question is whether the apparent contradiction concerns a single attempt."
+      ],
+      "options": ["event_equivalence", "verified_account_owner"],
+      "expected": "event_equivalence",
+      "rationale": "Establishing whether these are separate attempts resolves the apparent conflict. Confirming the account owner leaves the conflict unresolved."
+    },
+    {
+      "id": "ambiguity-identity-finch",
+      "family": "identity",
+      "observations": [
+        "A successful authentication is recorded under an account with a documented custodian.",
+        "A scheduled integration shares the account with an interactive support workflow.",
+        "The distinction under review is whether this particular authentication came from the integration or a human operator."
+      ],
+      "options": ["verified_account_owner", "verified_actor"],
+      "expected": "verified_actor",
+      "rationale": "Custodianship does not identify which actor used the account in the reported authentication."
+    },
+    {
+      "id": "ambiguity-email-sandalwood",
+      "family": "email",
+      "observations": [
+        "A message with a provider phishing verdict was delivered.",
+        "A later valid sign-in used the recipient account.",
+        "The analyst is deciding whether the message could explain the later authentication or the events could be coincidental."
+      ],
+      "options": ["sender_intent", "user_interaction"],
+      "expected": "user_interaction",
+      "rationale": "A recipient interaction is the missing link most directly relevant to the proposed connection. Sender intent cannot establish that link."
+    },
+    {
+      "id": "ambiguity-email-periwinkle",
+      "family": "email",
+      "observations": [
+        "A message matching a phishing pattern was blocked before delivery.",
+        "Its sender uses an infrastructure pattern shared by an internal training vendor and unrelated external senders.",
+        "The analyst is deciding whether to classify the message as an approved exercise or possible hostile solicitation."
+      ],
+      "options": ["sender_intent", "user_interaction"],
+      "expected": "sender_intent",
+      "rationale": "Checking the training campaign record and sender context distinguishes the explanations. The cited blocked copy provides no evidence of a recipient interaction."
+    },
+    {
+      "id": "ambiguity-privilege-cypress",
+      "family": "privilege",
+      "observations": [
+        "A directory audit reports a successful role addition initiated by an identified automation principal.",
+        "The same principal runs both scheduled maintenance and emergency elevation jobs.",
+        "The event does not identify which change request, if any, covers the role addition."
+      ],
+      "options": ["authorized_change", "verified_actor"],
+      "expected": "authorized_change",
+      "rationale": "An applicable approval or change record distinguishes approved maintenance from an unauthorized change despite the same reported initiator."
+    },
+    {
+      "id": "ambiguity-privilege-pumice",
+      "family": "privilege",
+      "observations": [
+        "A role change is consistent with a signed and applicable maintenance approval.",
+        "The directory record names a shared relay identity that serves both the expected automation and a break-glass workflow.",
+        "Responsibility for triggering this particular approved change is disputed."
+      ],
+      "options": ["authorized_change", "verified_actor"],
+      "expected": "verified_actor",
+      "rationale": "Actor attribution resolves responsibility for the event. A second approval check does not distinguish the two routes behind the relay."
+    },
+    {
+      "id": "ambiguity-endpoint-coral",
+      "family": "endpoint",
+      "observations": [
+        "Two starts of the same executable were recorded on the device within the same short interval.",
+        "A connection records the device and image name but no unique process linkage.",
+        "The analyst is choosing between a service instance and an interactive instance as the connection initiator."
+      ],
+      "options": ["process_instance", "remote_session"],
+      "expected": "process_instance",
+      "rationale": "A unique process-to-connection link separates the two instances. Remote session information alone need not identify the local initiator."
+    },
+    {
+      "id": "ambiguity-endpoint-basalt",
+      "family": "endpoint",
+      "observations": [
+        "A connection already has a consistent unique initiating process identifier.",
+        "The peer accepts both a scheduled management client and an interactive management path on the same service.",
+        "The disputed interpretation is whether the observed connection belonged to a management job or a remote interactive session."
+      ],
+      "options": ["process_instance", "remote_session"],
+      "expected": "remote_session",
+      "rationale": "The remote session record distinguishes interactive from scheduled use. The initiating process instance has already been resolved."
+    },
+    {
+      "id": "ambiguity-data-opal",
+      "family": "data_exposure",
+      "observations": [
+        "Two file operations reference the same path on the same device on either side of a reported replacement.",
+        "One operation affected a classified object and the other record does not report classification.",
+        "The immediate question is whether the two records describe operations on the same object."
+      ],
+      "options": ["object_equivalence", "transfer_observation"],
+      "expected": "object_equivalence",
+      "rationale": "A stable object identifier or content fingerprint can establish whether path reuse joins unrelated objects. Transfer evidence would address a different proposition."
+    },
+    {
+      "id": "ambiguity-data-russet",
+      "family": "data_exposure",
+      "observations": [
+        "A stable file identifier links the recorded operations to one classified object.",
+        "A successful network connection overlapped those operations, and the connection record does not identify the contents sent.",
+        "The debated interpretations are local access with coincidental traffic and disclosure of the object over the connection."
+      ],
+      "options": ["object_equivalence", "transfer_observation"],
+      "expected": "transfer_observation",
+      "rationale": "Evidence of the content or object crossing the connection distinguishes disclosure from temporal coincidence."
+    },
+    {
+      "id": "ambiguity-network-sable",
+      "family": "network",
+      "observations": [
+        "A successful connection reached a service used for health checks and interactive administration.",
+        "The reported account and destination are identical in both legitimate workflows.",
+        "The case is deciding whether the connection corresponded to interactive remote access at all."
+      ],
+      "options": ["remote_session", "transfer_observation"],
+      "expected": "remote_session",
+      "rationale": "An authenticated remote session record distinguishes access from a health check. A connection or packet count alone does not show a session."
+    },
+    {
+      "id": "ambiguity-network-wren",
+      "family": "network",
+      "observations": [
+        "A remote session has already been linked to the network connection.",
+        "The session can support both routine command traffic and movement of a sensitive file.",
+        "The review question is whether the observed session exposed that file."
+      ],
+      "options": ["remote_session", "transfer_observation"],
+      "expected": "transfer_observation",
+      "rationale": "A file transfer or destination observation addresses the exposure question. The already established session alone cannot distinguish the traffic."
+    }
+  ]
+}

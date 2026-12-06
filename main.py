@@ -1468,6 +1468,7 @@ async def acquire_microsoft_investigation_evidence(
 
 class AdaptiveInvestigationRequest(AcquisitionBaseModel):
     model_config = AcquisitionConfigDict(extra="forbid")
+    reasoning_policy: AcquisitionLiteral["standard", "selective"] = "standard"
 
     incident_family: AcquisitionLiteral[
         "identity",
@@ -1643,6 +1644,7 @@ async def execute_adaptive_investigation(
             ),
             start=start,
             end=end,
+            **({"reasoning_policy": "selective"} if request.reasoning_policy == "selective" else {}),
         )
 
         return result
@@ -1759,8 +1761,14 @@ def _adaptive_report_access(thread_id, investigator, response, request=None):
 
 @app.get('/alerts/agent/investigations/{thread_id}/adaptive/report')
 def get_adaptive_report(thread_id: str, response: Response,
-        investigator: ReviewerContext = Depends(require_investigator)):
-    return _adaptive_report_access(thread_id, investigator, response)
+        investigator: ReviewerContext = Depends(require_investigator),
+        include_followup_advice: bool = False):
+    view = _adaptive_report_access(thread_id, investigator, response)
+    if include_followup_advice and view["analysis_status"] == "unverified":
+        from investigation_followup_advice import advise_from_report
+
+        view["followup_advice"] = advise_from_report(view, actor_id=investigator.user_id)
+    return view
 
 
 @app.post('/alerts/agent/investigations/{thread_id}/adaptive/report/review')

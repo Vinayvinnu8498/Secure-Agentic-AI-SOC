@@ -1,5 +1,25 @@
 # Project Status - 2026-11-30
 
+## AI investigation effectiveness checkpoint
+
+The original 72-run benchmark is complete and preserved. An opt-in selective
+policy adds incident-aware retrieval, bounded model invocation and a grounded
+hypothesis review. The comparison includes a separately frozen unseen holdout.
+Frozen-case decisive evidence coverage reached 95.49% and relationship
+recall reached 91.67% with the selective deterministic and 1B arms.
+All measured reports had zero unsupported claims. Neither model showed a
+net gain over matched selective determinism. Full regression passed 1,217
+tests with two Ollama opt-ins skipped. The original advisory failure
+remains recorded.
+[Comparison report](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md)
+
+Targeted network retests recovered the missed sign-in sequence without adding
+a retrieval slot. Substituting the retested rows gives 98.61% decisive coverage
+and 100% relationship recall on the frozen selective deterministic and 1B arms,
+with zero unsupported claims. On separately frozen ambiguous follow-up choices,
+3B scored 8/12 compared with 7/12 for deterministic priority and 6/12 for 1B.
+
+
 ## P5.7 live Entra directory role-change acceptance
 
 The Entra directory role-change stage passed live acceptance for case

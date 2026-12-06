@@ -1,5 +1,15 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## AI effectiveness work alongside P5.7
+
+The matched benchmark isolates acquisition under identical access and budgets.
+The selective policy evaluates what the model adds after deterministic evidence
+priorities, with results reported separately for the frozen cases and an unseen
+holdout. Existing cloud validation and the independent Ollama advisory benchmark
+remain separate.
+[Effectiveness evaluation](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md)
+
+
 ## P5.7 Microsoft cloud preflight
 
 The preflight checks local Entra configuration, owner authorization and grant

@@ -173,6 +173,8 @@ def select_traced_decision(
     objectives,
     assessments,
     choices,
+    *,
+    deterministic_only=False,
 ):
 
     scores = priority_scores(assessments, choices)
@@ -186,12 +188,15 @@ def select_traced_decision(
         score == highest for score in scores
     )
 
-    selected = select_prioritized_decision(
-        planner,
-        objectives,
-        assessments,
-        choices,
-    )
+    if deterministic_only:
+        selected = scores.index(highest)
+    else:
+        selected = select_prioritized_decision(
+            planner,
+            objectives,
+            assessments,
+            choices,
+        )
 
     if (
         type(selected) is not int
@@ -236,13 +241,13 @@ def select_traced_decision(
                 supporting_signals.add(signal)
 
     if len(choices) == 1:
-        decision_source = "ollama_single_option"
+        decision_source = "deterministic_single_option" if deterministic_only else "ollama_single_option"
 
     elif highest > 0 and eligible_count == 1:
         decision_source = "deterministic_priority"
 
     else:
-        decision_source = "ollama_tiebreak"
+        decision_source = "deterministic_tiebreak" if deterministic_only else "ollama_tiebreak"
 
     return selected, {
         "decision_source": decision_source,

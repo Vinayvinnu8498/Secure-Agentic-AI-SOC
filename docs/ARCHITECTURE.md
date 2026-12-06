@@ -1,5 +1,28 @@
 # Architecture — local-lab baseline, 2026-11-30
 
+## Selective investigation policy
+
+The adaptive request can opt into `reasoning_policy: "selective"`.
+The planner ranks the authorized inventory using the incident family and
+admitted evidence signals. It may issue at most one bounded model call for
+a close decision where the remaining tool budget prevents collecting every
+candidate. Rejected advice falls back to deterministic priority. The policy
+persists its selection trace and adds ground-cited competing interpretations,
+counterevidence and missing-evidence items to the report. Existing persisted
+reports and the standard mode retain their contracts.
+
+Defender and Log Analytics connectors use fixed templates with validated
+UTC bounds and a bounded record limit. Tool discovery and gateway
+authorization remain unchanged. [Evaluation and limitations](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md)
+
+The network policy preserves a final-slot identity check when admitted evidence
+links an attributed successful connection to process creation. The optional
+report query parameter `include_followup_advice=true` lets the owner request a
+bounded 3B recommendation among verification questions derived from a reconciled
+pending report. The model question stays separate from the policy question and
+does not modify the report or the review decision.
+
+
 ## P5.7 Microsoft preflight boundary
 
 `microsoft_cloud_preflight.py` defaults to local checks. It verifies the signed

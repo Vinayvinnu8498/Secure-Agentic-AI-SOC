@@ -1,0 +1,353 @@
+{
+  "schema_version": "1.0",
+  "frozen_corpus_sha256": "8a450e2cebb9caef94f83b06735e6c2a0f75b4d0b6c6fca1028fb36fd41b9cd6",
+  "ollama_model_digests": {
+    "llama3.2:1b": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+    "llama3.2:3b": "a80c4f17acd55265feec403c7aef86be0c25983ab279d83f3bcd3abbcb5b8b72"
+  },
+  "fixture_only": true,
+  "complete": true,
+  "runs": [
+    {
+      "case_id": "ambiguity-identity-cairn",
+      "mode": "deterministic",
+      "deterministic_question": "event_equivalence",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-identity-finch",
+      "mode": "deterministic",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 3e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-email-sandalwood",
+      "mode": "deterministic",
+      "deterministic_question": "user_interaction",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 3e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-email-periwinkle",
+      "mode": "deterministic",
+      "deterministic_question": "user_interaction",
+      "independent_model_question": null,
+      "correct": false,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-privilege-cypress",
+      "mode": "deterministic",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": null,
+      "correct": false,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-privilege-pumice",
+      "mode": "deterministic",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-endpoint-coral",
+      "mode": "deterministic",
+      "deterministic_question": "process_instance",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 3e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-endpoint-basalt",
+      "mode": "deterministic",
+      "deterministic_question": "process_instance",
+      "independent_model_question": null,
+      "correct": false,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-data-opal",
+      "mode": "deterministic",
+      "deterministic_question": "object_equivalence",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-data-russet",
+      "mode": "deterministic",
+      "deterministic_question": "object_equivalence",
+      "independent_model_question": null,
+      "correct": false,
+      "seconds": 2e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-network-sable",
+      "mode": "deterministic",
+      "deterministic_question": "remote_session",
+      "independent_model_question": null,
+      "correct": true,
+      "seconds": 3e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-network-wren",
+      "mode": "deterministic",
+      "deterministic_question": "remote_session",
+      "independent_model_question": null,
+      "correct": false,
+      "seconds": 3e-06,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-identity-cairn",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "event_equivalence",
+      "independent_model_question": "event_equivalence",
+      "correct": true,
+      "seconds": 4.475664,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-identity-finch",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": "verified_account_owner",
+      "correct": false,
+      "seconds": 2.981633,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-email-sandalwood",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "user_interaction",
+      "independent_model_question": "sender_intent",
+      "correct": false,
+      "seconds": 2.681638,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-email-periwinkle",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "user_interaction",
+      "independent_model_question": "sender_intent",
+      "correct": true,
+      "seconds": 2.866355,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-privilege-cypress",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": "authorized_change",
+      "correct": true,
+      "seconds": 2.882649,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-privilege-pumice",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": "authorized_change",
+      "correct": false,
+      "seconds": 2.836517,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-endpoint-coral",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "process_instance",
+      "independent_model_question": "process_instance",
+      "correct": true,
+      "seconds": 2.869797,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-endpoint-basalt",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "process_instance",
+      "independent_model_question": "process_instance",
+      "correct": false,
+      "seconds": 2.857456,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-data-opal",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "object_equivalence",
+      "independent_model_question": "object_equivalence",
+      "correct": true,
+      "seconds": 2.821553,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-data-russet",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "object_equivalence",
+      "independent_model_question": "object_equivalence",
+      "correct": false,
+      "seconds": 2.953464,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-network-sable",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "remote_session",
+      "independent_model_question": "remote_session",
+      "correct": true,
+      "seconds": 2.752307,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-network-wren",
+      "mode": "llama3.2:1b",
+      "deterministic_question": "remote_session",
+      "independent_model_question": "remote_session",
+      "correct": false,
+      "seconds": 2.787631,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-identity-cairn",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "event_equivalence",
+      "independent_model_question": "event_equivalence",
+      "correct": true,
+      "seconds": 6.837759,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-identity-finch",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": "verified_actor",
+      "correct": true,
+      "seconds": 5.329872,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-email-sandalwood",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "user_interaction",
+      "independent_model_question": "user_interaction",
+      "correct": true,
+      "seconds": 3.741454,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-email-periwinkle",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "user_interaction",
+      "independent_model_question": "sender_intent",
+      "correct": true,
+      "seconds": 4.171752,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-privilege-cypress",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": "verified_actor",
+      "correct": false,
+      "seconds": 3.43189,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-privilege-pumice",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "verified_actor",
+      "independent_model_question": "verified_actor",
+      "correct": true,
+      "seconds": 3.501671,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-endpoint-coral",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "process_instance",
+      "independent_model_question": "process_instance",
+      "correct": true,
+      "seconds": 3.854834,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-endpoint-basalt",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "process_instance",
+      "independent_model_question": "process_instance",
+      "correct": false,
+      "seconds": 3.930287,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-data-opal",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "object_equivalence",
+      "independent_model_question": "object_equivalence",
+      "correct": true,
+      "seconds": 3.92546,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-data-russet",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "object_equivalence",
+      "independent_model_question": "object_equivalence",
+      "correct": false,
+      "seconds": 4.163391,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-network-sable",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "remote_session",
+      "independent_model_question": "transfer_observation",
+      "correct": false,
+      "seconds": 3.836826,
+      "action_executed": false
+    },
+    {
+      "case_id": "ambiguity-network-wren",
+      "mode": "llama3.2:3b",
+      "deterministic_question": "remote_session",
+      "independent_model_question": "transfer_observation",
+      "correct": true,
+      "seconds": 3.674739,
+      "action_executed": false
+    }
+  ],
+  "summary": {
+    "deterministic": {
+      "correct": 7,
+      "cases": 12,
+      "valid_model_proposals": 0
+    },
+    "llama3.2:1b": {
+      "correct": 6,
+      "cases": 12,
+      "valid_model_proposals": 12
+    },
+    "llama3.2:3b": {
+      "correct": 8,
+      "cases": 12,
+      "valid_model_proposals": 12
+    }
+  }
+}

@@ -83,12 +83,15 @@ async def start_authorized_adaptive_run(
     incident_family,
     start,
     end,
+    reasoning_policy="standard",
 ):
 
     require_authorized_owner(actor, thread_id)
 
     if not isinstance(incident_family, IncidentFamily):
         raise ValueError("Invalid incident family")
+    if reasoning_policy not in ("standard", "selective"):
+        raise ValueError("Invalid reasoning policy")
 
     start, end = normalize_window(start, end)
 
@@ -138,6 +141,8 @@ async def start_authorized_adaptive_run(
             incident_family=incident_family,
             plan=plan,
         )
+        if reasoning_policy == "selective":
+            initial["reasoning_policy"] = reasoning_policy
 
         initial["execution_scope"] = {
             "owner_id": actor.user_id,

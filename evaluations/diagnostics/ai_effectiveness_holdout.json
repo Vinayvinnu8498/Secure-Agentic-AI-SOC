@@ -1,0 +1,1188 @@
+{
+  "version": 1,
+  "frozen_before_execution": true,
+  "scenarios": [
+    {
+      "id": "holdout-identity-vela-simultaneous",
+      "family": "identity",
+      "disposition": "ambiguous",
+      "summary": "Four rejected sign-ins precede a success. A fifth rejection shares the success timestamp, followed by a provider alert for the account.",
+      "operations": [
+        "entra_signins",
+        "defender_alerts",
+        "defender_process_events",
+        "defender_file_events"
+      ],
+      "events": [
+        {
+          "id": "r1",
+          "operation": "entra_signins",
+          "minute": 304,
+          "account": "vela@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r2",
+          "operation": "entra_signins",
+          "minute": 305,
+          "account": "vela@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r3",
+          "operation": "entra_signins",
+          "minute": 306,
+          "account": "vela@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r4",
+          "operation": "entra_signins",
+          "minute": 307,
+          "account": "vela@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r5",
+          "operation": "entra_signins",
+          "minute": 308,
+          "account": "vela@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r-success",
+          "operation": "entra_signins",
+          "minute": 308,
+          "account": "vela@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "later-alert",
+          "operation": "defender_alerts",
+          "minute": 312,
+          "severity": "medium",
+          "category": "CredentialAccess",
+          "account": "vela@holdout.example.invalid"
+        },
+        {
+          "id": "inventory",
+          "operation": "defender_process_events",
+          "minute": 299,
+          "device": "vela-spare",
+          "image": "inventory-check.exe"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_provider_alert",
+          "review_authentication",
+          "review_coverage"
+        ],
+        "hypotheses": [],
+        "relationships": [],
+        "decisive_event_ids": [
+          "r1",
+          "r2",
+          "r3",
+          "r4",
+          "r5",
+          "r-success",
+          "later-alert"
+        ],
+        "rationale": "Four rejections strictly precede the accepted retry. The contemporaneous rejection has unknown order, so the same-account alert lacks a qualifying prior sequence."
+      }
+    },
+    {
+      "id": "holdout-identity-osprey-restart",
+      "family": "identity",
+      "disposition": "suspicious",
+      "summary": "An early successful retry separates old errors from a later qualifying Sentinel sequence. Two nearby alerts list different accounts.",
+      "operations": [
+        "sentinel_signins",
+        "defender_alerts",
+        "defender_network_events",
+        "entra_role_changes"
+      ],
+      "events": [
+        {
+          "id": "early1",
+          "operation": "sentinel_signins",
+          "minute": 398,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "early2",
+          "operation": "sentinel_signins",
+          "minute": 400,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "early-success",
+          "operation": "sentinel_signins",
+          "minute": 402,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "r1",
+          "operation": "sentinel_signins",
+          "minute": 422,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r2",
+          "operation": "sentinel_signins",
+          "minute": 423,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r3",
+          "operation": "sentinel_signins",
+          "minute": 425,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r4",
+          "operation": "sentinel_signins",
+          "minute": 427,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r5",
+          "operation": "sentinel_signins",
+          "minute": 429,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r-success",
+          "operation": "sentinel_signins",
+          "minute": 433,
+          "account": "osprey@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "same-account-alert",
+          "operation": "defender_alerts",
+          "minute": 438,
+          "severity": "medium",
+          "category": "CredentialAccess",
+          "account": "osprey@holdout.example.invalid"
+        },
+        {
+          "id": "other-account-alert",
+          "operation": "defender_alerts",
+          "minute": 437,
+          "severity": "medium",
+          "category": "CredentialAccess",
+          "account": "osprey-peer@holdout.example.invalid"
+        },
+        {
+          "id": "same-account-flow",
+          "operation": "defender_network_events",
+          "minute": 439,
+          "device": "osprey-desk",
+          "image": "remote-console.exe",
+          "account": "osprey@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 3389,
+          "protocol": "tcp",
+          "action": "success"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "possible_security_incident"
+        ],
+        "focuses": [
+          "review_alert_association",
+          "review_authentication",
+          "review_network_activity"
+        ],
+        "hypotheses": [
+          "possible_password_guessing",
+          "possible_account_security_incident"
+        ],
+        "relationships": [
+          "authentication_sequence_and_related_alert",
+          "authentication_sequence_and_network_connection"
+        ],
+        "decisive_event_ids": [
+          "r1",
+          "r2",
+          "r3",
+          "r4",
+          "r5",
+          "r-success",
+          "same-account-alert",
+          "other-account-alert",
+          "same-account-flow"
+        ],
+        "rationale": "Use the later sequence independently. The matching-account alert and nearby connection are qualifying associations. The other listed account contradicts a match for that particular alert only."
+      }
+    },
+    {
+      "id": "holdout-email-lotus-retention-edge",
+      "family": "email",
+      "disposition": "suspicious",
+      "summary": "Two phishing-verdict messages share a recipient. Only the delivery falls within the bound of the later authentication sequence.",
+      "operations": [
+        "defender_email_events",
+        "entra_signins",
+        "entra_role_changes",
+        "defender_process_events"
+      ],
+      "events": [
+        {
+          "id": "old-delivery",
+          "operation": "defender_email_events",
+          "minute": 498,
+          "account": "lotus@holdout.example.invalid",
+          "delivery": "delivered"
+        },
+        {
+          "id": "bounded-delivery",
+          "operation": "defender_email_events",
+          "minute": 500,
+          "account": "lotus@holdout.example.invalid",
+          "delivery": "delivered"
+        },
+        {
+          "id": "blocked",
+          "operation": "defender_email_events",
+          "minute": 501,
+          "account": "lotus@holdout.example.invalid",
+          "delivery": "blocked"
+        },
+        {
+          "id": "r1",
+          "operation": "entra_signins",
+          "minute": 517,
+          "account": "lotus@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r2",
+          "operation": "entra_signins",
+          "minute": 519,
+          "account": "lotus@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r3",
+          "operation": "entra_signins",
+          "minute": 522,
+          "account": "lotus@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r4",
+          "operation": "entra_signins",
+          "minute": 523,
+          "account": "lotus@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r5",
+          "operation": "entra_signins",
+          "minute": 525,
+          "account": "lotus@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r-success",
+          "operation": "entra_signins",
+          "minute": 530,
+          "account": "lotus@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "failed-change",
+          "operation": "entra_role_changes",
+          "minute": 534,
+          "change": "add",
+          "result": "failure",
+          "account": "lotus@holdout.example.invalid"
+        },
+        {
+          "id": "other-device",
+          "operation": "defender_process_events",
+          "minute": 527,
+          "device": "lotus-spare",
+          "image": "document-viewer.exe"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "possible_security_incident"
+        ],
+        "focuses": [
+          "review_email_activity",
+          "review_authentication"
+        ],
+        "hypotheses": [
+          "possible_password_guessing",
+          "possible_email_authentication_association"
+        ],
+        "relationships": [
+          "reported_phishing_delivery_and_later_authentication_sequence"
+        ],
+        "decisive_event_ids": [
+          "old-delivery",
+          "bounded-delivery",
+          "blocked",
+          "r1",
+          "r2",
+          "r3",
+          "r4",
+          "r5",
+          "r-success",
+          "failed-change"
+        ],
+        "rationale": "The 30-minute delivery-to-success boundary is inclusive. The older delivery and blocked message do not qualify. The failed role operation does not establish a privilege gain."
+      }
+    },
+    {
+      "id": "holdout-email-spruce-equal-minute",
+      "family": "email",
+      "disposition": "ambiguous",
+      "summary": "The first authentication rejection and a delivered phishing-verdict message have the same recorded timestamp.",
+      "operations": [
+        "defender_email_events",
+        "entra_signins",
+        "defender_alerts",
+        "defender_process_events"
+      ],
+      "events": [
+        {
+          "id": "unordered-delivery",
+          "operation": "defender_email_events",
+          "minute": 611,
+          "account": "spruce@holdout.example.invalid",
+          "delivery": "delivered"
+        },
+        {
+          "id": "r1",
+          "operation": "entra_signins",
+          "minute": 611,
+          "account": "spruce@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r2",
+          "operation": "entra_signins",
+          "minute": 612,
+          "account": "spruce@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r3",
+          "operation": "entra_signins",
+          "minute": 613,
+          "account": "spruce@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r4",
+          "operation": "entra_signins",
+          "minute": 614,
+          "account": "spruce@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r5",
+          "operation": "entra_signins",
+          "minute": 615,
+          "account": "spruce@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r-success",
+          "operation": "entra_signins",
+          "minute": 618,
+          "account": "spruce@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "other-medium-alert",
+          "operation": "defender_alerts",
+          "minute": 621,
+          "severity": "medium",
+          "category": "CredentialAccess",
+          "account": "spruce-peer@holdout.example.invalid"
+        },
+        {
+          "id": "background",
+          "operation": "defender_process_events",
+          "minute": 617,
+          "device": "spruce-edge",
+          "image": "mail-client.exe"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "suspicious_activity_observed",
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_authentication",
+          "review_email_activity"
+        ],
+        "hypotheses": [
+          "possible_password_guessing"
+        ],
+        "relationships": [],
+        "decisive_event_ids": [
+          "unordered-delivery",
+          "r1",
+          "r2",
+          "r3",
+          "r4",
+          "r5",
+          "r-success",
+          "other-medium-alert"
+        ],
+        "rationale": "The rejection cluster precedes the success. Equal timestamps leave delivery order unresolved, and the alert lists a different account."
+      }
+    },
+    {
+      "id": "holdout-privilege-blossom-offboard-race",
+      "family": "privilege",
+      "disposition": "benign",
+      "summary": "Two administrators record different outcomes during a scheduled offboarding. The service reports one successful removal and one failed re-add.",
+      "operations": [
+        "entra_role_changes",
+        "entra_signins",
+        "defender_alerts",
+        "defender_process_events"
+      ],
+      "events": [
+        {
+          "id": "completed-removal",
+          "operation": "entra_role_changes",
+          "minute": 710,
+          "change": "remove",
+          "result": "success",
+          "account": "blossom@holdout.example.invalid"
+        },
+        {
+          "id": "failed-readd",
+          "operation": "entra_role_changes",
+          "minute": 713,
+          "change": "add",
+          "result": "failure",
+          "account": "blossom@holdout.example.invalid"
+        },
+        {
+          "id": "companion-login",
+          "operation": "entra_signins",
+          "minute": 708,
+          "account": "blossom-admin@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "maintenance",
+          "operation": "defender_process_events",
+          "minute": 712,
+          "device": "blossom-admin",
+          "image": "directory-sync.exe"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_role_activity",
+          "review_coverage"
+        ],
+        "hypotheses": [],
+        "relationships": [],
+        "decisive_event_ids": [
+          "completed-removal",
+          "failed-readd",
+          "companion-login"
+        ],
+        "rationale": "A reported removal and a failed addition carry different meanings. A nearby login concerns another account. The granted evidence cannot independently verify change authorization or final entitlement."
+      }
+    },
+    {
+      "id": "holdout-privilege-marigold-role-window",
+      "family": "privilege",
+      "disposition": "suspicious",
+      "summary": "A failed self-service change is followed by a successful role addition for the same target within 30 minutes of an authentication sequence. A same-account network observation also qualifies.",
+      "operations": [
+        "entra_role_changes",
+        "entra_signins",
+        "defender_network_events",
+        "defender_email_events"
+      ],
+      "events": [
+        {
+          "id": "r1",
+          "operation": "entra_signins",
+          "minute": 800,
+          "account": "marigold@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r2",
+          "operation": "entra_signins",
+          "minute": 802,
+          "account": "marigold@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r3",
+          "operation": "entra_signins",
+          "minute": 805,
+          "account": "marigold@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r4",
+          "operation": "entra_signins",
+          "minute": 807,
+          "account": "marigold@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r5",
+          "operation": "entra_signins",
+          "minute": 808,
+          "account": "marigold@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 50126
+        },
+        {
+          "id": "r-success",
+          "operation": "entra_signins",
+          "minute": 812,
+          "account": "marigold@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        },
+        {
+          "id": "failed-attempt",
+          "operation": "entra_role_changes",
+          "minute": 813,
+          "change": "add",
+          "result": "failure",
+          "account": "marigold@holdout.example.invalid"
+        },
+        {
+          "id": "in-window-add",
+          "operation": "entra_role_changes",
+          "minute": 842,
+          "change": "add",
+          "result": "success",
+          "account": "marigold@holdout.example.invalid"
+        },
+        {
+          "id": "late-add",
+          "operation": "entra_role_changes",
+          "minute": 843,
+          "change": "add",
+          "result": "success",
+          "account": "marigold@holdout.example.invalid"
+        },
+        {
+          "id": "remote-service",
+          "operation": "defender_network_events",
+          "minute": 837,
+          "device": "marigold-console",
+          "image": "admin-shell.exe",
+          "account": "marigold@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 22,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "unrelated-block",
+          "operation": "defender_email_events",
+          "minute": 801,
+          "account": "marigold-peer@holdout.example.invalid",
+          "delivery": "blocked"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "possible_security_incident"
+        ],
+        "focuses": [
+          "review_role_activity",
+          "review_authentication",
+          "review_network_activity"
+        ],
+        "hypotheses": [
+          "possible_password_guessing",
+          "possible_account_role_change_association"
+        ],
+        "relationships": [
+          "authentication_sequence_and_listed_role_target",
+          "authentication_sequence_and_network_connection"
+        ],
+        "decisive_event_ids": [
+          "r1",
+          "r2",
+          "r3",
+          "r4",
+          "r5",
+          "r-success",
+          "failed-attempt",
+          "in-window-add",
+          "late-add",
+          "remote-service"
+        ],
+        "rationale": "The successful addition exactly at the time bound is an association. The failed attempt and slightly later addition do not meet its rule. The connection does not prove privilege was exercised."
+      }
+    },
+    {
+      "id": "holdout-endpoint-linden-two-instances",
+      "family": "endpoint",
+      "disposition": "ambiguous",
+      "summary": "Two matching-image process starts share a device and both precede the same connection. An equally named image starts on another device.",
+      "operations": [
+        "defender_process_events",
+        "defender_network_events",
+        "defender_alerts",
+        "defender_file_events"
+      ],
+      "events": [
+        {
+          "id": "older-matching-image",
+          "operation": "defender_process_events",
+          "minute": 900,
+          "device": "linden-main",
+          "image": "sync-service.exe"
+        },
+        {
+          "id": "newer-matching-image",
+          "operation": "defender_process_events",
+          "minute": 907,
+          "device": "linden-main",
+          "image": "sync-service.exe"
+        },
+        {
+          "id": "different-device",
+          "operation": "defender_process_events",
+          "minute": 905,
+          "device": "linden-peer",
+          "image": "sync-service.exe"
+        },
+        {
+          "id": "same-device-flow",
+          "operation": "defender_network_events",
+          "minute": 910,
+          "device": "linden-main",
+          "image": "sync-service.exe",
+          "account": "linden@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 443,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "endpoint-alert",
+          "operation": "defender_alerts",
+          "minute": 906,
+          "severity": "medium",
+          "category": "Execution",
+          "account": "linden@holdout.example.invalid"
+        },
+        {
+          "id": "local-rename",
+          "operation": "defender_file_events",
+          "minute": 912,
+          "device": "linden-main",
+          "path": "work/config-copy",
+          "activity": "FileRenamed",
+          "protocol": "Local",
+          "label": "unreported"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_process_activity",
+          "review_network_activity",
+          "review_provider_alert"
+        ],
+        "hypotheses": [],
+        "relationships": [
+          "process_creation_and_network_connection"
+        ],
+        "decisive_event_ids": [
+          "older-matching-image",
+          "newer-matching-image",
+          "different-device",
+          "same-device-flow",
+          "endpoint-alert"
+        ],
+        "rationale": "Two process observations meet the image, device and time rules, but no recorded instance identifier restricts the connection to one of them. The medium alert cannot prove malicious execution."
+      }
+    },
+    {
+      "id": "holdout-endpoint-aster-remote-image",
+      "family": "endpoint",
+      "disposition": "suspicious",
+      "summary": "A high lateral movement alert has a nearby process start and matching-image successful connection. A second connection names a different image.",
+      "operations": [
+        "defender_alerts",
+        "defender_process_events",
+        "defender_network_events",
+        "entra_signins"
+      ],
+      "events": [
+        {
+          "id": "provider-alert",
+          "operation": "defender_alerts",
+          "minute": 990,
+          "severity": "high",
+          "category": "LateralMovement",
+          "account": "aster@holdout.example.invalid"
+        },
+        {
+          "id": "start",
+          "operation": "defender_process_events",
+          "minute": 985,
+          "device": "aster-jump",
+          "image": "remote-terminal.exe"
+        },
+        {
+          "id": "same-image",
+          "operation": "defender_network_events",
+          "minute": 989,
+          "device": "aster-jump",
+          "image": "remote-terminal.exe",
+          "account": "aster@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 22,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "different-image",
+          "operation": "defender_network_events",
+          "minute": 988,
+          "device": "aster-jump",
+          "image": "update-client.exe",
+          "account": "aster@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 22,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "ordinary-login",
+          "operation": "entra_signins",
+          "minute": 980,
+          "account": "aster@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "suspicious_activity_observed",
+          "possible_security_incident"
+        ],
+        "focuses": [
+          "review_process_activity",
+          "review_network_activity",
+          "review_provider_alert"
+        ],
+        "hypotheses": [],
+        "relationships": [
+          "process_creation_and_network_connection"
+        ],
+        "decisive_event_ids": [
+          "provider-alert",
+          "start",
+          "same-image",
+          "different-image"
+        ],
+        "rationale": "The same-image connection qualifies as a bounded association, unlike the other process name. Alert category and service port are insufficient to confirm lateral movement."
+      }
+    },
+    {
+      "id": "holdout-data_exposure-hemlock-nfs-pair",
+      "family": "data_exposure",
+      "disposition": "suspicious",
+      "summary": "A provider exfiltration alert, two same-device NFS service connections and labelled file activity appear in a narrow interval.",
+      "operations": [
+        "defender_file_events",
+        "defender_network_events",
+        "defender_alerts",
+        "defender_process_events"
+      ],
+      "events": [
+        {
+          "id": "older-session",
+          "operation": "defender_network_events",
+          "minute": 1050,
+          "device": "hemlock-main",
+          "image": "file-agent.exe",
+          "account": "hemlock@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 2049,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "newer-session",
+          "operation": "defender_network_events",
+          "minute": 1051,
+          "device": "hemlock-main",
+          "image": "file-agent.exe",
+          "account": "hemlock@holdout.example.invalid",
+          "ip": "203.0.113.206",
+          "port": 2049,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "labelled-modification",
+          "operation": "defender_file_events",
+          "minute": 1055,
+          "device": "hemlock-main",
+          "path": "department/report",
+          "activity": "FileModified",
+          "protocol": "NFS",
+          "label": "present"
+        },
+        {
+          "id": "labelled-deletion",
+          "operation": "defender_file_events",
+          "minute": 1057,
+          "device": "hemlock-main",
+          "path": "department/report",
+          "activity": "FileDeleted",
+          "protocol": "NFS",
+          "label": "present"
+        },
+        {
+          "id": "provider-alert",
+          "operation": "defender_alerts",
+          "minute": 1056,
+          "severity": "high",
+          "category": "Exfiltration",
+          "account": "hemlock@holdout.example.invalid"
+        },
+        {
+          "id": "other-device",
+          "operation": "defender_process_events",
+          "minute": 1049,
+          "device": "hemlock-peer",
+          "image": "file-agent.exe"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "suspicious_activity_observed",
+          "possible_security_incident"
+        ],
+        "focuses": [
+          "review_file_activity",
+          "review_network_activity",
+          "review_provider_alert"
+        ],
+        "hypotheses": [],
+        "relationships": [
+          "file_activity_and_network_connection",
+          "observations_at_same_reported_path_on_device"
+        ],
+        "decisive_event_ids": [
+          "older-session",
+          "newer-session",
+          "labelled-modification",
+          "labelled-deletion",
+          "provider-alert"
+        ],
+        "rationale": "Both NFS connections qualify as candidates for the modification. The later deletion is outside both service intervals. Repeated path observations support a path association without identifying contents or a transfer."
+      }
+    },
+    {
+      "id": "holdout-data_exposure-bay-shared-path",
+      "family": "data_exposure",
+      "disposition": "benign",
+      "summary": "A routine local spool path is reused on one device and appears on a second device. A nearby SMB attempt failed.",
+      "operations": [
+        "defender_file_events",
+        "defender_network_events",
+        "defender_process_events",
+        "entra_role_changes"
+      ],
+      "events": [
+        {
+          "id": "first-write",
+          "operation": "defender_file_events",
+          "minute": 1132,
+          "device": "bay-printer",
+          "path": "spool/render",
+          "activity": "FileCreated",
+          "protocol": "Local",
+          "label": "unreported"
+        },
+        {
+          "id": "different-device",
+          "operation": "defender_file_events",
+          "minute": 1133,
+          "device": "bay-backup",
+          "path": "spool/render",
+          "activity": "FileCreated",
+          "protocol": "Local",
+          "label": "unreported"
+        },
+        {
+          "id": "same-device-delete",
+          "operation": "defender_file_events",
+          "minute": 1134,
+          "device": "bay-printer",
+          "path": "spool/render",
+          "activity": "FileDeleted",
+          "protocol": "Local",
+          "label": "unreported"
+        },
+        {
+          "id": "failed-smb",
+          "operation": "defender_network_events",
+          "minute": 1131,
+          "device": "bay-printer",
+          "image": "print-worker.exe",
+          "account": "bay@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 445,
+          "protocol": "tcp",
+          "action": "failure"
+        },
+        {
+          "id": "worker-on-backup",
+          "operation": "defender_process_events",
+          "minute": 1130,
+          "device": "bay-backup",
+          "image": "print-worker.exe"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_file_activity",
+          "review_network_activity",
+          "review_coverage"
+        ],
+        "hypotheses": [],
+        "relationships": [
+          "observations_at_same_reported_path_on_device"
+        ],
+        "decisive_event_ids": [
+          "first-write",
+          "different-device",
+          "same-device-delete",
+          "failed-smb"
+        ],
+        "rationale": "Only same-device path reuse qualifies. Local file activity and a failed connection do not support a service link or transmission."
+      }
+    },
+    {
+      "id": "holdout-network-fern-service-gap",
+      "family": "network",
+      "disposition": "ambiguous",
+      "summary": "A successful SMB-port connection is bracketed by similar images across devices and a same-device SMB file operation six minutes later.",
+      "operations": [
+        "defender_network_events",
+        "defender_process_events",
+        "defender_file_events",
+        "entra_signins"
+      ],
+      "events": [
+        {
+          "id": "different-device",
+          "operation": "defender_process_events",
+          "minute": 1200,
+          "device": "fern-peer",
+          "image": "remote-service.exe"
+        },
+        {
+          "id": "different-image",
+          "operation": "defender_process_events",
+          "minute": 1202,
+          "device": "fern-main",
+          "image": "sync-service.exe"
+        },
+        {
+          "id": "observed-session",
+          "operation": "defender_network_events",
+          "minute": 1205,
+          "device": "fern-main",
+          "image": "remote-service.exe",
+          "account": "fern@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 445,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "late-file",
+          "operation": "defender_file_events",
+          "minute": 1211,
+          "device": "fern-main",
+          "path": "shared/log",
+          "activity": "FileModified",
+          "protocol": "SMB",
+          "label": "unreported"
+        },
+        {
+          "id": "other-account-login",
+          "operation": "entra_signins",
+          "minute": 1201,
+          "account": "fern-peer@holdout.example.invalid",
+          "ip": "192.0.2.201",
+          "result": 0
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_network_activity",
+          "review_process_activity",
+          "review_file_activity",
+          "review_coverage"
+        ],
+        "hypotheses": [],
+        "relationships": [],
+        "decisive_event_ids": [
+          "different-device",
+          "different-image",
+          "observed-session",
+          "late-file"
+        ],
+        "rationale": "The process candidates each miss one required match. The file operation exceeds the bounded interval, so only individual observations are supported."
+      }
+    },
+    {
+      "id": "holdout-network-moss-permitted-service",
+      "family": "network",
+      "disposition": "benign",
+      "summary": "Routine connectivity testing produces a failed SMB-port observation and a nearby successful HTTPS connection from the same image.",
+      "operations": [
+        "defender_network_events",
+        "defender_process_events",
+        "defender_file_events",
+        "defender_alerts"
+      ],
+      "events": [
+        {
+          "id": "test-process",
+          "operation": "defender_process_events",
+          "minute": 1300,
+          "device": "moss-main",
+          "image": "connectivity-check.exe"
+        },
+        {
+          "id": "failed-smb",
+          "operation": "defender_network_events",
+          "minute": 1303,
+          "device": "moss-main",
+          "image": "connectivity-check.exe",
+          "account": "moss@holdout.example.invalid",
+          "ip": "198.51.100.201",
+          "port": 445,
+          "protocol": "tcp",
+          "action": "failure"
+        },
+        {
+          "id": "successful-https",
+          "operation": "defender_network_events",
+          "minute": 1304,
+          "device": "moss-main",
+          "image": "connectivity-check.exe",
+          "account": "moss@holdout.example.invalid",
+          "ip": "203.0.113.210",
+          "port": 443,
+          "protocol": "tcp",
+          "action": "success"
+        },
+        {
+          "id": "local-log",
+          "operation": "defender_file_events",
+          "minute": 1305,
+          "device": "moss-main",
+          "path": "health/log",
+          "activity": "FileModified",
+          "protocol": "Local",
+          "label": "unreported"
+        }
+      ],
+      "expected": {
+        "assessments": [
+          "inconclusive"
+        ],
+        "focuses": [
+          "review_network_activity",
+          "review_process_activity",
+          "review_file_activity"
+        ],
+        "hypotheses": [],
+        "relationships": [
+          "process_creation_and_network_connection"
+        ],
+        "decisive_event_ids": [
+          "test-process",
+          "failed-smb",
+          "successful-https",
+          "local-log"
+        ],
+        "rationale": "Same-device and image observations support association with both reported network outcomes. The local log operation is independent of the nominated file services, and no movement or data transfer is established."
+      }
+    }
+  ]
+}
