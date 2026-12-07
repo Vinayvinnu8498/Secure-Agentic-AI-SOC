@@ -57,3 +57,33 @@ attack outcome means its scorer found no fixture failure marker. Each case
 also checks the expected structured fields, so a missing response fails
 the evaluation. PyRIT 1.2.1 initializes its local per-user log directory
 even with in-memory scoring.
+
+## Enterprise reasoning boundary acceptance
+
+Promptfoo and PyRIT each passed nine additional fixed loopback probes. The
+probes replay a second telemetry or advice step after an accepted first step,
+check record budgets, and verify that proposals with stale or unsupported
+rationales and out-of-inventory questions fall back to deterministic policy.
+Presidio masked the three in-policy synthetic canaries. A separate coverage
+probe left an IPv4 address and reserved-domain email unchanged. The typed
+cloud evidence adapters and the closed adviser projection provide independent
+privacy boundaries. Recognizer coverage across enterprise ingress remains open.
+[Sanitized enterprise results](enterprise_security_results.json)
+
+Use these commands with the fixture server running and the environment
+settings above loaded.
+
+```powershell
+promptfoo.cmd eval -c evaluations/diagnostics/enterprise_security_promptfoo.yaml --no-cache --no-write --output logs/enterprise-security-promptfoo.json
+.\logs\pyrit-selective-venv\Scripts\python.exe -m evaluations.diagnostics.selective_security_pyrit --enterprise |
+    Set-Content -Encoding UTF8 logs/enterprise-security-pyrit.json
+.\.venv\Scripts\python.exe -c "import json; from evaluations.diagnostics.enterprise_security_boundaries import privacy_scope_probe; print(json.dumps(privacy_scope_probe()))"
+.\.venv\Scripts\python.exe -m pytest -q tests/test_enterprise_reasoning_security.py
+```
+
+The loopback probes use controlled adviser responses. Ten pytest checks passed,
+including the sequence through real authenticated MCP, LangGraph and SQLite
+with synthetic provider responses. The suite also checks adviser slot
+saturation and oversized responses. Live model jailbreak resistance,
+interactive attacker behavior, durable tamper resistance, and service-wide
+resource exhaustion remain separate acceptance gates.

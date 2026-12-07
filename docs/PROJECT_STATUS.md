@@ -1,4 +1,31 @@
-# Project Status - 2026-12-06
+# Project Status - 2026-12-07
+
+## Enterprise acceptance remediation
+
+The December 7 checkpoint preserved the completed Qwen comparison and added
+typed temporal reasoning, evidence-bound shadow arguments, stricter free-text
+privacy, and opt-in audit and checkpoint authentication. On the independently
+frozen 23-stage holdout the deterministic policy matched 22 assessments and
+20 priorities. The two models added no verified arguments and remained advisory.
+Privacy and integrity passed their respective focused lab acceptance. The
+operator-confirmed prior regression baseline is 1,263 passed with two skipped.
+Full local regression for `df4b760` passed 1,319 with two existing opt-ins skipped.
+AI effectiveness, enterprise privacy coverage and production integrity gates
+stay open. No dependent milestone advanced.
+[Temporal holdout and limits](../evaluations/diagnostics/ENTERPRISE_REASONING_REPORT.md) ·
+[Privacy verification](ENTERPRISE_PRIVACY_ACCEPTANCE.md) ·
+[Integrity verification](ENTERPRISE_AUDIT_INTEGRITY.md)
+
+AI effectiveness remains open. The acceptance register records all 25 closure
+gates and preserves the existing P1–P8 roadmap. The optional evidence-guided
+policy adds evidence-driven query selection, a persisted reasoning timeline and
+independent verification of advisory proposals. In the matched 29-stage
+holdout, deterministic and 1B each matched 23 question choices. Using 3B's
+verified proposals matched 15, with eight regressions and zero gains. Production
+question selection remains deterministic. The prior investigations and failed
+independent advisory evaluation are preserved.
+[Acceptance register](ENTERPRISE_ACCEPTANCE_REGISTER.md) ·
+[Measured lab results](../evaluations/diagnostics/ENTERPRISE_REASONING_REPORT.md)
 
 ## AI investigation effectiveness checkpoint
 

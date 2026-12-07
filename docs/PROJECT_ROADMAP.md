@@ -2,6 +2,11 @@
 
 ## AI effectiveness work alongside P5.7
 
+The enterprise acceptance register governs closure of AI effectiveness and
+dependent gates. The measured evidence-guided checkpoint leaves independent
+AI contribution and analyst decision quality open. The P1–P8 order stands.
+[Enterprise acceptance register](ENTERPRISE_ACCEPTANCE_REGISTER.md)
+
 The matched benchmark isolates acquisition under identical access and budgets.
 The selective policy evaluates what the model adds after deterministic evidence
 priorities, with results reported separately for the frozen cases and an unseen

@@ -2,6 +2,24 @@
 
 ## Selective investigation policy
 
+The opt-in `reasoning_policy: "evidence_guided"` builds on the same owner grant,
+capability registry, MCP contract and retrieval budget. It projects admitted
+records and existing correlations onto a fixed observation vocabulary. When a
+verification question maps to a currently eligible read capability, the planner
+can select that capability. Other cases use deterministic selective priority.
+The persisted report reconstructs the question and explanation timeline from
+evidence arrival order. The read path revalidates the timeline and guided
+retrieval bases from admitted evidence. The optional local model gets only
+typed labels and offers advice independently of deterministic selection.
+The temporal review builds typed, case- and tenant-scoped event pairs with
+explicit order and bounded linkage bases. It keeps supporting and limiting
+predecessors distinct, and the temporal assistant must cite the exact sets
+and retain uncertainty in its proposed argument. Checkpoint authentication and
+a bounded audit ledger are separate opt-in lab controls. Independently held
+rollback anchors and production-grade storage remain open.
+[Reasoning design and limits](../evaluations/diagnostics/ENTERPRISE_REASONING_REPORT.md)
+[Audit and checkpoint integrity](ENTERPRISE_AUDIT_INTEGRITY.md)
+
 The adaptive request can opt into `reasoning_policy: "selective"`.
 The planner ranks the authorized inventory using the incident family and
 admitted evidence signals. It may issue at most one bounded model call for
