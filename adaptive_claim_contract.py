@@ -198,12 +198,14 @@ def compile_adaptive_contract(state, *, investigation_id):
     if network_scope:
         version = '1.6'
     reasoning_policy = state.get('reasoning_policy')
-    selective_review = reasoning_policy in {'selective', 'evidence_guided'}
+    selective_review = reasoning_policy in {'selective', 'evidence_guided', 'verification_driven'}
     if selective_review:
         version += '-' + reasoning_policy
     temporal_version = state.get('temporal_policy_version')
-    if reasoning_policy == 'evidence_guided' and temporal_version:
+    if reasoning_policy in ('evidence_guided', 'verification_driven') and temporal_version:
         version += '-temporal-' + temporal_version
+    if reasoning_policy == 'verification_driven':
+        version += '-verification-1.0'
     if native_process_evidence:
         version += '-native-process-1.0'
     time_semantics = {
@@ -433,7 +435,7 @@ def compile_adaptive_contract(state, *, investigation_id):
         from investigation_hypothesis_review import build_hypothesis_review
 
         report['hypothesis_review'] = build_hypothesis_review(report, records)
-    if reasoning_policy == 'evidence_guided':
+    if reasoning_policy in ('evidence_guided', 'verification_driven'):
         from investigation_reasoning_evidence import reasoning_history
         from investigation_temporal_evidence import temporal_review
 
@@ -446,6 +448,10 @@ def compile_adaptive_contract(state, *, investigation_id):
                                                         for item in observations)),
             version=temporal_version or '1.0',
         )
+    if reasoning_policy == 'verification_driven':
+        from investigation_discrimination import verification_report
+
+        report['verification_investigation'] = verification_report(state, investigation_id=investigation_id)
     return report, model_input, preferred
 
 

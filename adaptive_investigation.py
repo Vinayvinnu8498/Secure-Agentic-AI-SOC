@@ -36,6 +36,9 @@ class StopReason(str, Enum):
     EVIDENCE_UNAVAILABLE = "evidence_unavailable"
     POLICY_REJECTED = "policy_rejected"
     PLANNER_FAILURE = "planner_failure"
+    # Verification-driven policy: open explanations remain, and no remaining
+    # authorized retrieval can discriminate them.
+    DISCRIMINATION_EXHAUSTED = "discrimination_exhausted"
 
 
 OBJECTIVE_CAPABILITIES = {

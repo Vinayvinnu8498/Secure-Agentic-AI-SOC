@@ -529,3 +529,17 @@ Status: Accepted within revised bounded scope.
 AI recommendations remain advisory. Deterministic policy
 retains final authority over investigation focus selection.
 No autonomous compromise declaration or remediation.
+
+## P5 verification-driven investigation (2026-12-07)
+
+Status: implemented; local Linux regression 1,475 passed, 2 skipped; Windows
+11 / Python 3.12 regression 1,475 passed, 2 skipped; live API accepted the policy and the MCP port listened.
+
+- New opt-in `verification_driven` policy integrates verification readiness,
+  temporal reasoning and evidence-guided questions into planning.
+- Planner stops `sufficient_evidence` / `discrimination_exhausted` with an
+  explicit explanation; mandatory stops unchanged.
+- Every planning snapshot revalidated against evidence available at decision time.
+- Development diagnostic only: same decisive accuracy, 8 fewer retrievals over
+  10 implementer-written cases. Independent holdout still required.
+- AI adviser not promoted; deterministic selection retained.

@@ -90,7 +90,7 @@ async def start_authorized_adaptive_run(
 
     if not isinstance(incident_family, IncidentFamily):
         raise ValueError("Invalid incident family")
-    if reasoning_policy not in ("standard", "selective", "evidence_guided"):
+    if reasoning_policy not in ("standard", "selective", "evidence_guided", "verification_driven"):
         raise ValueError("Invalid reasoning policy")
 
     start, end = normalize_window(start, end)
@@ -143,8 +143,10 @@ async def start_authorized_adaptive_run(
         )
         if reasoning_policy != "standard":
             initial["reasoning_policy"] = reasoning_policy
-        if reasoning_policy == "evidence_guided":
+        if reasoning_policy in ("evidence_guided", "verification_driven"):
             initial["temporal_policy_version"] = "1.1"
+        if reasoning_policy == "verification_driven":
+            initial["verification_plan"] = []
 
         initial["execution_scope"] = {
             "owner_id": actor.user_id,

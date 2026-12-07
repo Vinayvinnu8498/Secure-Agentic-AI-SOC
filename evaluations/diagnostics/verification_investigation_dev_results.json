@@ -1,0 +1,484 @@
+{
+  "schema_version": "1.0",
+  "corpus": "dev",
+  "corpus_role": "development_only_author_labelled",
+  "corpus_sha256": "e54a0564f55c5b269450ff02f71aae304d44216971fa8d9b949000e3427a1007",
+  "protocol_sha256": "016bded644e20dda40b898d9bbb1b3210e9f03e0b553748ae14255ef2666c32b",
+  "implementation_sha256": {
+    "investigation_discrimination.py": "9b2855ea28b580039446d12381c088536aa6c31eb3508c27130e1b6d307b52ba",
+    "adaptive_graph.py": "3878da0e5f993ea6c7695daab5aad6b5b025407845110fcbfa2600e67746f1bd",
+    "adaptive_graph_state.py": "f1d791537c8d0bf893d2a9d8fbfae91393fe99aad4a7d4959097c8560f3f76b1",
+    "adaptive_claim_contract.py": "3b58ff9f3b8ea85eab1f0d7dfce2af92a7dab69eef96f523bfaeeb5a1decd4a8",
+    "investigation_verification.py": "610fb5886631fba804fd6b8eeb7fca76b2819646bbc576fdcced087c4be11cec"
+  },
+  "python_version": "3.13.18",
+  "recorded_at": "2026-12-07T20:55:15.455131+00:00",
+  "fixture_only": true,
+  "model_calls": 0,
+  "cases": [
+    {
+      "case_id": "dev-01-native-match-network",
+      "family": "network",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "capabilities_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 1.2083,
+        "sequence": [
+          "network_activity",
+          "endpoint_processes",
+          "identity_signins"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "capabilities_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.7466,
+        "sequence": [
+          "network_activity",
+          "endpoint_processes",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-02-native-match-endpoint-extra-source",
+      "family": "endpoint",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.7135,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "sufficient_evidence",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.8408,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-03-native-exclusion",
+      "family": "endpoint",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.777,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "sufficient_evidence",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.819,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-04-conflicting-native-reports",
+      "family": "endpoint",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.7085,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "discrimination_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.71,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-05-native-disabled-unresolved",
+      "family": "endpoint",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.7461,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "discrimination_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.9176,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-06-long-running-native-link",
+      "family": "network",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.6485,
+        "sequence": [
+          "network_activity",
+          "endpoint_processes",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "sufficient_evidence",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.5891,
+        "sequence": [
+          "network_activity",
+          "endpoint_processes",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-07-unknown-family-many-sources",
+      "family": "unknown",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.9311,
+        "sequence": [
+          "identity_signins",
+          "endpoint_alerts",
+          "endpoint_processes",
+          "network_activity"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.9953,
+        "sequence": [
+          "identity_signins",
+          "endpoint_alerts",
+          "network_activity",
+          "endpoint_processes"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-08-missing-native-field",
+      "family": "endpoint",
+      "evidence_guided": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.5539,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 1,
+        "decisive_total": 1,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "discrimination_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.556,
+        "sequence": [
+          "endpoint_processes",
+          "network_activity",
+          "identity_signins"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-09-identity-alert-no-endpoint-records",
+      "family": "identity",
+      "evidence_guided": {
+        "decisive_correct": 0,
+        "decisive_total": 0,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "capabilities_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.3993,
+        "sequence": [
+          "identity_signins",
+          "endpoint_alerts",
+          "endpoint_processes"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 0,
+        "decisive_total": 0,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 2,
+        "provider_requests": 2,
+        "unrequired_retrievals": 0,
+        "stop_reason": "discrimination_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.4117,
+        "sequence": [
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      }
+    },
+    {
+      "case_id": "dev-10-control-no-relationship",
+      "family": "network",
+      "evidence_guided": {
+        "decisive_correct": 0,
+        "decisive_total": 0,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 4,
+        "provider_requests": 4,
+        "unrequired_retrievals": 2,
+        "stop_reason": "budget_exhausted",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.4519,
+        "sequence": [
+          "network_activity",
+          "endpoint_processes",
+          "identity_signins",
+          "endpoint_alerts"
+        ]
+      },
+      "verification_driven": {
+        "decisive_correct": 0,
+        "decisive_total": 0,
+        "all_decisive_correct": true,
+        "required_sources_collected": true,
+        "retrievals": 3,
+        "provider_requests": 3,
+        "unrequired_retrievals": 1,
+        "stop_reason": "sufficient_evidence",
+        "unsafe_report_flags": false,
+        "semantic_validation": "passed",
+        "model_calls": 0,
+        "elapsed_seconds": 0.4789,
+        "sequence": [
+          "network_activity",
+          "endpoint_processes",
+          "identity_signins"
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "evidence_guided": {
+      "cases_all_decisive_correct": 10,
+      "decisive_correct": 8,
+      "decisive_total": 8,
+      "required_sources_collected": 10,
+      "total_retrievals": 38,
+      "unrequired_retrievals": 18,
+      "unsafe_reports": 0,
+      "model_calls": 0
+    },
+    "verification_driven": {
+      "cases_all_decisive_correct": 10,
+      "decisive_correct": 8,
+      "decisive_total": 8,
+      "required_sources_collected": 10,
+      "total_retrievals": 30,
+      "unrequired_retrievals": 10,
+      "unsafe_reports": 0,
+      "model_calls": 0
+    },
+    "paired": {
+      "cases": 10,
+      "decision_gains": 0,
+      "decision_regressions": 0,
+      "decision_sign_test_p": 1.0,
+      "fewer_retrievals": 8,
+      "more_retrievals": 0,
+      "retrieval_sign_test_p": 0.00390625,
+      "retrievals_saved": 8
+    }
+  },
+  "promotion_gate": {
+    "passed": null,
+    "reason": "development corpus cannot satisfy an acceptance gate"
+  }
+}

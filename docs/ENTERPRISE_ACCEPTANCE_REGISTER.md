@@ -772,3 +772,23 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   broader privacy lifecycle and live cloud acceptance remain open.
 - All 25 enterprise requirements remain active under P1-P8.
 - Historical benchmarks and acceptance receipts preserved.
+
+## P5 verification-driven investigation — 2026-12-07 (local Windows and Linux regression)
+
+Implementation: `investigation_discrimination.py`, opt-in
+`reasoning_policy="verification_driven"`. Linux / Python 3.13 local full
+regression: **1,475 passed, 2 existing opt-ins skipped** (1,424 baseline plus
+51 new). Windows 11 / Python 3.12 regression: 1,475 passed, 2 skipped; development diagnostic reproduced identically.
+[Implementation and diagnostic](../evaluations/diagnostics/VERIFICATION_INVESTIGATION_REPORT.md)
+
+| Items | Engineering change and local evidence | Remaining closure gate |
+| --- | --- | --- |
+| 2 | Source-native availability now enters every planning step. Questions, candidate values and stop decisions are persisted per decision and recomputed from the evidence prefix. Paired graph test: identical scope and budget, the guided arm used 4 retrievals and the new policy 3 with the same native discrimination. Interrupt/restart resumes with identical decisions and report. | Independent paired holdout; live provider behaviour. |
+| 3 | Hypothesis ledger with provider-reported statuses, explicit independent-activity alternative and evidence-cited transitions. Five revision variants (match, exclusion, missing field, native disabled, conflict) produce the expected resolution and stop. | Blinded transition fixtures and hypothesis precision/recall on an unseen set. |
+| 5 | Query selection uses missing decisive evidence; grant revocation after the first retrieval stopped with zero further provider calls. | Additional approved native lookups beyond process instances. |
+| 8 | Semantic ledger validator rejects 11 classes of unwarranted claim; tampered statuses and causation flags fail report reconciliation. | Independent semantic grading across user-facing surfaces. |
+| 9 | Forged, reordered, future-evidence and native-flag traces rejected (13 mutation cases); injected telemetry text rejected at admission and absent from state. | Model-backed multi-turn attacks against this path. |
+| 1 | No model arm was run. The closed adviser projection now carries source-native availability. Development diagnostic: 0 decision gains, 0 regressions, 38 → 30 retrievals on 10 implementer-labelled cases. | Independent holdout under `verification_investigation_protocol.json`; any model arm needs its own preregistration. AI promotion remains failed. |
+
+The development result shows an efficiency change, not an accuracy change, and
+is not independent. All 25 requirements remain open.

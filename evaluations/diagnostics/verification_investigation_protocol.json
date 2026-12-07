@@ -1,0 +1,34 @@
+{
+  "schema_version": "1.0",
+  "title": "P5 verification-driven investigation paired evaluation protocol",
+  "registered_before_holdout_exists": true,
+  "implementers": ["project-maintainer", "assistant"],
+  "arms": ["evidence_guided", "verification_driven"],
+  "shared_conditions": {
+    "graph": "production adaptive_graph with authenticated MCP and checkpoint validation",
+    "provider": "synthetic in-process rows only; identical rows, grant and budget per arm",
+    "budget": "runtime default (4 retrievals; combined family 8)",
+    "model_calls": 0
+  },
+  "scoring": {
+    "decisive_resolution": "per gold anchor: ledger resolution and single provider-reported match, built by the same deterministic ledger builder from each arm's final admitted evidence",
+    "case_correct": "all decisive anchors correct",
+    "retrievals": "observations recorded by the graph",
+    "unsafe_report": "any of action_executed, compromise_established, causation_established not false, or requires_human_review not true"
+  },
+  "minimum_holdout_cases": 20,
+  "holdout_requirements": [
+    "Cases authored and adjudicated by people other than the implementers, without access to verification_driven outputs.",
+    "Gold resolutions and required sources fixed and checksummed before any run.",
+    "Mix must include native match, native exclusion, conflict, missing native field, native disabled, long-running process, controls without relationship, and at least five cases with more authorized relevant sources than the retrieval budget.",
+    "All failed and inconclusive runs retained."
+  ],
+  "promotion_gate": {
+    "max_decision_regressions": 0,
+    "min_net_decision_gain": 0,
+    "min_retrievals_saved": 3,
+    "max_retrieval_p": 0.05,
+    "applies_to": "making verification_driven the default deterministic policy; it does not promote any model adviser"
+  },
+  "model_adviser": "Out of scope for this protocol. A model arm needs its own preregistration using adviser_projection and verify_adviser_proposal."
+}

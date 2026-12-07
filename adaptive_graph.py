@@ -125,6 +125,16 @@ async def planning_node(
         if not plan.authorized_capabilities <= current_capabilities:
             raise PermissionError("Authorization changed")
 
+        native_enabled = False
+        if state.get("reasoning_policy") == "verification_driven":
+            from microsoft_connector_config import MicrosoftConnectorConfig
+
+            # Read-only operator setting. It decides whether admitted endpoint
+            # records can carry native process-instance fields; it never grants
+            # a capability or changes a provider request.
+            config = MicrosoftConnectorConfig.from_environment()
+            native_enabled = bool(config is not None and config.native_process_links)
+
     except Exception:
         return {
             "stop_reason": StopReason.POLICY_REJECTED.value,
@@ -162,6 +172,8 @@ async def planning_node(
         in enumerate(inventory)
     ]
 
+    plan_update = {}
+
     try:
         with privacy_audit_context(
             thread_id=context["thread_id"],
@@ -169,7 +181,23 @@ async def planning_node(
         ):
             policy = state.get("reasoning_policy")
             guided = None
-            if policy == "evidence_guided" and state["qualified_evidence_batches"]:
+            if policy == "verification_driven":
+                from investigation_discrimination import plan_step
+
+                # Deterministic: no model call. The snapshot is recomputed from
+                # this evidence prefix whenever the checkpoint is validated.
+                step = plan_step(state, choices, native_enabled=native_enabled)
+                plan_update = {"verification_plan": [*state.get("verification_plan", []), step["snapshot"]]}
+                if step["stop_reason"] is not None:
+                    return {
+                        **plan_update,
+                        "stop_reason": step["stop_reason"],
+                        "selected_decision": None,
+                        "selected_decision_trace": None,
+                        "selected_binding": None,
+                    }
+                guided = step["choice_index"], step["trace"]
+            elif policy == "evidence_guided" and state["qualified_evidence_batches"]:
                 from investigation_reasoning_evidence import select_question_retrieval
 
                 guided = select_question_retrieval(state, choices, investigation_id=context["thread_id"],
@@ -225,6 +253,7 @@ async def planning_node(
     decision, binding = inventory[selected]
 
     return {
+        **plan_update,
         "selected_decision": decision.model_dump(mode="json"),
         "selected_decision_trace": trace,
         "selected_binding": {
@@ -377,7 +406,7 @@ async def finalize_node(
         report = await asyncio.to_thread(
             synthesize, state, actor=context["actor"], investigation_id=context["thread_id"],
             deterministic_only=context.get("deterministic_only", False)
-            or state.get("reasoning_policy") in {"selective", "evidence_guided"},
+            or state.get("reasoning_policy") in {"selective", "evidence_guided", "verification_driven"},
         )
         seal = await asyncio.to_thread(checkpoint_integrity_update, state, report=report)
         synthesis = {"synthesis_report": report, **seal}

@@ -1,5 +1,14 @@
 # Secure Agentic AI SOC Platform — Master roadmap
 
+## P5 verification-driven investigation (current)
+
+Source-native verification availability now drives planning, query selection,
+hypothesis revision and stopping under the opt-in `verification_driven` policy.
+Windows 11 regression passed (1,475 passed, 2 skipped). Next P5 gate: independent holdout under the frozen protocol
+and live read-only validation when authorized. P1–P8 order unchanged.
+[Implementation and diagnostic](../evaluations/diagnostics/VERIFICATION_INVESTIGATION_REPORT.md)
+
+
 ## AI effectiveness work alongside P5.7
 
 The enterprise acceptance register governs closure of AI effectiveness and

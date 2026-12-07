@@ -464,3 +464,14 @@ Independent model prioritization remains below the original
 quality threshold. Policy-controlled synthesis is accepted
 within the revised bounded scope, not as proof of autonomous
 AI reasoning accuracy.
+
+## Verification-driven adaptive investigation
+
+`planning_node` → `investigation_discrimination.plan_step` (policy
+`verification_driven`): rebuild temporal review and verification readiness
+from the admitted evidence prefix → hypothesis ledger → rank authorized,
+unattempted capabilities (source-native, evidence question, linkage, coverage)
+→ select or stop. The snapshot is stored in `verification_plan`.
+`validate_adaptive_checkpoint` recomputes each snapshot from its prefix. The
+claim contract adds `verification_investigation` (ledger, transitions, stop
+explanation, preserved uncertainty). No model call; human review required.

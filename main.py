@@ -1482,7 +1482,7 @@ async def acquire_microsoft_investigation_evidence(
 
 class AdaptiveInvestigationRequest(AcquisitionBaseModel):
     model_config = AcquisitionConfigDict(extra="forbid")
-    reasoning_policy: AcquisitionLiteral["standard", "selective", "evidence_guided"] = "standard"
+    reasoning_policy: AcquisitionLiteral["standard", "selective", "evidence_guided", "verification_driven"] = "standard"
 
     incident_family: AcquisitionLiteral[
         "identity",

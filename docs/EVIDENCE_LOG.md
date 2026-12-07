@@ -456,3 +456,11 @@ Thread `3d5bdb26-a618-40cd-8458-0af08b2f8e29` (earlier P2.4 run reused).
 Acceptance is limited to new synthetic API alert descriptions.
 It does not establish comprehensive storage protection,
 encryption, retention controls or production readiness.
+
+## E-P5-VD-001 - Verification-driven investigation (2026-12-07)
+
+- Base: 33cea9f. New: investigation_discrimination.py; graph/state/runtime/contract/API wiring.
+- Tests: tests/test_verification_driven_investigation.py (44), tests/test_verification_investigation_effectiveness.py (7).
+- Local full regression (Linux, Python 3.13): 1,475 passed, 2 skipped. Windows 11 / Python 3.12: focused 51 passed; full 1,475 passed, 2 skipped; development diagnostic reproduced (38 -> 30 retrievals, 8/8 decisive in both arms); live openapi lists verification_driven; MCP port 8766 listening.
+- Development diagnostic: evaluations/diagnostics/verification_investigation_dev_results.json
+  (implementer-labelled; not acceptance).
