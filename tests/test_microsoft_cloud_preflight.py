@@ -238,6 +238,25 @@ def preflight_fixture(environment, monkeypatch):
                 "subscriptionId": SUBSCRIPTION,
                 "tenantId": state["arm_tenant"],
                 "state": "Enabled",
+                "spendingLimit": state.get("spending_limit", "On"),
+            }
+        if path == "/providers/microsoft.aadiam/diagnosticSettings?api-version=2017-04-01-preview":
+            assert projection == (
+                "{settings:value[].properties.{workspaceId:workspaceId,logs:logs[].{category:category,enabled:enabled}},"
+                "nextLink:nextLink}"
+            )
+            return {
+                "settings": state.get("diagnostic_settings", [{"workspaceId": RESOURCE_ID.upper(),
+                                                                "logs": [{"category": "AuditLogs", "enabled": True}]}]),
+                "nextLink": state.get("diagnostics_next_link"),
+            }
+        table_path = RESOURCE_ID + "/tables/AuditLogs"
+        if path == table_path + "?api-version=2022-10-01":
+            assert projection == "{id:id,plan:properties.plan,retention:properties.retentionInDays}"
+            return {
+                "id": state.get("audit_table_id", table_path),
+                "plan": state.get("audit_table_plan", "Analytics"),
+                "retention": state.get("audit_table_retention", -1),
             }
         onboarding = RESOURCE_ID + "/providers/Microsoft.SecurityInsights/onboardingStates/default"
         if path.startswith(onboarding + "?"):
@@ -247,6 +266,8 @@ def preflight_fixture(environment, monkeypatch):
             "id": RESOURCE_ID,
             "customerId": state["arm_workspace"],
             "state": "Succeeded",
+            "retention": state.get("workspace_retention", 30),
+            "dailyCap": state.get("workspace_cap", 0.1),
         }
 
     def token_provider(cls, config):
@@ -440,6 +461,72 @@ def test_staged_audit_preflight_uses_only_approved_workspace(preflight_fixture, 
         assert set(fixture["oauth"]) == {LOG_ANALYTICS}
         assert fixture["evidence"] == [AUDIT_OPERATION]
     assert all(value not in json.dumps(output) for value in (TENANT, WORKSPACE, RAW_ID, RAW_USER, LOG_TOKEN))
+
+
+@pytest.mark.parametrize("change,field,status", [
+    ({}, "audit_export", "enabled"),
+    ({"diagnostic_settings": [{"workspaceId": RESOURCE_ID + "-foreign",
+                               "logs": [{"category": "AuditLogs", "enabled": True}]}]},
+     "audit_export", "not_enabled"),
+    ({"diagnostic_settings": [{"workspaceId": RESOURCE_ID,
+                               "logs": [{"category": "SignInLogs", "enabled": True},
+                                        {"category": "AuditLogs", "enabled": False}]}]},
+     "audit_export", "not_enabled"),
+    ({"diagnostic_settings": [{"workspaceId": RESOURCE_ID,
+                               "logs": [{"category": "AuditLogs", "enabled": "true"}]}]},
+     "audit_export", "unavailable"),
+    ({"diagnostics_next_link": "https://provider.invalid/secret-next-page"}, "audit_export", "unavailable"),
+    ({"audit_table_plan": "Basic"}, "audit_table", "analytics_unverified"),
+    ({"audit_table_id": RESOURCE_ID + "/tables/SigninLogs"}, "audit_table", "scope_mismatch"),
+    ({"workspace_retention": 1}, "sample_window", "outside_retention"),
+    ({"workspace_cap": -1}, "daily_ingestion_cap", "unverified"),
+    ({"spending_limit": "Off"}, "spending_limit", "unverified"),
+])
+def test_workspace_readiness_reports_configuration_without_dataplane(preflight_fixture, monkeypatch, change, field, status):
+    fixture = preflight_fixture
+    monkeypatch.setenv("SOC_MICROSOFT_CAPABILITIES", AUDIT_OPERATION)
+    end = datetime.now(timezone.utc) - timedelta(days=2)
+    start = end - timedelta(minutes=15)
+    fixture["grant"].update(capabilities=[AUDIT_OPERATION], start=start.isoformat(), end=end.isoformat())
+    fixture["write_grant"]()
+    fixture["state"].update(change)
+
+    output = fixture["run"](workspace_readiness=True, start=start, end=end,
+                            subscription_id=SUBSCRIPTION, workspace_resource_id=RESOURCE_ID)
+
+    assert output["mode"] == "workspace_readiness"
+    assert output["status"] == ("workspace_configuration_incomplete" if change else "workspace_configuration_verified")
+    assert output["azure"][field] == status
+    assert output["capabilities"][AUDIT_OPERATION]["telemetry"] == "not_run"
+    assert not fixture["oauth"] and not fixture["evidence"] and not fixture["audit"]
+    assert len(fixture["arm"]) == 5
+    assert set(fixture["arm"][3:]) == {
+        "/providers/microsoft.aadiam/diagnosticSettings?api-version=2017-04-01-preview",
+        RESOURCE_ID + "/tables/AuditLogs?api-version=2022-10-01",
+    }
+    assert all(value not in json.dumps(output) for value in (TENANT, SUBSCRIPTION, WORKSPACE, RESOURCE_ID,
+                                                              "secret-next-page", LOG_TOKEN))
+
+
+@pytest.mark.parametrize("rejection,arm_calls", [("owner", 0), ("operation", 0), ("workspace", 2), ("onboarding", 3)])
+def test_workspace_readiness_stops_before_unapproved_metadata(preflight_fixture, monkeypatch, rejection, arm_calls):
+    fixture = preflight_fixture
+    monkeypatch.setenv("SOC_MICROSOFT_CAPABILITIES", f"{AUDIT_OPERATION},sentinel_signins")
+    fixture["grant"]["capabilities"] = ["sentinel_signins"] if rejection == "operation" else [AUDIT_OPERATION]
+    fixture["write_grant"]()
+    token = reviewer_token(subject="unrelated-owner") if rejection == "owner" else reviewer_token()
+    if rejection == "workspace":
+        fixture["state"]["arm_workspace"] = FOREIGN
+    if rejection == "onboarding":
+        fixture["state"]["onboarding_scope_mismatch"] = True
+
+    output = fixture["run"](token=token, workspace_readiness=True, subscription_id=SUBSCRIPTION,
+                            workspace_resource_id=RESOURCE_ID)
+
+    assert len(fixture["arm"]) == arm_calls
+    assert output["azure"]["audit_export"] == "not_run"
+    assert output["azure"]["audit_table"] == "not_run"
+    assert not fixture["oauth"] and not fixture["evidence"]
 
 
 def test_invalid_azure_resource_scope_stops_all_live_access(preflight_fixture):

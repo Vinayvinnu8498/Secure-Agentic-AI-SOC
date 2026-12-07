@@ -759,3 +759,16 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   claims.
   [Azure spending-control evidence](P57_AZURE_SENTINEL_READINESS.md) · [Lab effectiveness baseline](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md)
 - **Status** — Blocked, external for analyst and pilot measurements.
+
+## Native verification and managed export acceptance � 2026-12-07
+
+- Full regression: 1424 passed, 2 existing opt-ins skipped.
+- Native process-instance evidence: 7 passed.
+- Verification readiness and managed exports: 23 passed.
+- Authenticated API integration: 6 passed.
+- Azure workspace readiness: fixture acceptance passed.
+- AI-01 remains open; investigation selection remains deterministic.
+- Production key management, rollback-resistant revocation,
+  broader privacy lifecycle and live cloud acceptance remain open.
+- All 25 enterprise requirements remain active under P1-P8.
+- Historical benchmarks and acceptance receipts preserved.

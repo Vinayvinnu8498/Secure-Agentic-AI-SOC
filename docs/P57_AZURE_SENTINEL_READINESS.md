@@ -167,6 +167,40 @@ query permission and matching sample availability.
 [Table metadata API](https://learn.microsoft.com/en-us/rest/api/loganalytics/tables/get?view=rest-loganalytics-2022-10-01),
 [AuditLogs schema](https://learn.microsoft.com/en-us/azure/azure-monitor/reference/tables/auditlogs)
 
+## Configuration-only workspace readiness
+
+Use `--workspace-readiness` for a read-only dependency check before a separate
+data-plane probe. The mode requires the existing local Microsoft connector
+configuration, a signed case owner, and an active `sentinel_role_changes` grant
+covering the nominated workspace and interval. It uses the operator's existing
+Azure CLI session to verify the subscription tenant, workspace identity and
+Sentinel scope before reading applicable source metadata. It does not obtain
+Microsoft Graph or Log Analytics data-plane tokens or read evidence rows.
+
+```powershell
+.\.venv\Scripts\python.exe -m microsoft_cloud_preflight --workspace-readiness `
+    --case-id $p57CaseId --start $p57Start --end $p57End `
+    --subscription-id $p57Subscription --workspace-resource-id $p57WorkspaceResource
+```
+
+The check reports exact-destination `AuditLogs` export, the Analytics table
+plan, whether the sample interval fits current retention, the subscription
+spending limit, and whether a finite positive workspace daily cap exists. It
+does not follow an unverified diagnostic settings page URL. A wrong export
+destination, incomplete response, mismatched resource ID, or unknown plan
+leaves the relevant check incomplete. The tool exposes fixed statuses and
+omits identifiers, provider payloads, table rows and billing figures.
+[Microsoft Entra diagnostic settings](https://learn.microsoft.com/en-us/entra/identity/monitoring-health/howto-configure-diagnostic-settings)
+[Log Analytics retention settings](https://learn.microsoft.com/en-us/azure/azure-monitor/logs/data-retention-configure)
+
+`workspace_configuration_verified` establishes configuration readiness only.
+An explicit and separately authorized live case probe still has to establish
+app query access and admit a matching record. The earlier live metadata check
+found no enabled export for this workspace. This implementation's acceptance
+uses fixtures and did not recheck the live tenant, change Azure configuration,
+or provision resources. Approval for any export and ingestion costs remains a
+separate dependency. The read-only check cannot establish billing exposure.
+
 ## Conditional data-plane probe
 
 On the approved workspace, open **Access control (IAM) > Check access**.

@@ -110,14 +110,14 @@ def extract_defender_entities(
     ]
 
 
-def validate_entity_details(details, capability):
+def validate_entity_details(details, capability, *, native_process_links=False):
 
     if not isinstance(details, str):
         raise ValueError("Invalid normalized evidence details")
 
     if capability == "defender_network_events":
         from network_evidence import parse_network_details
-        return parse_network_details(details)
+        return parse_network_details(details, native_process_links=native_process_links)
 
     if capability == "defender_file_events":
         from file_evidence import parse_file_details
@@ -125,7 +125,7 @@ def validate_entity_details(details, capability):
 
     if capability == "defender_process_events":
         from process_evidence import parse_process_details
-        return parse_process_details(details)
+        return parse_process_details(details, native_process_links=native_process_links)
 
     if capability == "defender_email_events":
         from email_evidence import parse_email_details

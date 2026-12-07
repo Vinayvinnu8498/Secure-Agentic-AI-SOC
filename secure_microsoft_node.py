@@ -14,6 +14,7 @@ from review_service import ReviewerContext
 from secure_mcp_node import require_mcp_actor
 from mcp_credentials import issue_internal_mcp_token
 from microsoft_connector_config import MicrosoftConnectorConfig, WORKSPACE_CAPABILITIES
+from process_instance_identity import NATIVE_PROCESS_LINK_CAPABILITIES, microsoft_adapter_id
 from safe_evidence import QualifiedEvidenceBatch
 
 
@@ -110,6 +111,7 @@ def validate_microsoft_response(
         raise ValueError("Microsoft evidence identity mismatch")
 
     capability = context["capability"]
+    native = config.native_process_links and capability in NATIVE_PROCESS_LINK_CAPABILITIES
     namespace, source, event_type = SOURCE_CONTRACTS[capability]
 
     tenant = UUID(config.tenant_id).hex
@@ -125,6 +127,7 @@ def validate_microsoft_response(
         validate_entity_details(
             record.details,
             capability,
+            native_process_links=native,
         )
 
         if capability == "defender_network_events":
@@ -152,7 +155,7 @@ def validate_microsoft_response(
             record.source_system != source
             or record.event_type != event_type
             or provenance.source_namespace != namespace
-            or provenance.adapter_id != f"microsoft.{capability}.v1"
+            or provenance.adapter_id != microsoft_adapter_id(capability, native_process_links=native)
             or provenance.acquisition_kind != "live_query"
             or not context["start"] <= record.event_time < context["end"]
         ):

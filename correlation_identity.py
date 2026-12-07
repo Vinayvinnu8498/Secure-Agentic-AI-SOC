@@ -23,6 +23,7 @@ class EntityType(str, Enum):
     FILE_PATH = "file-path"
     DEFENDER_DEVICE = "defender-device"
     PROCESS_IMAGE = "process-image"
+    PROCESS_INSTANCE = "process-instance"
 
 
 ACCOUNT_PATTERN = re.compile(
@@ -69,6 +70,33 @@ def normalize_entity(entity_type, value):
 
     if entity_type == EntityType.PROCESS_IMAGE:
         return value
+
+    if entity_type == EntityType.PROCESS_INSTANCE:
+        try:
+            parts = json.loads(value)
+        except (ValueError, TypeError, RecursionError):
+            return None
+
+        if type(parts) is not list or len(parts) != 2:
+            return None
+
+        device, digest = parts
+
+        if (
+            type(device) is not str
+            or not re.fullmatch(
+                r"ENT1-defender-device-[0-9a-f]{64}", device
+            )
+            or type(digest) is not str
+            or not re.fullmatch(r"[0-9a-fA-F]{64}", digest)
+        ):
+            return None
+
+        return json.dumps(
+            [device, digest.lower()],
+            ensure_ascii=True,
+            separators=(",", ":"),
+        )
 
     if entity_type == EntityType.ACCOUNT:
 

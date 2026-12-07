@@ -7,6 +7,7 @@ import httpx
 
 from microsoft_kql_templates import (
     DEFENDER_HUNTING_COLUMNS,
+    DEFENDER_NATIVE_HUNTING_COLUMNS,
     KQL_CAPABILITIES,
     SENTINEL_SIGNIN_COLUMNS,
     bounded_query_window,
@@ -30,12 +31,16 @@ class MicrosoftEvidenceConnector:
         )
         self.transport = transport
 
-    async def retrieve(self, capability, *, start, end, limit=100, tenant_id=None):
+    async def retrieve(self, capability, *, start, end, limit=100, tenant_id=None, native_process_links=False):
         if type(capability) is not str:
             raise PermissionError("Unsupported evidence capability")
+        if (type(native_process_links) is not bool
+                or (native_process_links and capability not in DEFENDER_NATIVE_HUNTING_COLUMNS)):
+            raise PermissionError("Unsupported native process link query")
         if capability in KQL_CAPABILITIES:
             body = render_kql_request(
                 capability, start=start, end=end, limit=limit, tenant_id=tenant_id,
+                native_process_links=native_process_links,
             )
         else:
             start, end = bounded_query_window(start=start, end=end, limit=limit)
@@ -82,7 +87,8 @@ class MicrosoftEvidenceConnector:
             }
 
         elif capability in DEFENDER_HUNTING_COLUMNS:
-            hunting_columns = DEFENDER_HUNTING_COLUMNS[capability]
+            columns = DEFENDER_NATIVE_HUNTING_COLUMNS if native_process_links else DEFENDER_HUNTING_COLUMNS
+            hunting_columns = columns[capability]
             audience = "https://graph.microsoft.com"
             url = audience + "/v1.0/security/runHuntingQuery"
 

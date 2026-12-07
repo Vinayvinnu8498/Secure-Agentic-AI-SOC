@@ -35,6 +35,9 @@ ALLOWED_EVENTS = {
     "adaptive_report_review_approved",
     "adaptive_report_review_rejected",
     "adaptive_report_review_denied",
+    "adaptive_report_export_created",
+    "adaptive_report_export_restored",
+    "adaptive_report_export_revoked",
 
     # Human review events
     "human_review_requested",
@@ -118,6 +121,9 @@ def write_audit_event(
         "adaptive_report_review_approved": "success",
         "adaptive_report_review_rejected": "success",
         "adaptive_report_review_denied": "denied",
+        "adaptive_report_export_created": "success",
+        "adaptive_report_export_restored": "success",
+        "adaptive_report_export_revoked": "success",
     }
     if event_type in adaptive_outcomes:
         if (outcome != adaptive_outcomes[event_type] or tool_name is not None

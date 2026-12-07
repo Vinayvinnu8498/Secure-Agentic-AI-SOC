@@ -16,6 +16,7 @@ from email_evidence import HUNTING_COLUMNS as EMAIL_COLUMNS
 from file_evidence import FILE_ACTIONS, HUNTING_COLUMNS as FILE_COLUMNS
 from network_evidence import NETWORK_ACTIONS, HUNTING_COLUMNS as NETWORK_COLUMNS
 from process_evidence import HUNTING_COLUMNS as PROCESS_COLUMNS
+from process_instance_identity import NATIVE_PROCESS_LINK_CAPABILITIES
 
 
 SENTINEL_SIGNIN_COLUMNS = (
@@ -44,8 +45,41 @@ DEFENDER_HUNTING_COLUMNS = MappingProxyType({
     "defender_network_events": NETWORK_COLUMNS,
 })
 
+DEFENDER_NATIVE_HUNTING_COLUMNS = MappingProxyType({
+    capability: MappingProxyType({**DEFENDER_HUNTING_COLUMNS[capability], "ProcessInstanceKey": "String"})
+    for capability in NATIVE_PROCESS_LINK_CAPABILITIES
+})
+
 _FILE_ACTIONS = ", ".join(json.dumps(action) for action in FILE_ACTIONS)
 _NETWORK_ACTIONS = ", ".join(json.dumps(action) for action in NETWORK_ACTIONS)
+
+_PROCESS_FILTER = '| where ActionType == "ProcessCreated" '
+_NETWORK_FILTER = f"| where ActionType in ({_NETWORK_ACTIONS}) "
+_PROCESS_PROJECT = "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, FileName"
+_NETWORK_PROJECT = (
+    "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, "
+    "RemoteIP, RemotePort = tostring(RemotePort), Protocol, "
+    "InitiatingProcessFileName, InitiatingProcessAccountUpn"
+)
+_DEVICE_ORDER = " | order by Timestamp desc, DeviceId asc, ReportId asc "
+
+# The raw provider fields stay in the query engine. Missing schema and empty
+# identifiers both project an explicit empty value, never the hash of empty.
+_PROCESS_INSTANCE_HASH = (
+    ', ProcessInstanceKey = iff(isnotempty(_instance), hash_sha256(_instance), "")'
+)
+_NATIVE_PROCESS_TEMPLATES = MappingProxyType({
+    "defender_process_events": (
+        "DeviceProcessEvents", "Timestamp",
+        _PROCESS_FILTER + '| extend _instance = tostring(column_ifexists("ProcessUniqueId", "")) '
+        + _PROCESS_PROJECT + _PROCESS_INSTANCE_HASH + _DEVICE_ORDER,
+    ),
+    "defender_network_events": (
+        "DeviceNetworkEvents", "Timestamp",
+        _NETWORK_FILTER + '| extend _instance = tostring(column_ifexists("InitiatingProcessUniqueId", "")) '
+        + _NETWORK_PROJECT + _PROCESS_INSTANCE_HASH + _DEVICE_ORDER,
+    ),
+})
 
 _TEMPLATES = MappingProxyType({
     "defender_email_events": (
@@ -60,9 +94,7 @@ _TEMPLATES = MappingProxyType({
     "defender_process_events": (
         "DeviceProcessEvents",
         "Timestamp",
-        '| where ActionType == "ProcessCreated" '
-        "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, FileName "
-        "| order by Timestamp desc, DeviceId asc, ReportId asc ",
+        _PROCESS_FILTER + _PROCESS_PROJECT + _DEVICE_ORDER,
     ),
     "defender_file_events": (
         "DeviceFileEvents",
@@ -78,11 +110,7 @@ _TEMPLATES = MappingProxyType({
     "defender_network_events": (
         "DeviceNetworkEvents",
         "Timestamp",
-        f"| where ActionType in ({_NETWORK_ACTIONS}) "
-        "| project Timestamp, DeviceId, ReportId = tostring(ReportId), ActionType, "
-        "RemoteIP, RemotePort = tostring(RemotePort), Protocol, "
-        "InitiatingProcessFileName, InitiatingProcessAccountUpn "
-        "| order by Timestamp desc, DeviceId asc, ReportId asc ",
+        _NETWORK_FILTER + _NETWORK_PROJECT + _DEVICE_ORDER,
     ),
     "sentinel_signins": (
         "SigninLogs",
@@ -129,11 +157,14 @@ def bounded_query_window(*, start, end, limit):
     return start.isoformat().replace("+00:00", "Z"), end.isoformat().replace("+00:00", "Z")
 
 
-def render_kql_request(capability, *, start, end, limit, tenant_id=None):
+def render_kql_request(capability, *, start, end, limit, tenant_id=None, native_process_links=False):
     if type(capability) is not str or capability not in _TEMPLATES:
         raise PermissionError("Unsupported KQL evidence capability")
+    if (type(native_process_links) is not bool
+            or (native_process_links and capability not in _NATIVE_PROCESS_TEMPLATES)):
+        raise PermissionError("Unsupported native process link query")
     start, end = bounded_query_window(start=start, end=end, limit=limit)
-    table, timestamp, pipeline = _TEMPLATES[capability]
+    table, timestamp, pipeline = (_NATIVE_PROCESS_TEMPLATES if native_process_links else _TEMPLATES)[capability]
     scope = (
         f"{table} | where {timestamp} >= datetime({start}) "
         f"and {timestamp} < datetime({end}) "

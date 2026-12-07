@@ -58,6 +58,10 @@ def utc(value):
     return value.astimezone(timezone.utc).isoformat()
 
 
+def _public_activity_details(details):
+    return {key: value for key, value in details.items() if key != 'process_instance_entity'}
+
+
 def compile_adaptive_contract(state, *, investigation_id):
     # The caller runs existing checkpoint validation first. Do not call the
     # report-aware validator here: it independently invokes this compiler.
@@ -77,6 +81,7 @@ def compile_adaptive_contract(state, *, investigation_id):
     batches = tuple(QualifiedEvidenceBatch.model_validate(x) for x in state['qualified_evidence_batches'])
     records = {}
     tenants = set()
+    native_process_evidence = False
     scope = state.get('execution_scope')
     if scope is not None:
         if set(scope) != {'owner_id', 'start', 'end'} or not scope['owner_id']:
@@ -121,12 +126,18 @@ def compile_adaptive_contract(state, *, investigation_id):
             else:
                 raise ValueError('Unsupported adaptive report source')
             source, event_type, capability = SOURCE_CONTRACTS[operation]
+            native_adapter = (operation in {'defender_process_events', 'defender_network_events'}
+                              and r.provenance.adapter_id == 'microsoft.' + operation + '.v2')
             if (r.evidence_id in records or r.source_system != source or r.event_type != event_type
-                    or r.provenance.adapter_id != 'microsoft.' + operation + '.v1'
+                    or (r.provenance.adapter_id != 'microsoft.' + operation + '.v1' and not native_adapter)
                     or r.provenance.acquisition_kind != 'live_query' or r.mode != 'live'
                     or (scope is not None and not start <= r.event_time < end)):
                 raise ValueError('Invalid report evidence provenance')
-            validate_entity_details(r.details, operation)
+            if native_adapter:
+                native_process_evidence = True
+                validate_entity_details(r.details, operation, native_process_links=True)
+            else:
+                validate_entity_details(r.details, operation)
             tenants.add(tenant)
             records[r.evidence_id] = (r, capability, operation)
     if len(tenants) > 1 or len(records) != progress.record_count:
@@ -193,6 +204,8 @@ def compile_adaptive_contract(state, *, investigation_id):
     temporal_version = state.get('temporal_policy_version')
     if reasoning_policy == 'evidence_guided' and temporal_version:
         version += '-temporal-' + temporal_version
+    if native_process_evidence:
+        version += '-native-process-1.0'
     time_semantics = {
         'endpoint_alerts': 'alert_creation',
         'privilege_activity': 'directory_audit_activity',
@@ -393,7 +406,8 @@ def compile_adaptive_contract(state, *, investigation_id):
         model_input['email_association_present'] = bool(email_links)
     if process_scope:
         report['process_activity'] = [
-            dict(evidence_id=r.evidence_id, observation='provider_reported_process_creation', **validate_process_record(r))
+            dict(evidence_id=r.evidence_id, observation='provider_reported_process_creation',
+                 **_public_activity_details(validate_process_record(r)))
             for r in sorted(process_records, key=lambda r: r.evidence_id)
         ]
         report['process_creation_observed'] = bool(process_records)
@@ -409,7 +423,7 @@ def compile_adaptive_contract(state, *, investigation_id):
         model_input['file_activity_present'] = bool(file_records)
     if network_scope:
         report['network_activity'] = [
-            dict(evidence_id=r.evidence_id, **validate_network_record(r))
+            dict(evidence_id=r.evidence_id, **_public_activity_details(validate_network_record(r)))
             for r in sorted(network_records, key=lambda r: (r.event_time, r.evidence_id))
         ]
         report['lateral_movement_established'] = False

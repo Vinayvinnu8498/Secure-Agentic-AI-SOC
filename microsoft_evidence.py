@@ -10,6 +10,7 @@ from safe_evidence import (
 )
 
 from microsoft_connectors import MicrosoftEvidenceConnector
+from process_instance_identity import NATIVE_PROCESS_LINK_CAPABILITIES, microsoft_adapter_id
 
 from microsoft_entities import (
     extract_defender_entities,
@@ -68,6 +69,7 @@ class AuthorizedMicrosoftEvidence:
         *,
         tenant_id,
         allowed_capabilities,
+        native_process_links=False,
     ):
         self.connector = connector
         self.tenant_id = UUID(tenant_id).hex
@@ -77,6 +79,9 @@ class AuthorizedMicrosoftEvidence:
             raise ValueError("Unknown evidence capability")
 
         self.allowed_capabilities = allowed
+        if type(native_process_links) is not bool:
+            raise ValueError("Invalid native process links setting")
+        self.native_process_links = native_process_links
 
     async def retrieve(
         self,
@@ -106,7 +111,10 @@ class AuthorizedMicrosoftEvidence:
         ):
             raise ValueError("Invalid case identity")
 
+        native = self.native_process_links and capability in NATIVE_PROCESS_LINK_CAPABILITIES
         scope = {"tenant_id": self.tenant_id} if capability == "sentinel_role_changes" else {}
+        if native:
+            scope["native_process_links"] = True
         result = await self.connector.retrieve(
             capability,
             start=start,
@@ -168,7 +176,7 @@ class AuthorizedMicrosoftEvidence:
             elif capability == "defender_network_events":
                 from network_evidence import normalize_network_event
                 native_id, event_time, details = normalize_network_event(
-                    item, entity_reference=entity_reference,
+                    item, entity_reference=entity_reference, native_process_links=native,
                 )
 
             elif capability == "defender_file_events":
@@ -180,7 +188,7 @@ class AuthorizedMicrosoftEvidence:
             elif capability == "defender_process_events":
                 from process_evidence import normalize_process_event
                 native_id, event_time, details = normalize_process_event(
-                    item, entity_reference=entity_reference,
+                    item, entity_reference=entity_reference, native_process_links=native,
                 )
 
             elif capability == "defender_email_events":
@@ -266,6 +274,7 @@ class AuthorizedMicrosoftEvidence:
                     allow_nan=False,
                 ),
                 capability,
+                native_process_links=native,
             )
 
             records.append(
@@ -284,7 +293,7 @@ class AuthorizedMicrosoftEvidence:
                     ),
                     provenance=EvidenceProvenance(
                         source_namespace=namespace,
-                        adapter_id=f"microsoft.{capability}.v1",
+                        adapter_id=microsoft_adapter_id(capability, native_process_links=native),
                         acquisition_kind="live_query",
                         acquired_at=acquired,
                     ),

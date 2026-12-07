@@ -10,7 +10,7 @@ from typing import Any, Literal
 from urllib.error import URLError
 from uuid import UUID, uuid4
 
-from fastapi import Depends, FastAPI, HTTPException, Response
+from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
@@ -1705,7 +1705,7 @@ class AdaptiveReportReviewRequest(BaseModel):
     report_sha256: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 
-def _adaptive_report_access(thread_id, investigator, response, request=None):
+def _adaptive_report_access(thread_id, investigator, response, request=None, *, include_verification_readiness=False):
     from adaptive_runtime import require_authorized_owner
     from adaptive_graph import build_adaptive_graph
     from adaptive_checkpoint_integrity import checkpoint_integrity_update, has_freshness_seal, publish_checkpoint_review
@@ -1745,6 +1745,10 @@ def _adaptive_report_access(thread_id, investigator, response, request=None):
             raise unavailable(404, 'Investigation unavailable')
         view = report_view(state, investigation_id=thread_id)
         if request is None:
+            if include_verification_readiness and 'temporal_review' in view['report']:
+                from investigation_verification import case_verification_readiness
+
+                view['verification_readiness'] = case_verification_readiness(state, view['report'], investigator)
             return view
         try:
             decision = new_review(state, actor=investigator, investigation_id=thread_id,
@@ -1781,8 +1785,10 @@ def _adaptive_report_access(thread_id, investigator, response, request=None):
 @app.get('/alerts/agent/investigations/{thread_id}/adaptive/report')
 def get_adaptive_report(thread_id: str, response: Response,
         investigator: ReviewerContext = Depends(require_investigator),
-        include_followup_advice: bool = False, include_temporal_advice: bool = False):
-    view = _adaptive_report_access(thread_id, investigator, response)
+        include_followup_advice: bool = False, include_temporal_advice: bool = False,
+        include_verification_readiness: bool = False):
+    options = {'include_verification_readiness': True} if include_verification_readiness else {}
+    view = _adaptive_report_access(thread_id, investigator, response, **options)
     if include_followup_advice and view["analysis_status"] == "unverified":
         from investigation_followup_advice import advise_from_report
 
@@ -1802,3 +1808,50 @@ def get_adaptive_report(thread_id: str, response: Response,
 def review_adaptive_report(thread_id: str, request: AdaptiveReportReviewRequest, response: Response,
         investigator: ReviewerContext = Depends(require_investigator)):
     return _adaptive_report_access(thread_id, investigator, response, request)
+
+
+_MANAGED_EXPORT_HEADERS = {"Cache-Control": "no-store, private"}
+
+
+def _execute_managed_export(operation):
+    from managed_report_exports import ExportLimit, ExportUnavailable, ManagedReportVault
+
+    try:
+        return operation(ManagedReportVault.from_environment())
+    except (ExportUnavailable, PermissionError):
+        raise HTTPException(404, "Managed export unavailable", headers=_MANAGED_EXPORT_HEADERS) from None
+    except ExportLimit:
+        raise HTTPException(409, "Managed export limit reached", headers=_MANAGED_EXPORT_HEADERS) from None
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(503, "Managed export unavailable", headers=_MANAGED_EXPORT_HEADERS) from None
+
+
+@app.post('/alerts/agent/investigations/{thread_id}/adaptive/report/exports', status_code=201)
+def create_adaptive_report_export(thread_id: str, response: Response,
+        investigator: ReviewerContext = Depends(require_investigator)):
+    return _execute_managed_export(lambda vault: vault.export(
+        investigator, thread_id, _adaptive_report_access(thread_id, investigator, response)))
+
+
+@app.post('/alerts/agent/investigations/{thread_id}/adaptive/report/exports/restore')
+async def restore_adaptive_report_export(thread_id: str, request: Request, response: Response,
+        investigator: ReviewerContext = Depends(require_investigator)):
+    from managed_report_exports import MAX_ENVELOPE_BYTES
+
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > MAX_ENVELOPE_BYTES:
+            raise HTTPException(413, "Managed export exceeds limit", headers=_MANAGED_EXPORT_HEADERS)
+        raw.extend(chunk)
+    restored = await asyncio.to_thread(_execute_managed_export, lambda vault: vault.restore(
+        investigator, thread_id, _adaptive_report_access(thread_id, investigator, response), bytes(raw)))
+    return Response(content=restored, media_type="application/json", headers=_MANAGED_EXPORT_HEADERS)
+
+
+@app.delete('/alerts/agent/investigations/{thread_id}/adaptive/report/exports/{artifact_id}', status_code=204)
+def revoke_adaptive_report_export(thread_id: str, artifact_id: str,
+        investigator: ReviewerContext = Depends(require_investigator)):
+    _execute_managed_export(lambda vault: vault.revoke(investigator, thread_id, artifact_id))
+    return Response(status_code=204, headers=_MANAGED_EXPORT_HEADERS)

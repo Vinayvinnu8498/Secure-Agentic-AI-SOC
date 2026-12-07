@@ -16,7 +16,7 @@ _LOCATION_VOCABULARY = {
                        "end", "limit", "incident_family", "reasoning_policy", "report_sha256"}),
     "path": frozenset({"thread_id", "proposal_id", "alert_id"}),
     "query": frozenset({"request_tool_lookup", "evidence_mode", "mcp_preflight", "agentic_mode", "include_followup_advice",
-                        "include_temporal_advice"}),
+                        "include_temporal_advice", "include_verification_readiness"}),
     "header": frozenset(),
     "cookie": frozenset(),
 }

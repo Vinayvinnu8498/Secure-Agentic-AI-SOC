@@ -42,7 +42,10 @@ WORKSPACE_RESOURCE_ID = re.compile(
     r"/providers/microsoft\.operationalinsights/workspaces/[a-z0-9][a-z0-9-]{2,61}[a-z0-9]",
     flags=re.IGNORECASE | re.ASCII,
 )
-EXIT_CODES = {"configuration_checked": 0, "live_verified": 0, "live_incomplete": 1, "blocked": 2}
+EXIT_CODES = {
+    "configuration_checked": 0, "live_verified": 0, "live_incomplete": 1, "blocked": 2,
+    "workspace_configuration_verified": 0, "workspace_configuration_incomplete": 1,
+}
 
 
 def _guid(value):
@@ -86,15 +89,16 @@ def _read_arm(path, subscription_id, projection):
     return result
 
 
-async def _probe_azure(result, config, subscription, workspace, *, sentinel_granted):
+async def _probe_azure(result, config, subscription, workspace, *, sentinel_granted, workspace_readiness=False):
     if subscription is None:
         return
     path = f"/subscriptions/{subscription}"
     result["subscription"] = "unavailable"
     try:
-        metadata = await asyncio.to_thread(
-            _read_arm, path + "?api-version=2022-12-01", subscription, "{id:id,tenantId:tenantId,state:state}",
-        )
+        projection = "{id:id,tenantId:tenantId,state:state}"
+        if workspace_readiness:
+            projection = "{id:id,tenantId:tenantId,state:state,spendingLimit:subscriptionPolicies.spendingLimit}"
+        metadata = await asyncio.to_thread(_read_arm, path + "?api-version=2022-12-01", subscription, projection)
         tenant = _guid(metadata.get("tenantId"))
         if metadata["id"].casefold() != path.casefold() or tenant != config.tenant_id:
             result["subscription"] = "scope_mismatch"
@@ -104,14 +108,19 @@ async def _probe_azure(result, config, subscription, workspace, *, sentinel_gran
     except Exception:
         return
     result["subscription"] = "verified"
+    if workspace_readiness:
+        result["spending_limit"] = "enabled" if metadata.get("spendingLimit") == "On" else "unverified"
     if workspace is None:
         return
     result["workspace"] = "unavailable"
     try:
-        metadata = await asyncio.to_thread(
-            _read_arm, workspace + "?api-version=2023-09-01", subscription,
-            "{id:id,customerId:properties.customerId,state:properties.provisioningState}",
-        )
+        projection = "{id:id,customerId:properties.customerId,state:properties.provisioningState}"
+        if workspace_readiness:
+            projection = (
+                "{id:id,customerId:properties.customerId,state:properties.provisioningState,"
+                "dailyCap:properties.workspaceCapping.dailyQuotaGb,retention:properties.retentionInDays}"
+            )
+        metadata = await asyncio.to_thread(_read_arm, workspace + "?api-version=2023-09-01", subscription, projection)
         customer = _guid(metadata.get("customerId"))
         if metadata["id"].casefold() != workspace.casefold() or customer != config.workspace_id:
             result["workspace"] = "scope_mismatch"
@@ -121,6 +130,11 @@ async def _probe_azure(result, config, subscription, workspace, *, sentinel_gran
     except Exception:
         return
     result["workspace"] = "verified"
+    workspace_retention = None
+    if workspace_readiness:
+        cap = metadata.get("dailyCap")
+        result["daily_ingestion_cap"] = "configured" if type(cap) in (int, float) and 0 < cap < float("inf") else "unverified"
+        workspace_retention = metadata.get("retention")
     if not sentinel_granted:
         return
     sentinel = workspace + "/providers/Microsoft.SecurityInsights/onboardingStates/default"
@@ -133,7 +147,65 @@ async def _probe_azure(result, config, subscription, workspace, *, sentinel_gran
             "verified" if metadata["id"].casefold() == sentinel.casefold() else "scope_mismatch"
         )
     except Exception:
-        return
+        pass
+    return workspace_retention
+
+
+async def _audit_export_status(subscription, workspace):
+    try:
+        metadata = await asyncio.to_thread(
+            _read_arm, "/providers/microsoft.aadiam/diagnosticSettings?api-version=2017-04-01-preview", subscription,
+            "{settings:value[].properties.{workspaceId:workspaceId,logs:logs[].{category:category,enabled:enabled}},"
+            "nextLink:nextLink}",
+        )
+        settings = metadata.get("settings")
+        if type(settings) is not list or metadata.get("nextLink") is not None:
+            return "unavailable"
+        enabled = False
+        for setting in settings:
+            if type(setting) is not dict:
+                return "unavailable"
+            destination = setting.get("workspaceId")
+            if destination is None:
+                continue
+            if type(destination) is not str:
+                return "unavailable"
+            if destination.casefold() != workspace.casefold():
+                continue
+            logs = setting.get("logs")
+            if type(logs) is not list:
+                return "unavailable"
+            for log in logs:
+                if type(log) is not dict or type(log.get("category")) is not str or type(log.get("enabled")) is not bool:
+                    return "unavailable"
+                if log["category"] == "AuditLogs" and log["enabled"]:
+                    enabled = True
+        return "enabled" if enabled else "not_enabled"
+    except Exception:
+        return "unavailable"
+
+
+async def _audit_table_status(subscription, workspace, workspace_retention, start, end):
+    table_path = workspace + "/tables/AuditLogs"
+    try:
+        metadata = await asyncio.to_thread(
+            _read_arm, table_path + "?api-version=2022-10-01", subscription,
+            "{id:id,plan:properties.plan,retention:properties.retentionInDays}",
+        )
+        if metadata["id"].casefold() != table_path.casefold():
+            return "scope_mismatch", "unverified"
+        if metadata.get("plan") != "Analytics":
+            return "analytics_unverified", "unverified"
+        retention = metadata.get("retention")
+        if type(retention) is int and retention == -1:
+            retention = workspace_retention
+        if type(retention) is not int or retention <= 0:
+            return "analytics_verified", "unverified"
+        now = datetime.now(timezone.utc)
+        within = end <= now and (now - start).total_seconds() <= retention * 86400
+        return "analytics_verified", "within_retention" if within else "outside_retention"
+    except Exception:
+        return "unavailable", "unverified"
 
 
 async def _authenticate(provider, audience):
@@ -177,6 +249,7 @@ async def _probe_capability(status, gateway, actor, case_id, capability, start, 
 
 async def run_preflight(
     case_id, start, end, reviewer_token, *, live=False, subscription_id=None, workspace_resource_id=None,
+    workspace_readiness=False,
 ):
     """Return fixed labels and counts only. Provider payloads stay inside the gateway."""
     azure = {
@@ -184,6 +257,9 @@ async def run_preflight(
         "workspace": "not_run" if workspace_resource_id is not None else "not_configured",
         "sentinel_onboarding": "not_run" if workspace_resource_id is not None else "not_configured",
     }
+    if workspace_readiness:
+        azure.update(spending_limit="not_run", daily_ingestion_cap="not_run",
+                     audit_export="not_run", audit_table="not_run", sample_window="not_run")
     configuration = dict(tenant="not_checked", credentials="not_checked", correlation_key="not_checked",
                          reviewer="not_checked", case_grant="not_checked", azure_target="not_checked")
     connectivity = dict(graph="not_run", log_analytics="not_run", defender_hunting="not_run")
@@ -193,9 +269,11 @@ async def run_preflight(
         for operation, permission in REQUIRED_PERMISSIONS.items()
     }
     output = dict(
-        mode="live" if live else "configuration_only", status="blocked",
+        mode="workspace_readiness" if workspace_readiness else "live" if live else "configuration_only", status="blocked",
         configuration=configuration, azure=azure, connectivity=connectivity, capabilities=capabilities,
     )
+    if live and workspace_readiness:
+        return output
     try:
         config = MicrosoftConnectorConfig.from_environment()
         if config is None:
@@ -251,6 +329,25 @@ async def run_preflight(
             "authorized" if capability in authorized else
             "not_granted" if capability in config.capabilities else "not_configured"
         )
+    if workspace_readiness:
+        if "sentinel_role_changes" not in authorized or workspace is None:
+            return output
+        workspace_retention = await _probe_azure(
+            azure, config, subscription, workspace, sentinel_granted=True, workspace_readiness=True,
+        )
+        output["status"] = "workspace_configuration_incomplete"
+        if azure["workspace"] != "verified" or azure["sentinel_onboarding"] == "scope_mismatch":
+            return output
+        export, (table, window) = await asyncio.gather(
+            _audit_export_status(subscription, workspace),
+            _audit_table_status(subscription, workspace, workspace_retention, start, end),
+        )
+        azure.update(audit_export=export, audit_table=table, sample_window=window)
+        if (azure["spending_limit"] == "enabled" and azure["daily_ingestion_cap"] == "configured"
+                and azure["sentinel_onboarding"] == "verified"
+                and (export, table, window) == ("enabled", "analytics_verified", "within_retention")):
+            output["status"] = "workspace_configuration_verified"
+        return output
     if not live:
         output["status"] = "configuration_checked"
         return output
@@ -308,7 +405,9 @@ def main():
     parser.add_argument("--end", required=True, help="Exclusive ISO 8601 timestamp with timezone")
     parser.add_argument("--subscription-id")
     parser.add_argument("--workspace-resource-id")
-    parser.add_argument("--live", action="store_true", help="Perform bounded, authorized Microsoft requests")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--live", action="store_true", help="Perform bounded, authorized Microsoft requests")
+    mode.add_argument("--workspace-readiness", action="store_true", help="Check approved AuditLogs ARM configuration only")
     args = parser.parse_args()
     try:
         start, end = datetime.fromisoformat(args.start), datetime.fromisoformat(args.end)
@@ -328,6 +427,7 @@ def main():
     output = asyncio.run(run_preflight(
         args.case_id, start, end, token,
         live=args.live, subscription_id=args.subscription_id, workspace_resource_id=args.workspace_resource_id,
+        workspace_readiness=args.workspace_readiness,
     ))
     print(json.dumps(output, indent=2, sort_keys=True))
     return EXIT_CODES[output["status"]]

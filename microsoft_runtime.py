@@ -112,6 +112,7 @@ def build_microsoft_gateway(actor, thread_id):
         connector,
         tenant_id=config.tenant_id,
         allowed_capabilities=config.capabilities,
+        native_process_links=config.native_process_links,
     )
 
     return MicrosoftEvidenceGateway(

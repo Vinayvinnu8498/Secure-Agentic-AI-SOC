@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from uuid import UUID
 import os
 
+from process_instance_identity import NATIVE_PROCESS_LINK_CAPABILITIES
+
 
 WORKSPACE_CAPABILITIES = frozenset({"sentinel_signins", "sentinel_role_changes"})
 
@@ -22,6 +24,7 @@ class MicrosoftConnectorConfig:
     tenant_id: str
     workspace_id: str | None
     capabilities: frozenset[str]
+    native_process_links: bool = False
 
     def __post_init__(self):
         object.__setattr__(
@@ -40,6 +43,10 @@ class MicrosoftConnectorConfig:
 
         if not self.capabilities <= SUPPORTED_CAPABILITIES:
             raise ValueError("Unsupported Microsoft capability")
+
+        if (type(self.native_process_links) is not bool
+                or (self.native_process_links and not self.capabilities & NATIVE_PROCESS_LINK_CAPABILITIES)):
+            raise ValueError("Native process links require an approved Defender process or network capability")
 
         if (
             self.capabilities & WORKSPACE_CAPABILITIES
@@ -77,8 +84,13 @@ class MicrosoftConnectorConfig:
         if not capabilities:
             raise ValueError("No approved capabilities configured")
 
+        native_process_links = os.environ.get("SOC_MICROSOFT_NATIVE_PROCESS_LINKS", "false").lower()
+        if native_process_links not in {"true", "false"}:
+            raise ValueError("Invalid native process links setting")
+
         return cls(
             tenant_id=tenant,
             workspace_id=workspace,
             capabilities=capabilities,
+            native_process_links=native_process_links == "true",
         )

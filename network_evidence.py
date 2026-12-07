@@ -9,6 +9,9 @@ from microsoft_hunting import (
     reject_hunting_injection,
     unique_json_object,
 )
+from process_instance_identity import (
+    PROCESS_INSTANCE_FIELD, microsoft_adapter_id, process_instance_reference, validate_process_instance_reference,
+)
 
 
 NETWORK_NAMESPACE = re.compile(r"ms\.defender_network\.([0-9a-f]{32})")
@@ -34,7 +37,7 @@ HUNTING_COLUMNS = {
 }
 
 
-def normalize_network_event(item, *, entity_reference):
+def normalize_network_event(item, *, entity_reference, native_process_links=False):
     reject_hunting_injection(item)
     action = NETWORK_ACTIONS.get(item["ActionType"])
     if action is None:
@@ -61,15 +64,20 @@ def normalize_network_event(item, *, entity_reference):
         "image_entity": entity_reference(EntityType.PROCESS_IMAGE, item["InitiatingProcessFileName"]),
         "account_entity": entity_reference(EntityType.ACCOUNT, item["InitiatingProcessAccountUpn"]),
     }
+    if native_process_links:
+        details[PROCESS_INSTANCE_FIELD] = process_instance_reference(
+            item["ProcessInstanceKey"], device=device, entity_reference=entity_reference,
+        )
     recorded_at = f"{second.removesuffix('+00:00')}.{fraction}Z"
     return event_ref, recorded_at, details
 
 
-def parse_network_details(raw):
+def parse_network_details(raw, *, native_process_links=False):
     details = json.loads(raw, object_pairs_hook=unique_json_object)
-    if type(details) is not dict or details.keys() != DETAIL_REFERENCES.keys() | {
-        "action", "remote_port", "protocol",
-    }:
+    expected = DETAIL_REFERENCES.keys() | {"action", "remote_port", "protocol"}
+    if native_process_links:
+        expected.add(PROCESS_INSTANCE_FIELD)
+    if type(details) is not dict or details.keys() != expected:
         raise ValueError("Invalid network evidence details")
     action, protocol, port = (details[field] for field in ("action", "protocol", "remote_port"))
     if (
@@ -84,18 +92,22 @@ def parse_network_details(raw):
             continue
         if type(value) is not str or not pattern.fullmatch(value):
             raise ValueError("Invalid network entity reference")
+    if native_process_links:
+        validate_process_instance_reference(details[PROCESS_INSTANCE_FIELD])
     return details
 
 
 def validate_network_record(record):
+    adapter = record.provenance.adapter_id
+    native = adapter == microsoft_adapter_id("defender_network_events", native_process_links=True)
     if (
         record.event_type != "endpoint_network_connection"
         or record.source_system != "Microsoft Defender XDR"
         or not NETWORK_NAMESPACE.fullmatch(record.provenance.source_namespace)
-        or record.provenance.adapter_id != "microsoft.defender_network_events.v1"
+        or adapter != microsoft_adapter_id("defender_network_events", native_process_links=native)
         or record.provenance.acquisition_kind != "live_query"
         or record.mode != "live"
         or not EVENT_REFERENCE.fullmatch(record.source_event_id)
     ):
         raise ValueError("Invalid network evidence provenance")
-    return parse_network_details(record.details)
+    return parse_network_details(record.details, native_process_links=native)
