@@ -2,14 +2,17 @@
 
 The existing JSONL writer validates event metadata. Filesystem access can still
 change or remove records. The optional authenticated audit sink stores the same
-validated events in a separate SQLite database. Each HMAC-SHA-256 tag commits
+validated events in a separate SQLite database. In v1, each HMAC-SHA-256 tag commits
 to the stream identifier, sequence number, previous tag and serialized event.
 The database verifier checks the bounded chain before each append. A single
 SQLite writer transaction serializes local writers and only returns success
 after commit. The separate read-only verifier reports the head without exposing
 event payloads or the key. Legacy readers and existing JSONL files are preserved.
+The v2 sink rotates authenticated segments and reconciles every append against
+an exact retained head. Use a separate stream and database for the v2 lab.
+[Segmented audit verification](ENTERPRISE_SEGMENTED_AUDIT.md)
 
-## Lab configuration and verification
+## Legacy v1 lab configuration and verification
 
 Configure all participating processes consistently. Give each ledger segment a
 unique `SOC_AUDIT_INTEGRITY_STREAM` with at most 64 ASCII letters, digits,
@@ -68,9 +71,49 @@ The seal does not encrypt report or review contents or expose the key or tag in
 the report API. It authenticates terminal report state within the configured
 trust boundary. A valid older snapshot for the same case can still be replayed
 unless its latest sealed revision is anchored outside the checkpoint store.
-Checkpoint rollback detection, intermediate-checkpoint authentication and
-recovery across stores remain open. The audit sink and checkpoint store commit
-independently, so a crash may leave an audit intent without a terminal event.
+The legacy seal-only mode therefore remains subject to same-case replay. The
+opt-in freshness authority below rejects an older generation against the
+current authoritative head.
+
+### AUD-03 checkpoint freshness and publication
+
+The v2 terminal seal authenticates the namespace, generation, predecessor, key
+ID, case, owner, window, report and review. The separate freshness authority
+authenticates and compare-and-sets the exact head, including publication state.
+Sequence governs freshness regardless of the review timestamp. A restored
+checkpoint has to match the latest published head. The report API returns a
+sanitized unavailable response for missing, invalid, stale or reserved state.
+
+Set `SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_PATH` to a distinct database in an
+access-controlled directory and configure a unique
+`SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_NAMESPACE`. Inject a separate random
+32-byte `SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_KEY` as lowercase hex alongside
+the terminal signing key. Set `SOC_ADAPTIVE_CHECKPOINT_KEY_ID` for the active
+signing key. `SOC_ADAPTIVE_CHECKPOINT_VERIFY_KEYS` optionally carries up to
+eight prior IDs and keys through private configuration. Preserve keys still
+needed to verify current saved seals. The authority key remains fixed for a
+namespace and should use independent custody in production. Historical v1
+seals remain readable with their supported legacy configuration. The freshness
+configuration never falls back to v1.
+
+A review writes its audit intent, reserves the authenticated next generation,
+saves and reconciles the exact checkpoint, writes the terminal audit event,
+and then publishes the head. Failure after reservation leaves both the older
+generation and the unpublished review unavailable. Normal report reads and
+review retries cannot publish it. A restored published snapshot must still
+reconcile to the retained head. There is no automatic repair or publication by
+rewinding the authority. An operator must independently reconcile the exact
+checkpoint and accepted audit evidence before designing a recovery procedure.
+
+The fixture authority is a local SQLite store and retains the latest lab head.
+Its path and signing key differ from those used by the checkpoint. Production
+rollback protection requires an authority whose admin and restore boundaries
+are independent of the application and checkpoint store, using authenticated
+monotonic compare-and-set and a recovery policy that prevents rewinds even when
+both local stores are restored. Cross-store atomicity, intermediate checkpoint
+authentication, authority-key rotation, and production recovery targets remain
+open.
+[Freshness and publication tests](../tests/test_adaptive_checkpoint_freshness.py)
 
 ## Acceptance evidence
 

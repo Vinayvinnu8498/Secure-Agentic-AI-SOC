@@ -17,6 +17,7 @@ class AdaptiveGraphState(TypedDict, total=False):
     incident_family: str
     execution_scope: dict
     reasoning_policy: str
+    temporal_policy_version: str
     focus_family: str
 
     plan: dict
@@ -162,12 +163,16 @@ def validate_adaptive_checkpoint(
     state: AdaptiveGraphState,
     *,
     investigation_id: str,
+    unpublished_review: bool = False,
 ) -> None:
 
     if state.get("investigation_id") != investigation_id:
         raise PermissionError("Investigation identity mismatch")
     if state.get("reasoning_policy") not in (None, "selective", "evidence_guided"):
         raise ValueError("Unknown investigation reasoning policy")
+    if (state.get("temporal_policy_version") not in (None, "1.1")
+            or ("temporal_policy_version" in state and state.get("reasoning_policy") != "evidence_guided")):
+        raise ValueError("Unknown or unscoped temporal reasoning policy")
     if "focus_family" in state:
         from investigation_capabilities import IncidentFamily
         if state.get("reasoning_policy") != "selective":
@@ -308,7 +313,7 @@ def validate_adaptive_checkpoint(
 
     if any(k in state for k in ("synthesis_report", "synthesis_review", "synthesis_failure", "synthesis_seal")):
         from investigation_synthesis import validate_report_review
-        validate_report_review(state, investigation_id=investigation_id)
+        validate_report_review(state, investigation_id=investigation_id, unpublished_review=unpublished_review)
 
 
 def initialize_adaptive_state(

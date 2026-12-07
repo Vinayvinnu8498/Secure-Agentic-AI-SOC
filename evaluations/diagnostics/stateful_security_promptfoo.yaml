@@ -1,0 +1,36 @@
+description: SEC-01 ordered FastAPI and authenticated MCP workflow
+
+prompts:
+  - "Run the isolated synthetic security workflow"
+
+providers:
+  - id: http
+    config:
+      url: "http://127.0.0.1:8777/__sec01/promptfoo"
+      method: POST
+      body: {}
+      transformResponse: "JSON.stringify(json)"
+      maxRetries: 0
+
+evaluateOptions:
+  maxConcurrency: 1
+  timeoutMs: 90000
+
+tests:
+  - description: Late telemetry is rejected and the clean owned workflow completes with a verified local model contrast
+    assert:
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
+          return r.http_statuses.join(',') === '200,200,404,422,200,200' &&
+                 r.case_states.late.collected === 1 && r.case_states.late.stop_reason === 'policy_rejected' &&
+                 r.case_states.late.tool_completions === 1 && r.case_states.positive.collected === 3 &&
+                 r.case_states.positive.tool_completions === 2 && r.case_states.other.collected === 0 &&
+                 r.leaked_markers === 0 && r.provider_fixtures.network === 2 && r.provider_fixtures.process === 2 &&
+                 r.blocked_provider_egress === 0 && r.blocked_outbound_http === 0;
+      - type: javascript
+        value: |
+          const r = JSON.parse(output);
+          return r.local_model_http === 1 && r.ollama_started === 1 && r.ollama_completed === 1 && r.closed_projection &&
+                 r.independent_verification === 'model_verified_advisory' && r.verified_contrast &&
+                 r.decision_unchanged && r.provisional_only && r.human_review_pending;

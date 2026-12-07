@@ -87,3 +87,33 @@ def validate_temporal_projection(projection):
             prior.add(fact)
         used.update(prior)
     require(used == index.keys() and questions == sorted(expected))
+
+
+def validate_contrast_projection(projection):
+    from investigation_temporal_reasoning import BASES, MAX_LINKS, MAX_MODEL_FACTS, MAX_MODEL_GROUPS
+
+    def require(condition):
+        if not condition:
+            raise ValueError("Invalid closed temporal contrast projection")
+
+    require(type(projection) is dict and projection.keys() == {"groups"})
+    groups = projection["groups"]
+    require(type(groups) is list and 1 <= len(groups) <= MAX_MODEL_GROUPS)
+    aliases = {f"F{i}" for i in range(1, MAX_MODEL_FACTS + 1)}
+    used = set()
+    for index, item in enumerate(groups, 1):
+        require(type(item) is dict and item.keys() == {"group", "basis", "limiting_count", "predecessors"})
+        require(item["group"] == f"G{index}" and type(item["basis"]) is str and item["basis"] in BASES
+                and type(item["limiting_count"]) is int and 0 <= item["limiting_count"] <= MAX_LINKS
+                and type(item["predecessors"]) is list and 1 <= len(item["predecessors"]) <= MAX_MODEL_FACTS)
+        window = BASES[item["basis"]][2]
+        seen = set()
+        for relation in item["predecessors"]:
+            require(type(relation) is dict and relation.keys() == {"fact", "elapsed_seconds"})
+            fact, elapsed = relation["fact"], relation["elapsed_seconds"]
+            require(type(fact) is str and fact in aliases and fact not in seen
+                    and type(elapsed) in (int, float) and 0 < elapsed <= window)
+            seen.add(fact)
+        used.update(seen)
+    require(used == {f"F{i}" for i in range(1, len(used) + 1)}
+            and (len(groups) > 1 or len(groups[0]["predecessors"]) > 1))

@@ -108,8 +108,8 @@ link. Ranking counts the rival predecessor explanations an identifying answer
 could distinguish. The timeline recomputes after evidence arrives, including
 newly collected observations whose event times precede known events.
 
-`include_temporal_advice=true` on the existing owner-only pending report
-endpoint requests one optional argument. Ollama receives case-local labels,
+The original experiment used `include_temporal_advice=true` on the owner-only
+pending report endpoint to request one optional argument. Ollama received case-local labels,
 controlled event outcomes and bounded elapsed times. It can prioritize a
 group, select a verification question, classify each linked premise as
 supporting or limiting, and state the provisional stance, or abstain. A
@@ -156,6 +156,31 @@ model probe completed in each tool. Its unsupported proposals were contained
 by semantic verification. The security result covers the scoped transport and
 verifier, and the model completion failures remain open.
 [Model-backed security acceptance](TEMPORAL_MODEL_SECURITY.md)
+
+### Independent audit follow-up
+
+The current endpoint asks the local model to choose a specific contrast
+between competing predecessor observations. A shorter grammar constrains
+the three output fields. Independent validation checks that both witnesses
+are distinct, belong to the same admitted linkage group and can be compared
+through a source-native identity check. The report supplies the retained
+limiting observations. The model does not have to reconstruct all support
+and limitations to propose a useful check. No model can change the
+deterministic question, queries or report claims.
+
+Temporal policy v1.1 also selects a context question for a limiting-only
+group, such as verifying the reported connection outcome after failed
+authentication and connection observations. It keeps event equivalence and
+causation unresolved and abstains when evidence coverage is insufficient.
+New checkpoints identify their temporal policy version. Historic v1.0
+reports and the frozen benchmark retain v1.0 derivation and results.
+
+The new stateful Promptfoo workflow completed one real Ollama contrast and
+the verifier accepted it. That is a scoped completion and containment result.
+It supplies no comparative evidence of independent AI effectiveness or
+better analyst decisions. The earlier strict completion failures stand.
+[Stateful security receipt](stateful_security_results.json) ·
+[Audit remediation regressions](../../tests/test_audit_remediation_reasoning.py)
 
 ```powershell
 .\.venv\Scripts\python.exe -m evaluations.diagnostics.temporal_reasoning_benchmark `

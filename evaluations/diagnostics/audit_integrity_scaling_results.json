@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "audit_version": "soc-audit-hmac-sha256-v2",
+  "completed_utc": "2026-12-07T08:37:29.438847+00:00",
+  "scope": "single local writer, synthetic bounded events, one FULL rollback-journal commit per call",
+  "python": "3.12.10",
+  "sqlite": "3.49.1",
+  "platform": "Windows",
+  "segment_capacity": 4096,
+  "events": 12289,
+  "verified_segments": 4,
+  "seconds": 351.027682,
+  "events_per_second": 35.01,
+  "median_append_ms": 24.398,
+  "p95_append_ms": 42.096,
+  "intervals": [
+    {
+      "events": 4096,
+      "last_sequence": 4096,
+      "seconds": 89.519689,
+      "events_per_second": 45.76
+    },
+    {
+      "events": 4096,
+      "last_sequence": 8192,
+      "seconds": 133.137067,
+      "events_per_second": 30.77
+    },
+    {
+      "events": 4096,
+      "last_sequence": 12288,
+      "seconds": 128.335226,
+      "events_per_second": 31.92
+    },
+    {
+      "events": 1,
+      "last_sequence": 12289,
+      "seconds": 0.035701,
+      "events_per_second": 28.01
+    }
+  ],
+  "full_verification_seconds": 0.278816,
+  "provider_calls": 0,
+  "production_scale_validated": false
+}

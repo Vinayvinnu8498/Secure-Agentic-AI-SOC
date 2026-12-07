@@ -56,6 +56,28 @@ All 25 closure requirements remain in force. These measurements cover a local
 reference implementation and narrow security boundaries. Timed analyst work,
 real additional telemetry, scale, and production operations remain unverified.
 
+### Independent technical audit findings
+
+The audit of `df4b760` and `1bc7abf` identified the findings below. Each remains
+open for enterprise closure. The original measurements and failing controls
+remain in the historical artifacts.
+The four remediation suites passed **42 tests**. Full local regression passed
+**1,361 tests with two existing Ollama opt-ins skipped**.
+
+| Finding | Engineering change and acceptance evidence | Residual risk and closure dependency |
+| --- | --- | --- |
+| AUD-01 | The v2 ledger rotates authenticated 4,096-event segments and authenticates a constant number of indexed records during a normal append. Full verification streams all records. The retained 5,000-event, two-segment run sustained 41.36 events/s with 21.589 ms median and 36.478 ms p95 append latency. Full verification took 0.04053 s. [Segmented acceptance](ENTERPRISE_SEGMENTED_AUDIT.md) | The single local writer and regression test do not establish retention, fault recovery or sustainable production multiwriter throughput. |
+| AUD-02 | Ledger writes and the authenticated exact head advance atomically in the local v2 configuration. Regressions reject tail truncation, missing records and stale single-store recovery, and verify rotation and exact restore. Head reconciliation and streaming integrity verification have separate coverage. [Segmented tests](../tests/test_segmented_audit_integrity.py) | Applying a mutually consistent rollback to both lab files remains possible. A separately administered monotonic production head, key custody and irreversible retention are required before closure. Historical v1 prefix-only semantics persist. |
+| AUD-03 | V2 terminal seals authenticate monotonic generations against a separate authority. Reserved reviews remain private until verified checkpoint persistence and terminal audit acceptance precede publication. Tests exercise stale generations, races, publication and audit failures, forged or reserved recovery, restart, and signing-key rotation. [Freshness tests](../tests/test_adaptive_checkpoint_freshness.py) | Matching rollback of checkpoint and local authority remains outside the protection boundary. A production monotonic authority needs independent administration and restore policy. Cross-store recovery and intermediate checkpoint integrity remain open. |
+| AI-01 | The adviser can nominate a concrete pair for a source-native verification check. Independent validation checks group membership, scope and distinct witnesses, retains the known counterevidence, and leaves the selected question deterministic. Tests accept two of three related candidates and reject mixed scopes, duplicate or invented witnesses, and tool requests. [Reasoning regressions](../tests/test_audit_remediation_reasoning.py) | A verifiable model proposal establishes eligibility for a focused check. Independent improvement on a frozen holdout and analyst decision quality remain unverified. |
+| AI-02 | Temporal policy v1.1 uses observed limiting outcomes to select a bounded context-verification question when there is no supported pair. Missing linkage and incomplete coverage keep abstention available. Exact window comparison and required entity references prevent same-time, reverse-order and unknown-identifier joins. [Reasoning regressions](../tests/test_audit_remediation_reasoning.py) | The question does not establish a source-native match, causation or incident absence. Broader ambiguity and clock-skew evidence remain open. Existing v1.0 reports preserve their reconciliation contract. |
+| SEC-01 | The FastAPI/MCP/SQLite late-data workflow reaches the provider fixtures through approved grants and retains one admitted network record before rejecting the later malicious process batch. The prior control was blocked by an invalid fixture correlation key. Promptfoo passed one stateful workflow with two strict assertions, including one completed local Ollama contrast. PyRIT passed four ordered HTTP turns and six independently read state checks. The transport guard denies and counts non-approved dispatches and reports provider fixtures separately. [Stateful receipt](../evaluations/diagnostics/stateful_security_results.json) | The local guard covers the tested HTTP transports. Independent network enforcement, open-ended agent memory attacks and larger deployment workloads require separate acceptance. |
+
+Validation responses now restrict locations and error types to a fixed public
+schema vocabulary. The regression submits an invalid mapping value under a
+private key and verifies that the HTTP response omits that key. [Privacy and
+reasoning regressions](../tests/test_audit_remediation_reasoning.py)
+
 ## Closure procedure
 
 - **Open** means a material requirement lacks accepted evidence. **Partial,

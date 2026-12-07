@@ -5,18 +5,40 @@ checkpoint input. Only bounded detector metadata survives a blocked scan.
 This is not a storage-encryption or canonical evidence redaction mechanism.
 """
 from prompt_injection_gate import inspect_prompt_injection
+from pydantic_core import ErrorType
+from typing import get_args
+
+
+_ERROR_TYPES = frozenset(get_args(ErrorType))
+_LOCATION_VOCABULARY = {
+    "body": frozenset({"alert_id", "source", "severity", "description", "decision", "corrected_report",
+                       "original_sha256", "case_id", "action_name", "target_id", "question", "capability", "start",
+                       "end", "limit", "incident_family", "reasoning_policy", "report_sha256"}),
+    "path": frozenset({"thread_id", "proposal_id", "alert_id"}),
+    "query": frozenset({"request_tool_lookup", "evidence_mode", "mcp_preflight", "agentic_mode", "include_followup_advice",
+                        "include_temporal_advice"}),
+    "header": frozenset(),
+    "cookie": frozenset(),
+}
 
 
 def validation_error_summary(errors):
     """Preserve error types and schema locations without echoing request data."""
-    return [
-        {
-            "type": error["type"],
-            "loc": list(error["loc"][:1 if error["type"] == "extra_forbidden" else 2]),
-            "msg": "Invalid request value",
-        }
-        for error in errors[:16]
-    ]
+    summaries = []
+    for error in errors[:16]:
+        error_type = error.get("type")
+        location = error.get("loc", ())
+        origin, field = (tuple(location) + (None, None))[:2]
+        safe_location = []
+        if type(origin) is str and origin in _LOCATION_VOCABULARY:
+            safe_location.append(origin)
+            if (error_type != "extra_forbidden" and type(field) is str and field in _LOCATION_VOCABULARY[origin]):
+                safe_location.append(field)
+        summaries.append({
+            "type": error_type if type(error_type) is str and error_type in _ERROR_TYPES else "request_invalid",
+            "loc": safe_location, "msg": "Invalid request value",
+        })
+    return summaries
 
 
 def prepare_alert_for_checkpoint(alert: dict, protect) -> tuple[dict, dict]:

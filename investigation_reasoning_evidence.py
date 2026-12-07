@@ -133,7 +133,8 @@ def reasoning_history(state, *, investigation_id):
         incomplete = incomplete or coverage["truncated"] or coverage["outcome"] == "unavailable"
         if temporal is None or coverage["evidence_ids"] or (incomplete and not temporal["coverage_limited"]):
             temporal = temporal_review((record for batch in arrived for record in batch.records),
-                                       investigation_id=investigation_id, incomplete=incomplete)
+                                       investigation_id=investigation_id, incomplete=incomplete,
+                                       version=state.get("temporal_policy_version", "1.0"))
         history.append({"after_retrieval": index + 1, "capability": coverage["capability"],
             "outcome": coverage["outcome"], "reviews": _reviews(family, observations, tuple(QUESTIONS)),
             "temporal_assessment": temporal["assessment"], "temporal_priority_anchor": temporal["priority_anchor"]})

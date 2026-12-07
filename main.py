@@ -1708,7 +1708,8 @@ class AdaptiveReportReviewRequest(BaseModel):
 def _adaptive_report_access(thread_id, investigator, response, request=None):
     from adaptive_runtime import require_authorized_owner
     from adaptive_graph import build_adaptive_graph
-    from adaptive_checkpoint_integrity import checkpoint_integrity_update
+    from adaptive_checkpoint_integrity import checkpoint_integrity_update, has_freshness_seal, publish_checkpoint_review
+    from adaptive_graph_state import validate_adaptive_checkpoint
     from persistent_state import create_checkpointer, state_database_path
     from investigation_synthesis import report_view, new_review, audit
 
@@ -1759,10 +1760,12 @@ def _adaptive_report_access(thread_id, investigator, response, request=None):
         persisted = graph.get_state(config)
         if persisted.next or persisted.values.get('synthesis_review') != decision:
             raise RuntimeError('Report review persistence failed')
-        view = report_view(persisted.values, investigation_id=thread_id)
+        validate_adaptive_checkpoint(persisted.values, investigation_id=thread_id,
+                                     unpublished_review=has_freshness_seal(persisted.values))
         audit('adaptive_report_review_' + ('approved' if request.decision == 'approve' else 'rejected'),
               'success', actor=investigator, investigation_id=thread_id)
-        return view
+        publish_checkpoint_review(persisted.values)
+        return report_view(persisted.values, investigation_id=thread_id)
     except HTTPException:
         raise
     except Exception:
@@ -1785,12 +1788,12 @@ def get_adaptive_report(thread_id: str, response: Response,
 
         view["followup_advice"] = advise_from_report(view, actor_id=investigator.user_id)
     if include_temporal_advice and view["analysis_status"] == "unverified" and "temporal_review" in view["report"]:
-        from investigation_followup_advice import select_temporal_argument
-        from investigation_temporal_reasoning import semantic_argument
+        from investigation_followup_advice import select_temporal_contrast
+        from investigation_temporal_reasoning import temporal_contrast_advice
         from llm_client import privacy_audit_context
 
         with privacy_audit_context(thread_id=thread_id, actor_id=investigator.user_id):
-            argument = semantic_argument(view["report"]["temporal_review"], select_temporal_argument)
+            argument = temporal_contrast_advice(view["report"]["temporal_review"], select_temporal_contrast)
         view["temporal_advice"] = {**argument, "report_sha256": view["report_sha256"]}
     return view
 

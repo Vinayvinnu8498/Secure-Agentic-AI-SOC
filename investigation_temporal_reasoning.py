@@ -2,6 +2,7 @@
 
 import math
 import re
+from decimal import Decimal
 
 
 EVENT_KINDS = frozenset({"authentication", "alert", "email", "privilege", "process", "file", "network"})
@@ -21,6 +22,10 @@ MAX_LINKS = 1200
 MAX_MODEL_GROUPS = 6
 MAX_MODEL_FACTS = 32
 ID = re.compile(r"[A-Za-z0-9_-]{1,96}", re.ASCII)
+LIMIT_QUESTIONS = {
+    "alert": "verified_account_owner", "authentication": "authentication_result",
+    "privilege": "reported_role_activity", "network": "connection_context", "file": "file_operation",
+}
 
 
 def _facts_index(facts):
@@ -39,9 +44,11 @@ def _facts_index(facts):
     return indexed
 
 
-def analyze_temporal(facts, candidate_links, *, coverage_limited=False):
+def analyze_temporal(facts, candidate_links, *, coverage_limited=False, version="1.1"):
     """Group mutually competing predecessor identities under each target event."""
     events = _facts_index(facts)
+    if type(version) is not str or version not in {"1.0", "1.1"}:
+        raise ValueError("Unsupported temporal review version")
     if type(candidate_links) is not list or len(candidate_links) > MAX_LINKS or type(coverage_limited) is not bool:
         raise ValueError("Invalid temporal relationship inventory")
     seen = set()
@@ -59,9 +66,13 @@ def analyze_temporal(facts, candidate_links, *, coverage_limited=False):
         before_kind, after_kind, window, question = BASES[pair[2]]
         if (before["kind"], after["kind"]) != (before_kind, after_kind):
             raise ValueError("Incompatible temporal relationship basis")
-        elapsed = round(after["offset_seconds"] - before["offset_seconds"], 6)
-        if not 0 < elapsed <= window:
+        if version == "1.0":
+            difference = round(after["offset_seconds"] - before["offset_seconds"], 6)
+        else:
+            difference = Decimal(str(after["offset_seconds"])) - Decimal(str(before["offset_seconds"]))
+        if not 0 < difference <= window:
             continue
+        elapsed = difference if version == "1.0" else float(difference)
         alternatives = groups.setdefault((pair[1], pair[2]), {"support": [], "limits": []})
         if before["outcome"] == "unknown" or after["outcome"] == "unknown":
             continue
@@ -80,8 +91,11 @@ def analyze_temporal(facts, candidate_links, *, coverage_limited=False):
         # reported predecessor, plus a separate independent-activity answer.
         # The score is the worst-case number eliminated, without priors.
         score = len(support)
+        question = BASES[basis][3] if support else (
+            LIMIT_QUESTIONS[events[anchor]["kind"]] if limits and version == "1.1" else None
+        )
         reviews.append({"anchor": anchor, "basis": basis, "support": support, "limits": limits,
-                        "question": BASES[basis][3] if support else None,
+                        "question": question,
                         "independent_activity_remains_possible": True,
                         "worst_case_hypotheses_eliminated": score,
                         "causation_established": False, "event_identity_established": False})
@@ -95,10 +109,13 @@ def analyze_temporal(facts, candidate_links, *, coverage_limited=False):
         assessment = "competing_associations"
     else:
         assessment = "provisional_association"
-    return {"version": "1.0", "assessment": assessment, "facts": list(events.values()),
+    # Limiting observations justify verifying what was reported and scoped.
+    # They cannot turn a failed, blocked or unknown event into a supported link.
+    priority = best or (reviews[0] if reviews and version == "1.1" else None)
+    return {"version": version, "assessment": assessment, "facts": list(events.values()),
             "hypotheses": reviews, "coverage_limited": coverage_limited,
-            "priority_anchor": best["anchor"] if best and not coverage_limited else None,
-            "priority_question": best["question"] if best and not coverage_limited else None,
+            "priority_anchor": priority["anchor"] if priority and not coverage_limited else None,
+            "priority_question": priority["question"] if priority and not coverage_limited else None,
             "attribution_established": False, "requires_human_review": True, "action_executed": False}
 
 
@@ -151,4 +168,58 @@ def semantic_argument(review, selector=None):
         "anchor": group["anchor"], "basis": group["basis"], "stance": proposal["stance"],
         "support": sorted(item["before"] for item in group["support"]),
         "limits": sorted(item["before"] for item in group["limits"]), "question": group["question"],
+    }}
+
+
+def temporal_contrast_advice(review, selector=None):
+    """Check a specific comparison without asking the model to replay the report."""
+    base = {"status": "deterministic_fallback" if review["priority_anchor"] else "insufficient_evidence",
+            "selected_anchor": review["priority_anchor"], "selected_question": review["priority_question"],
+            "verified_contrast": None, "requires_human_review": True, "action_executed": False}
+    groups = [group for group in review["hypotheses"] if group["support"]]
+    if (selector is None or review["coverage_limited"] or not 1 <= len(groups) <= MAX_MODEL_GROUPS
+            or (len(groups) == 1 and len(groups[0]["support"]) < 2)):
+        return base
+    all_citations = {item["before"] for group in groups for item in group["support"]}
+    if len(all_citations) > MAX_MODEL_FACTS:
+        return base
+    # Aliases are local to this rebuilt report. The mutable projection is a copy,
+    # and the evaluator retains its own trusted inventory for verification.
+    aliases = {eid: f"F{i}" for i, eid in enumerate(sorted(all_citations), 1)}
+    inventory = {f"G{i}": group for i, group in enumerate(groups, 1)}
+    projection = {"groups": [
+        {"group": key, "basis": group["basis"], "limiting_count": len(group["limits"]),
+         "predecessors": [{"fact": aliases[item["before"]], "elapsed_seconds": item["elapsed_seconds"]}
+                          for item in group["support"]]}
+        for key, group in inventory.items()
+    ]}
+    try:
+        proposal = selector(projection)
+    except Exception:
+        return {**base, "status": "model_unavailable"}
+    if proposal == {"group": "abstain", "lead": "none", "alternative": "none"}:
+        return {**base, "status": "model_abstained"}
+    rejection = {**base, "status": "model_rejected"}
+    if (type(proposal) is not dict or proposal.keys() != {"group", "lead", "alternative"}
+            or any(type(value) is not str for value in proposal.values())):
+        return rejection
+    group = inventory.get(proposal["group"])
+    if group is None:
+        return rejection
+    witnesses = {aliases[item["before"]]: item["before"] for item in group["support"]}
+    lead, alternative = proposal["lead"], proposal["alternative"]
+    if (lead not in witnesses or lead == alternative or (len(witnesses) == 1 and alternative != "independent")
+            or (len(witnesses) > 1 and alternative not in witnesses)):
+        return rejection
+    # The report owns the full known limits. This bounded task never asserts
+    # that either witness is the originating event or that all rivals are known.
+    check = ("Verify a source-native link to the lead event. An unresolved or absent match does not establish independence."
+             if alternative == "independent" else
+             "Verify a source-native link to either candidate. Leave the relationship unresolved if neither or both match.")
+    return {**base, "status": "model_verified_advisory", "verified_contrast": {
+        "anchor": group["anchor"], "basis": group["basis"], "question": group["question"],
+        "lead_evidence_id": witnesses[lead], "alternative_evidence_id": witnesses.get(alternative),
+        "limiting_evidence_ids": [item["before"] for item in group["limits"]],
+        "test": check,
+        "event_identity_established": False,
     }}

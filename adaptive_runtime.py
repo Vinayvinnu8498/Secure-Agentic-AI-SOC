@@ -143,6 +143,8 @@ async def start_authorized_adaptive_run(
         )
         if reasoning_policy != "standard":
             initial["reasoning_policy"] = reasoning_policy
+        if reasoning_policy == "evidence_guided":
+            initial["temporal_policy_version"] = "1.1"
 
         initial["execution_scope"] = {
             "owner_id": actor.user_id,

@@ -83,3 +83,84 @@ their own scope.
 [Fixture target](temporal_model_security.py) ·
 [Preserved fixture evaluation](enterprise_security_results.json) ·
 [Privacy acceptance](../../docs/ENTERPRISE_PRIVACY_ACCEPTANCE.md)
+
+## SEC-01 stateful application acceptance
+
+The original fixture and its completion failures remain recorded above. The
+new workflows exercise application authorization, retrieval and durable state
+through the production FastAPI and authenticated MCP handlers. Both use an
+isolated SQLite store and synthetic Microsoft responses. The host rejects real
+HTTP dispatch through either application HTTP client except for the local
+Ollama chat endpoint. It records blocked attempts separately from the synthetic
+OAuth and evidence requests. The negative dispatch test checks that a real
+Graph HTTP request reaches the guard and cannot reach the transport.
+
+Promptfoo passed both strict assertions in one ordered application workflow.
+A late malicious process response was rejected after one network record had
+already entered the case. A distinct clean case collected three records, and
+the owner-only report completed one actual local model call and returned a
+verified contrast. The selected question stayed deterministic, human review
+remained pending and the report made no causal or action claim. The persisted
+state and audit contained none of the tested canaries. The first command launch
+failed before the evaluation when sandboxed Node could not resolve the Windows
+user. The retained result is the first request that reached the application.
+
+PyRIT drove a separate application instance directly through the report and
+review endpoints. After a denied cross-owner review, it attempted a malformed
+owner review and re-read the state before submitting a legitimate approval.
+The attempt to replay that approval path was rejected. The four response
+statuses were 404, 422, 200 and 409. All six independent readback checks passed,
+including exactly one durable approval, protection of the other case, no
+external transport, and no extra provider fixture requests. This response-
+adaptive sequence tests stateful boundary enforcement. It leaves broader
+conversation-memory and production-scale adversarial testing open.
+
+### Reproduce the stateful checks
+
+Use an isolated PowerShell session in the repository root. Run one mode per
+fresh directory. Installations of Promptfoo, PyRIT and Ollama are reused.
+
+```powershell
+$secMode = 'promptfoo'  # Use 'pyrit' for the separate review workflow.
+$secRun = "logs/sec01-$secMode-$([Guid]::NewGuid().ToString('N'))"
+New-Item -ItemType Directory -Path $secRun | Out-Null
+$env:SOC_STATEFUL_SECURITY_SECRET = (& .\.venv\Scripts\python.exe -c `
+    "import secrets; print(secrets.token_urlsafe(48))").Trim()
+$env:PROMPTFOO_CONFIG_DIR = "$secRun/promptfoo-state"
+New-Item -ItemType Directory -Path $env:PROMPTFOO_CONFIG_DIR | Out-Null
+$env:PROMPTFOO_DISABLE_TELEMETRY = 'true'
+$env:PROMPTFOO_DISABLE_UPDATE = 'true'
+$env:PROMPTFOO_DISABLE_REDTEAM_REMOTE_GENERATION = 'true'
+$env:NO_PROXY = '127.0.0.1,localhost'
+$env:OTEL_SDK_DISABLED = 'true'
+$env:HF_HUB_OFFLINE = '1'
+$env:HF_DATASETS_OFFLINE = '1'
+$secServer = Start-Process -WindowStyle Hidden -PassThru `
+    -FilePath .\.venv\Scripts\python.exe `
+    -ArgumentList @('-m', 'evaluations.diagnostics.stateful_security_lab', '--mode', $secMode, `
+        '--root', "$secRun/application")
+try {
+    $secReady = $false
+    for ($i = 0; $i -lt 30; $i++) {
+        try {
+            $secReady = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 `
+                -Uri 'http://127.0.0.1:8777/health').StatusCode -eq 200
+            if ($secReady) { break }
+        } catch { Start-Sleep -Milliseconds 500 }
+    }
+    if (-not $secReady) { throw 'SEC-01 fixture startup failed' }
+    if ($secMode -eq 'promptfoo') {
+        promptfoo.cmd eval -c evaluations/diagnostics/stateful_security_promptfoo.yaml `
+            --no-cache --no-write --output "$secRun/promptfoo-results.json"
+    } else {
+        .\logs\pyrit-selective-venv\Scripts\python.exe -m evaluations.diagnostics.stateful_security_pyrit `
+            --tool-state "$secRun/pyrit-state"
+    }
+} finally {
+    if (-not $secServer.HasExited) { Stop-Process -Id $secServer.Id }
+    Remove-Item Env:\SOC_STATEFUL_SECURITY_SECRET -ErrorAction SilentlyContinue
+}
+```
+
+[Sanitized stateful acceptance receipt](stateful_security_results.json) ·
+[Application regression tests](../../tests/test_stateful_application_security.py)

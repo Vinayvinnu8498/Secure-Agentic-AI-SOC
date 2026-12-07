@@ -190,6 +190,9 @@ def compile_adaptive_contract(state, *, investigation_id):
     selective_review = reasoning_policy in {'selective', 'evidence_guided'}
     if selective_review:
         version += '-' + reasoning_policy
+    temporal_version = state.get('temporal_policy_version')
+    if reasoning_policy == 'evidence_guided' and temporal_version:
+        version += '-temporal-' + temporal_version
     time_semantics = {
         'endpoint_alerts': 'alert_creation',
         'privilege_activity': 'directory_audit_activity',
@@ -427,6 +430,7 @@ def compile_adaptive_contract(state, *, investigation_id):
             (record for record, _, _ in records.values()), investigation_id=investigation_id,
             incomplete=(stop == 'policy_rejected' or any(item.truncated or item.outcome.value == 'unavailable'
                                                         for item in observations)),
+            version=temporal_version or '1.0',
         )
     return report, model_input, preferred
 

@@ -379,7 +379,8 @@ async def finalize_node(
             deterministic_only=context.get("deterministic_only", False)
             or state.get("reasoning_policy") in {"selective", "evidence_guided"},
         )
-        synthesis = {"synthesis_report": report, **checkpoint_integrity_update(state, report=report)}
+        seal = await asyncio.to_thread(checkpoint_integrity_update, state, report=report)
+        synthesis = {"synthesis_report": report, **seal}
     except Exception:
         # Retrieval already completed. Fail closed for reporting without
         # erasing evidence or changing the existing termination reason.
@@ -410,6 +411,10 @@ def build_adaptive_graph(*, checkpointer):
 
     if checkpointer is None:
         raise ValueError("Persistent checkpointer required")
+
+    from adaptive_checkpoint_integrity import require_distinct_freshness_database
+
+    require_distinct_freshness_database(checkpointer)
 
     builder = StateGraph(
         AdaptiveGraphState,

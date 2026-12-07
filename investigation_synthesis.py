@@ -68,7 +68,7 @@ def synthesize(state, *, actor, investigation_id, deterministic_only=False):
     return report
 
 
-def validate_report_review(state, *, investigation_id):
+def validate_report_review(state, *, investigation_id, unpublished_review=False):
     report = state.get('synthesis_report')
     decision = state.get('synthesis_review')
     failure = state.get('synthesis_failure')
@@ -81,7 +81,7 @@ def validate_report_review(state, *, investigation_id):
         return
     verify_adaptive_report(state, report, investigation_id=investigation_id)
     _validate_review_record(state, report, decision)
-    verify_checkpoint_integrity(state, report=report, review=decision)
+    verify_checkpoint_integrity(state, report=report, review=decision, unpublished_review=unpublished_review)
 
 
 def _validate_review_record(state, report, decision):

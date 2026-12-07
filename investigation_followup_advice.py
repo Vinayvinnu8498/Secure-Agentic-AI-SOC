@@ -151,6 +151,49 @@ def select_temporal_argument(projection, *, model="llama3.2:1b", telemetry=None)
     return answer
 
 
+def select_temporal_contrast(projection):
+    from investigation_adviser_boundary import validate_contrast_projection
+    from llm_client import _protect_alert_data, privacy_processing
+    from prompt_injection_gate import inspect_prompt_injection
+
+    validate_contrast_projection(projection)
+    serialized = json.dumps(projection, separators=(",", ":"))
+    if len(serialized) > 12000 or inspect_prompt_injection({"events": [{"details": serialized}]})["blocked"]:
+        raise PermissionError("Unsafe temporal contrast metadata")
+    with privacy_processing("adaptive_synthesis") as counts:
+        if _protect_alert_data(projection, counts) != projection:
+            raise PermissionError("Temporal contrast input failed privacy admission")
+    groups = projection["groups"]
+    facts = sorted({item["fact"] for group in groups for item in group["predecessors"]})
+    fields = {
+        "group": [group["group"] for group in groups] + ["abstain"],
+        "lead": facts + ["none"],
+        "alternative": facts + ["independent", "none"],
+    }
+    payload = {
+        "model": "llama3.2:1b", "stream": False,
+        "format": {"type": "object", "properties": {name: {"type": "string", "enum": options}
+                    for name, options in fields.items()}, "required": list(fields), "additionalProperties": False},
+        "messages": [
+            {"role": "system", "content": (
+                "Choose a verification contrast. Use one group label and two different fact labels from that group. "
+                "Prefer a pair whose identity match would resolve ambiguity. If the group has one predecessor, use its "
+                "label as lead and independent as alternative. If unsure, use group abstain and both fields none. "
+                "Return only group, lead, alternative. Do not assert outcomes or choose tools."
+            )},
+            {"role": "user", "content": serialized},
+        ],
+        "options": {"temperature": 0, "num_predict": 64, "num_ctx": 4096, "seed": 42},
+    }
+    if not _VERIFIED_SLOTS.acquire(blocking=False):
+        raise RuntimeError("Verified adviser capacity unavailable")
+    try:
+        answer, _ = _ollama_followup(payload, timeout=30, wall_deadline=monotonic() + 30)
+    finally:
+        _VERIFIED_SLOTS.release()
+    return answer
+
+
 def select_question(observations, options, *, model=None):
     from llm_client import _protect_alert_data, privacy_processing
     from prompt_injection_gate import inspect_prompt_injection

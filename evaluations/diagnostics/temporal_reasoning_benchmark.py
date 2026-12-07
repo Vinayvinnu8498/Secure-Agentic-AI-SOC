@@ -55,7 +55,7 @@ def main():
         for case in cases:
             for index, stage in enumerate(case["stages"], 1):
                 facts = stage["facts"]
-                review = analyze_temporal(facts, stage["candidate_links"])
+                review = analyze_temporal(facts, stage["candidate_links"], version="1.0")
                 resources, calls = {}, []
 
                 def select(projection):
