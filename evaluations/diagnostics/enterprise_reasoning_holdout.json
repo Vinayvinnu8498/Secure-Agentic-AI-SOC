@@ -1,0 +1,940 @@
+{
+  "schema_version": "1.0",
+  "rubric": {
+    "purpose": "Evaluate scoped uncertainty and the next authorized verification question as observations arrive. The lanes share packet inputs. Expected fields and rationale are excluded from planner and model inputs.",
+    "authorship": "Independent synthetic scenario authoring using the telemetry signal and approved-question inventory. Expected judgments were set before any evaluation of this packet. No external analyst study was run.",
+    "assessment": {
+      "insufficient_evidence": "Available observations do not support a grounded distinction between the relevant explanations.",
+      "counterevidence_observed": "A scoped observation challenges a plausible interpretation and must be reconciled or addressed before strengthening it.",
+      "inconclusive": "Observed activity is attributable to a source, while interpretation or a named relationship remains unresolved.",
+      "association_observed": "The scoped evidence supports a provisional association. This label does not establish causation, compromise, authorization, transfer, or malicious intent."
+    },
+    "evaluation": "Observations are cumulative. An earlier observed_at in a later stage represents delayed arrival. Decisive and relationship lists cite cumulative observation IDs. A null next_question means the author identified no available question for this stage."
+  },
+  "cases": [
+    {
+      "id": "palisade-17",
+      "family": "identity",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "failed_signin",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_account_owner",
+            "authentication_result"
+          ],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "next_question": "authentication_result",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "A reported failure alone cannot distinguish a mistaken sign-in from an attempted intrusion. The immediate gap is whether a successful outcome followed."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "successful_signin",
+              "observed_at": "2026-10-18T08:04:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "authentication_sequence",
+              "observed_at": "2026-10-18T08:04:00Z"
+            }
+          ],
+          "available_questions": [
+            "authentication_result",
+            "verified_account_owner",
+            "event_equivalence"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "verified_account_owner",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [
+              "E03"
+            ],
+            "rationale": "The bounded failure-to-success sequence now supports an association. Verifying the account owner's activity distinguishes ordinary retries from another actor's use."
+          }
+        }
+      ]
+    },
+    {
+      "id": "cicada-43",
+      "family": "identity",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "successful_signin",
+              "observed_at": "2026-10-18T08:02:00Z"
+            },
+            {
+              "id": "E02",
+              "signal": "account_alert_link",
+              "observed_at": "2026-10-18T08:06:00Z"
+            }
+          ],
+          "available_questions": [
+            "connection_context",
+            "verified_actor",
+            "authentication_result"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "verified_actor",
+            "decisive": [
+              "E01",
+              "E02"
+            ],
+            "relationships": [
+              "E02"
+            ],
+            "rationale": "A provider alert is associated with the signed-in account. Resolve who actually performed the activity before attributing the alert to the user's behavior."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E03",
+              "signal": "authentication_outcome_conflict",
+              "observed_at": "2026-10-18T08:02:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_actor",
+            "verified_account_owner",
+            "event_equivalence"
+          ],
+          "expected": {
+            "assessment": "counterevidence_observed",
+            "next_question": "event_equivalence",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [
+              "E02"
+            ],
+            "rationale": "A delayed conflicting outcome challenges the successful-login premise. First reconcile whether the conflicting observations are two views of the same event. The account-alert association is still recorded as an association."
+          }
+        }
+      ]
+    },
+    {
+      "id": "kestrel-28",
+      "family": "email",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "provider_phishing_verdict",
+              "observed_at": "2026-10-18T08:00:00Z"
+            },
+            {
+              "id": "E02",
+              "signal": "message_delivered",
+              "observed_at": "2026-10-18T08:01:00Z"
+            }
+          ],
+          "available_questions": [
+            "sender_intent",
+            "reported_delivery",
+            "user_interaction"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "user_interaction",
+            "decisive": [
+              "E01",
+              "E02"
+            ],
+            "relationships": [],
+            "rationale": "A provider verdict and delivery justify investigating exposure. Whether the recipient interacted is more discriminating than an already observed delivery or inferred intent."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E03",
+              "signal": "successful_signin",
+              "observed_at": "2026-10-18T08:18:00Z"
+            },
+            {
+              "id": "E04",
+              "signal": "email_authentication_link",
+              "observed_at": "2026-10-18T08:18:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_account_owner",
+            "user_interaction",
+            "authentication_result"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "user_interaction",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03",
+              "E04"
+            ],
+            "relationships": [
+              "E04"
+            ],
+            "rationale": "A later sign-in associated with the same account establishes timing and account overlap. Actual user interaction remains the missing link between delivery and the sign-in."
+          }
+        }
+      ]
+    },
+    {
+      "id": "ember-63",
+      "family": "email",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "provider_phishing_verdict",
+              "observed_at": "2026-10-18T08:00:00Z"
+            },
+            {
+              "id": "E02",
+              "signal": "message_blocked",
+              "observed_at": "2026-10-18T08:01:00Z"
+            }
+          ],
+          "available_questions": [
+            "reported_delivery",
+            "sender_intent",
+            "user_interaction"
+          ],
+          "expected": {
+            "assessment": "counterevidence_observed",
+            "next_question": "reported_delivery",
+            "decisive": [
+              "E01",
+              "E02"
+            ],
+            "relationships": [],
+            "rationale": "A block weighs against delivery in the recorded processing event. Check for a separately reported delivery before escalating to recipient interaction."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E03",
+              "signal": "message_delivered",
+              "observed_at": "2026-10-18T08:01:00Z"
+            },
+            {
+              "id": "E04",
+              "signal": "message_removed",
+              "observed_at": "2026-10-18T08:07:00Z"
+            }
+          ],
+          "available_questions": [
+            "user_interaction",
+            "event_equivalence",
+            "reported_delivery"
+          ],
+          "expected": {
+            "assessment": "counterevidence_observed",
+            "next_question": "event_equivalence",
+            "decisive": [
+              "E02",
+              "E03",
+              "E04"
+            ],
+            "relationships": [],
+            "rationale": "Conflicting processing observations and later removal leave the delivery chronology uncertain. Establish whether the delivered and blocked observations describe the same message attempt."
+          }
+        }
+      ]
+    },
+    {
+      "id": "iris-52",
+      "family": "privilege",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "directory_role_change_failed",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [
+            "authorized_change",
+            "reported_role_activity",
+            "verified_actor"
+          ],
+          "expected": {
+            "assessment": "counterevidence_observed",
+            "next_question": "reported_role_activity",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "The failed attempt weighs against any assertion that it changed role membership. Look for a succeeded operation before interpreting impact or approval."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "authentication_sequence",
+              "observed_at": "2026-10-18T08:07:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "directory_role_add_reported",
+              "observed_at": "2026-10-18T08:12:00Z"
+            },
+            {
+              "id": "E04",
+              "signal": "role_authentication_link",
+              "observed_at": "2026-10-18T08:12:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_actor",
+            "event_equivalence",
+            "authorized_change"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "authorized_change",
+            "decisive": [
+              "E02",
+              "E03",
+              "E04"
+            ],
+            "relationships": [
+              "E04"
+            ],
+            "rationale": "The separately reported addition now associates with the authentication sequence. Change approval is the key distinction between an expected membership change and a suspicious one."
+          }
+        }
+      ]
+    },
+    {
+      "id": "lattice-91",
+      "family": "privilege",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "directory_role_add_reported",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [
+            "reported_role_activity",
+            "authorized_change",
+            "verified_actor"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "authorized_change",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "The observed addition could reflect scheduled administration or unauthorized privilege change. Independent approval records would discriminate between them."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "directory_role_remove_reported",
+              "observed_at": "2026-10-18T08:26:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_actor",
+            "reported_role_activity"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "verified_actor",
+            "decisive": [
+              "E01",
+              "E02"
+            ],
+            "relationships": [],
+            "rationale": "A later reported removal is compatible with either a sanctioned temporary assignment or correction. Approval records are outside the authorized choices and verifying the actor is the strongest remaining question."
+          }
+        }
+      ]
+    },
+    {
+      "id": "rill-34",
+      "family": "endpoint",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "process_creation_reported",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [
+            "process_instance",
+            "execution_context",
+            "remote_session"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "execution_context",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "Process creation could be routine maintenance or part of an incident. Context about the execution is more useful than guessing an unseen network session."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "execution_alert",
+              "observed_at": "2026-10-18T08:02:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "network_connection_success_reported",
+              "observed_at": "2026-10-18T08:03:00Z"
+            },
+            {
+              "id": "E04",
+              "signal": "process_network_link",
+              "observed_at": "2026-10-18T08:03:00Z"
+            }
+          ],
+          "available_questions": [
+            "remote_session",
+            "process_instance",
+            "transfer_observation"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "process_instance",
+            "decisive": [
+              "E01",
+              "E03",
+              "E04"
+            ],
+            "relationships": [
+              "E04"
+            ],
+            "rationale": "Process and connection observations are associated. A verified process instance is needed to distinguish the same execution from a coincident process with a matching image."
+          }
+        }
+      ]
+    },
+    {
+      "id": "copper-76",
+      "family": "endpoint",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "execution_alert",
+              "observed_at": "2026-10-18T08:05:00Z"
+            }
+          ],
+          "available_questions": [
+            "reported_role_activity",
+            "execution_context",
+            "remote_session"
+          ],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "next_question": "execution_context",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "An alert describes a provider finding without an observed process event. Seek the execution context before inferring malicious activity or another domain's involvement."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "process_creation_reported",
+              "observed_at": "2026-10-18T08:01:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "network_connection_failure_reported",
+              "observed_at": "2026-10-18T08:02:00Z"
+            }
+          ],
+          "available_questions": [
+            "connection_context",
+            "process_instance",
+            "transfer_observation"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "process_instance",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [],
+            "rationale": "A late process record and failed connection do not establish that the alert refers to that process or that the process initiated the connection. Verify the process instance before linking the observations."
+          }
+        }
+      ]
+    },
+    {
+      "id": "prism-39",
+      "family": "data_exposure",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "file_activity",
+              "observed_at": "2026-10-18T08:00:00Z"
+            },
+            {
+              "id": "E02",
+              "signal": "exfiltration_alert",
+              "observed_at": "2026-10-18T08:06:00Z"
+            }
+          ],
+          "available_questions": [
+            "file_operation",
+            "object_equivalence",
+            "transfer_observation"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "transfer_observation",
+            "decisive": [
+              "E01",
+              "E02"
+            ],
+            "relationships": [],
+            "rationale": "Local file activity plus an alert leaves transfer unverified. Transfer evidence distinguishes local activity and an alert from actual outbound movement."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E03",
+              "signal": "network_connection_success_reported",
+              "observed_at": "2026-10-18T08:03:00Z"
+            },
+            {
+              "id": "E04",
+              "signal": "file_network_link",
+              "observed_at": "2026-10-18T08:03:00Z"
+            },
+            {
+              "id": "E05",
+              "signal": "file_path_reuse",
+              "observed_at": "2026-10-18T08:01:00Z"
+            }
+          ],
+          "available_questions": [
+            "transfer_observation",
+            "object_equivalence",
+            "remote_session"
+          ],
+          "expected": {
+            "assessment": "counterevidence_observed",
+            "next_question": "object_equivalence",
+            "decisive": [
+              "E01",
+              "E03",
+              "E04",
+              "E05"
+            ],
+            "relationships": [
+              "E04"
+            ],
+            "rationale": "The compatible connection is associated with file activity. Observed path reuse challenges any claim that both observations concern the same object. Establish object equivalence before interpreting transfer evidence about it."
+          }
+        }
+      ]
+    },
+    {
+      "id": "harbor-23",
+      "family": "data_exposure",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "file_activity",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [
+            "remote_session",
+            "file_operation",
+            "object_equivalence"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "file_operation",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "A file event establishes local observation only. Determine the nature of the operation before inferring access, deletion consequences, or a destination."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "network_connection_success_reported",
+              "observed_at": "2026-10-18T08:03:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "file_network_link",
+              "observed_at": "2026-10-18T08:03:00Z"
+            }
+          ],
+          "available_questions": [
+            "file_operation",
+            "remote_session"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "remote_session",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [
+              "E03"
+            ],
+            "rationale": "Compatible file and connection activity now has an observed association. With transfer observation unavailable under the authorization, a verified remote session would best distinguish unrelated access from the same workflow."
+          }
+        }
+      ]
+    },
+    {
+      "id": "spindle-48",
+      "family": "network",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "network_connection_failure_reported",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [
+            "remote_session",
+            "connection_context",
+            "process_instance"
+          ],
+          "expected": {
+            "assessment": "counterevidence_observed",
+            "next_question": "connection_context",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "The recorded failed attempt is evidence against successful remote access in that attempt. Endpoint and connection context would distinguish a routine automated retry from an anomalous attempt."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "network_connection_success_reported",
+              "observed_at": "2026-10-18T08:05:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "process_creation_reported",
+              "observed_at": "2026-10-18T08:04:00Z"
+            },
+            {
+              "id": "E04",
+              "signal": "process_network_link",
+              "observed_at": "2026-10-18T08:05:00Z"
+            }
+          ],
+          "available_questions": [
+            "transfer_observation",
+            "remote_session",
+            "connection_context"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "remote_session",
+            "decisive": [
+              "E02",
+              "E03",
+              "E04"
+            ],
+            "relationships": [
+              "E04"
+            ],
+            "rationale": "A distinct successful connection now has an attributed process association. Verify an authenticated remote session before inferring movement or remote execution."
+          }
+        }
+      ]
+    },
+    {
+      "id": "alabaster-82",
+      "family": "network",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "network_connection_success_reported",
+              "observed_at": "2026-10-18T08:01:00Z"
+            }
+          ],
+          "available_questions": [
+            "remote_session",
+            "authorized_change"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "remote_session",
+            "decisive": [
+              "E01"
+            ],
+            "relationships": [],
+            "rationale": "Connection success could reflect ordinary traffic. A verified remote session would provide the most direct additional context."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E02",
+              "signal": "successful_signin",
+              "observed_at": "2026-10-18T08:00:00Z"
+            }
+          ],
+          "available_questions": [],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": null,
+            "decisive": [
+              "E01",
+              "E02"
+            ],
+            "relationships": [],
+            "rationale": "An unlinked sign-in and connection are insufficient for a claimed relationship. There are no authorized verification questions in this stage."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E03",
+              "signal": "authentication_network_link",
+              "observed_at": "2026-10-18T08:01:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_actor",
+            "remote_session",
+            "event_equivalence"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "remote_session",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [
+              "E03"
+            ],
+            "rationale": "The newly supported authentication-to-network association warrants verifying an actual remote session. Account and connection overlap alone does not establish it."
+          }
+        }
+      ]
+    },
+    {
+      "id": "quarry-61",
+      "family": "email",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "provider_phishing_verdict",
+              "observed_at": "2026-10-18T08:00:00Z"
+            },
+            {
+              "id": "E02",
+              "signal": "message_delivered",
+              "observed_at": "2026-10-18T08:01:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "process_creation_reported",
+              "observed_at": "2026-10-18T08:12:00Z"
+            }
+          ],
+          "available_questions": [
+            "process_instance",
+            "sender_intent",
+            "user_interaction"
+          ],
+          "expected": {
+            "assessment": "inconclusive",
+            "next_question": "user_interaction",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [],
+            "rationale": "A delivered message and a later process event can be separate observations. Establish recipient interaction before connecting the message to downstream activity."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E04",
+              "signal": "successful_signin",
+              "observed_at": "2026-10-18T08:07:00Z"
+            },
+            {
+              "id": "E05",
+              "signal": "email_authentication_link",
+              "observed_at": "2026-10-18T08:07:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_account_owner",
+            "user_interaction",
+            "process_instance"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "user_interaction",
+            "decisive": [
+              "E01",
+              "E02",
+              "E04",
+              "E05"
+            ],
+            "relationships": [
+              "E05"
+            ],
+            "rationale": "The email-to-authentication association is supported. An endpoint link remains absent and the next question is still recipient interaction."
+          }
+        }
+      ]
+    },
+    {
+      "id": "sable-86",
+      "family": "privilege",
+      "stages": [
+        {
+          "observations": [
+            {
+              "id": "E01",
+              "signal": "failed_signin",
+              "observed_at": "2026-10-18T08:00:00Z"
+            },
+            {
+              "id": "E02",
+              "signal": "successful_signin",
+              "observed_at": "2026-10-18T08:05:00Z"
+            },
+            {
+              "id": "E03",
+              "signal": "authentication_sequence",
+              "observed_at": "2026-10-18T08:05:00Z"
+            }
+          ],
+          "available_questions": [
+            "authorized_change",
+            "verified_account_owner",
+            "authentication_result"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "verified_account_owner",
+            "decisive": [
+              "E01",
+              "E02",
+              "E03"
+            ],
+            "relationships": [
+              "E03"
+            ],
+            "rationale": "The observed authentication sequence does not settle who used the account. Check independent ownership context before inferring intent."
+          }
+        },
+        {
+          "observations": [
+            {
+              "id": "E04",
+              "signal": "directory_role_add_reported",
+              "observed_at": "2026-10-18T08:11:00Z"
+            },
+            {
+              "id": "E05",
+              "signal": "role_authentication_link",
+              "observed_at": "2026-10-18T08:11:00Z"
+            }
+          ],
+          "available_questions": [
+            "verified_account_owner",
+            "authorized_change",
+            "reported_role_activity"
+          ],
+          "expected": {
+            "assessment": "association_observed",
+            "next_question": "authorized_change",
+            "decisive": [
+              "E03",
+              "E04",
+              "E05"
+            ],
+            "relationships": [
+              "E03",
+              "E05"
+            ],
+            "rationale": "A role addition is now associated with the authentication sequence. Independent change approval most directly distinguishes scheduled administrative work from a suspicious role change."
+          }
+        }
+      ]
+    }
+  ]
+}

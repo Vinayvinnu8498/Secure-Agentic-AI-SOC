@@ -11,7 +11,8 @@ from urllib.error import URLError
 from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Response
-from fastapi.responses import FileResponse
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import get_authenticated_reviewer
@@ -20,8 +21,8 @@ from audit_log import write_audit_event
 from llm_client import analyze_alert_with_ollama
 from llm_client import (answer_approved_report_with_ollama, privacy_audit_context,
                         privacy_processing, _protect_counted)
-from privacy_protection import PrivacyProtectionError
-from ingress_privacy import prepare_alert_for_checkpoint
+from privacy_protection import PrivacyProtectionError, UNTRUSTED_TEXT_POLICY_VERSION
+from ingress_privacy import prepare_alert_for_checkpoint, validation_error_summary
 from review_service import (
     AUTHORIZED_REVIEWER_ROLES,
     ReviewerContext,
@@ -50,6 +51,16 @@ app = FastAPI(
     description="AI Security Engineering and SOC Automation Lab",
     version="0.1.0",
 )
+
+
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(_request, error):
+    return JSONResponse(
+        {"detail": validation_error_summary(error.errors())},
+        status_code=422,
+        headers={"Cache-Control": "no-store"},
+    )
+
 
 DASHBOARD_FILE = Path(__file__).resolve().parent / "dashboard.html"
 
@@ -382,9 +393,11 @@ def investigate_with_agent(
     try:
         with privacy_audit_context(alert_id=alert.alert_id, thread_id=thread_id,
                                    actor_id=investigator.user_id):
-            with privacy_processing("alert_ingress") as counts:
+            with privacy_processing("alert_ingress", policy_version=UNTRUSTED_TEXT_POLICY_VERSION) as counts:
                 safe_alert, ingress_check = prepare_alert_for_checkpoint(
-                    alert.model_dump(), lambda text: _protect_counted(text, counts)
+                    alert.model_dump(), lambda text: _protect_counted(
+                        text, counts, policy_version=UNTRUSTED_TEXT_POLICY_VERSION,
+                    )
                 )
     except (PrivacyProtectionError, ValueError):
         raise HTTPException(status_code=503, detail="Alert privacy preparation unavailable") from None
@@ -1469,7 +1482,7 @@ async def acquire_microsoft_investigation_evidence(
 
 class AdaptiveInvestigationRequest(AcquisitionBaseModel):
     model_config = AcquisitionConfigDict(extra="forbid")
-    reasoning_policy: AcquisitionLiteral["standard", "selective"] = "standard"
+    reasoning_policy: AcquisitionLiteral["standard", "selective", "evidence_guided"] = "standard"
 
     incident_family: AcquisitionLiteral[
         "identity",
@@ -1645,7 +1658,7 @@ async def execute_adaptive_investigation(
             ),
             start=start,
             end=end,
-            **({"reasoning_policy": "selective"} if request.reasoning_policy == "selective" else {}),
+            **({"reasoning_policy": request.reasoning_policy} if request.reasoning_policy != "standard" else {}),
         )
 
         return result
@@ -1695,6 +1708,7 @@ class AdaptiveReportReviewRequest(BaseModel):
 def _adaptive_report_access(thread_id, investigator, response, request=None):
     from adaptive_runtime import require_authorized_owner
     from adaptive_graph import build_adaptive_graph
+    from adaptive_checkpoint_integrity import checkpoint_integrity_update
     from persistent_state import create_checkpointer, state_database_path
     from investigation_synthesis import report_view, new_review, audit
 
@@ -1740,7 +1754,8 @@ def _adaptive_report_access(thread_id, investigator, response, request=None):
         # Record an auditable intent before checkpoint mutation. The audit log
         # and checkpoint are separate local stores, not an atomic transaction.
         audit('adaptive_report_review_requested', 'pending', actor=investigator, investigation_id=thread_id)
-        graph.update_state(snapshot.config, {'synthesis_review': decision}, as_node='finalize')
+        graph.update_state(snapshot.config, {'synthesis_review': decision,
+            **checkpoint_integrity_update(state, report=state['synthesis_report'], review=decision)}, as_node='finalize')
         persisted = graph.get_state(config)
         if persisted.next or persisted.values.get('synthesis_review') != decision:
             raise RuntimeError('Report review persistence failed')
@@ -1763,12 +1778,20 @@ def _adaptive_report_access(thread_id, investigator, response, request=None):
 @app.get('/alerts/agent/investigations/{thread_id}/adaptive/report')
 def get_adaptive_report(thread_id: str, response: Response,
         investigator: ReviewerContext = Depends(require_investigator),
-        include_followup_advice: bool = False):
+        include_followup_advice: bool = False, include_temporal_advice: bool = False):
     view = _adaptive_report_access(thread_id, investigator, response)
     if include_followup_advice and view["analysis_status"] == "unverified":
         from investigation_followup_advice import advise_from_report
 
         view["followup_advice"] = advise_from_report(view, actor_id=investigator.user_id)
+    if include_temporal_advice and view["analysis_status"] == "unverified" and "temporal_review" in view["report"]:
+        from investigation_followup_advice import select_temporal_argument
+        from investigation_temporal_reasoning import semantic_argument
+        from llm_client import privacy_audit_context
+
+        with privacy_audit_context(thread_id=thread_id, actor_id=investigator.user_id):
+            argument = semantic_argument(view["report"]["temporal_review"], select_temporal_argument)
+        view["temporal_advice"] = {**argument, "report_sha256": view["report_sha256"]}
     return view
 
 

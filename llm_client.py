@@ -4,7 +4,9 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from urllib.request import Request, urlopen
 
-from privacy_protection import protect_text, PrivacyProtectionError, POLICY_VERSION
+from privacy_protection import (
+    protect_text, PrivacyProtectionError, POLICY_VERSION, UNTRUSTED_TEXT_POLICY_VERSION,
+)
 import audit_log
 from standard_triage import (
     StandardTriageError, build_triage_request, render_triage_report,
@@ -29,7 +31,7 @@ class EvidencePrivacyDenied(PrivacyProtectionError):
 
 
 @contextmanager
-def privacy_processing(workflow):
+def privacy_processing(workflow, *, policy_version=POLICY_VERSION):
     """Audit one preparation attempt, before any model transport."""
     counts = Counter()
     outcome = "success"
@@ -48,7 +50,7 @@ def privacy_processing(workflow):
                 "privacy_protection_applied", outcome,
                 alert_id=alert_id, thread_id=thread_id, actor_id=actor_id,
                 privacy_metadata={
-                    "workflow": workflow, "policy_version": POLICY_VERSION,
+                    "workflow": workflow, "policy_version": policy_version,
                     "redaction_count": sum(counts.values()),
                     "entity_counts": dict(counts),
                 },
@@ -57,8 +59,9 @@ def privacy_processing(workflow):
             raise PrivacyProtectionError("Privacy audit unavailable") from None
 
 
-def _protect_counted(text, counts):
-    result = protect_text(text)
+def _protect_counted(text, counts, *, policy_version=POLICY_VERSION):
+    result = (protect_text(text) if policy_version == POLICY_VERSION else
+              protect_text(text, policy_version=policy_version))
     if counts is not None:
         counts.update(dict(result.entity_counts))
     return result.text
@@ -891,9 +894,9 @@ def answer_current_report_with_ollama(case, focus, question):
     from evidence_policy import eligible_mitre_techniques
     if not isinstance(question, str) or not 1 <= len(question.strip()) <= 300:
         raise ValueError('Invalid Copilot question')
-    with privacy_processing('soc_copilot') as counts:
+    with privacy_processing('soc_copilot', policy_version=UNTRUSTED_TEXT_POLICY_VERSION) as counts:
         safe_case = prepare_private_evidence_case(case, counts)
-        safe_question = _protect_counted(question.strip(), counts)
+        safe_question = _protect_counted(question.strip(), counts, policy_version=UNTRUSTED_TEXT_POLICY_VERSION)
         contract = compile_claim_contract(safe_case, eligible_mitre_techniques(safe_case))
         # The answer is assembled from the same protected evidence, not model text.
         refuse = explicit_override(question) or explicit_override(safe_question) or bool(counts)

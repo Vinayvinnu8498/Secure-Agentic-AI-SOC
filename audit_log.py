@@ -4,6 +4,7 @@ from pathlib import Path
 from threading import Lock
 import re
 
+from audit_integrity import AuditIntegrityError, AuditIntegritySettings, append_integrity_event
 
 # --------------------------------------------------
 # Audit Log Storage
@@ -242,6 +243,13 @@ def write_audit_event(
     elif microsoft_metadata is not None:
         raise ValueError("Unexpected Microsoft audit metadata")
 
+    integrity = AuditIntegritySettings.from_environment()
+    if integrity is not None:
+        if integrity.path == AUDIT_LOG_PATH.resolve():
+            raise AuditIntegrityError("Audit integrity requires a separate storage path")
+        append_integrity_event(integrity, event)
+        return event
+
     # Ensure audit directory exists.
     AUDIT_LOG_PATH.parent.mkdir(
         parents=True,
@@ -279,6 +287,7 @@ _PRIVACY_ENTITIES = frozenset({
     "SOC_JWT", "SOC_BEARER_TOKEN", "SOC_CREDENTIAL",
     "SENSITIVE_FIELD",
 })
+_UNTRUSTED_TEXT_WORKFLOWS = frozenset({"alert_ingress", "soc_copilot"})
 
 
 def _validate_privacy_metadata(metadata, outcome):
@@ -293,14 +302,17 @@ def _validate_privacy_metadata(metadata, outcome):
     counts = metadata["entity_counts"]
     if (
         type(workflow) is not str or workflow not in _PRIVACY_WORKFLOWS
-        or version != "soc-privacy-v1"
+        or (version != "soc-privacy-v1" and (
+            version != "soc-privacy-v2" or workflow not in _UNTRUSTED_TEXT_WORKFLOWS
+        ))
         or outcome not in {"success", "denied", "failed"}
         or type(total) is not int or not 0 <= total <= 100000
         or type(counts) is not dict
     ):
         raise ValueError("Invalid privacy audit metadata")
+    entities = _PRIVACY_ENTITIES | {"IP_ADDRESS"} if version == "soc-privacy-v2" else _PRIVACY_ENTITIES
     if any(
-        type(key) is not str or key not in _PRIVACY_ENTITIES
+        type(key) is not str or key not in entities
         or type(count) is not int or not 1 <= count <= 100000
         for key, count in counts.items()
     ) or sum(counts.values()) != total:

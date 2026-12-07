@@ -14,6 +14,7 @@ from presidio_anonymizer.entities import OperatorConfig
 
 
 POLICY_VERSION = "soc-privacy-v1"
+UNTRUSTED_TEXT_POLICY_VERSION = "soc-privacy-v2"
 
 # Entity-specific minimum confidence thresholds.
 ENTITY_THRESHOLDS = {
@@ -26,7 +27,14 @@ ENTITY_THRESHOLDS = {
     "SOC_CREDENTIAL": 1.0,
 }
 
-PROTECTED_ENTITIES = tuple(ENTITY_THRESHOLDS)
+_POLICY_THRESHOLDS = {
+    POLICY_VERSION: ENTITY_THRESHOLDS,
+    UNTRUSTED_TEXT_POLICY_VERSION: {
+        **ENTITY_THRESHOLDS,
+        "IP_ADDRESS": 0.6,
+        "SOC_RESERVED_DOMAIN_EMAIL": 1.0,
+    },
+}
 
 _ENGINE_LOCK = Lock()
 
@@ -39,6 +47,7 @@ class PrivacyProtectionError(ValueError):
 class PrivacyResult:
     text: str
     entity_counts: tuple[tuple[str, int], ...]
+    policy_version: str = POLICY_VERSION
 
     @property
     def redaction_count(self) -> int:
@@ -48,7 +57,7 @@ class PrivacyResult:
         """Return metadata without exposing sensitive values."""
 
         return {
-            "policy_version": POLICY_VERSION,
+            "policy_version": self.policy_version,
             "redaction_count": self.redaction_count,
             "entity_counts": dict(self.entity_counts),
         }
@@ -89,6 +98,15 @@ def _create_engines():
             r"""client[_ -]?secret|access[_ -]?token|"""
             r"""refresh[_ -]?token)\b["']?\s*[:=]\s*"""
             r"""(?:"[^"\r\n]+"|'[^'\r\n]+'|[^\s,;}\]]+)"""
+        ),
+        # Presidio's public-suffix recognizer does not cover these address
+        # forms. Untrusted free text can still contain private user aliases.
+        "SOC_RESERVED_DOMAIN_EMAIL": (
+            r"(?<![\w.!#$%&'*+/=?^`{|}~\-])"
+            r"[\w!#$%&'*+/=?^`{|}~\-](?:[\w.!#$%&'*+/=?^`{|}~\-]{0,62}"
+            r"[\w!#$%&'*+/=?^`{|}~\-])?"
+            r"@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){1,8}"
+            r"(?:test|example|invalid|localhost)(?![\w-]|\.[\w])"
         ),
     }
 
@@ -142,36 +160,39 @@ def _create_engines():
     return analyzer, AnonymizerEngine()
 
 
-def protect_text(text: str) -> PrivacyResult:
+def protect_text(text: str, *, policy_version: str = POLICY_VERSION) -> PrivacyResult:
     """Sanitize model-facing text without modifying source evidence."""
 
-    if not isinstance(text, str):
+    if (not isinstance(text, str) or type(policy_version) is not str
+            or policy_version not in _POLICY_THRESHOLDS):
         raise PrivacyProtectionError("Invalid privacy input")
 
     if not text:
         return PrivacyResult(
             text="",
             entity_counts=(),
+            policy_version=policy_version,
         )
 
     try:
         with _ENGINE_LOCK:
             analyzer, anonymizer = _create_engines()
+            thresholds = _POLICY_THRESHOLDS[policy_version]
 
             # Collect candidates using the lowest threshold.
             candidates = analyzer.analyze(
                 text=text,
                 language="en",
-                entities=list(PROTECTED_ENTITIES),
-                score_threshold=min(ENTITY_THRESHOLDS.values()),
+                entities=list(thresholds),
+                score_threshold=min(thresholds.values()),
             )
 
             # Apply confidence thresholds independently.
             findings = [
                 item
                 for item in candidates
-                if item.entity_type in ENTITY_THRESHOLDS
-                and item.score >= ENTITY_THRESHOLDS[item.entity_type]
+                if item.entity_type in thresholds
+                and item.score >= thresholds[item.entity_type]
             ]
 
             # Preserve text when no sensitive information is detected.
@@ -179,6 +200,7 @@ def protect_text(text: str) -> PrivacyResult:
                 return PrivacyResult(
                     text=text,
                     entity_counts=(),
+                    policy_version=policy_version,
                 )
 
             # Remove detected sensitive information.
@@ -195,12 +217,14 @@ def protect_text(text: str) -> PrivacyResult:
 
             # Record entity types and counts only.
             counts = Counter(
-                item.entity_type for item in sanitized.items
+                "EMAIL_ADDRESS" if item.entity_type == "SOC_RESERVED_DOMAIN_EMAIL" else item.entity_type
+                for item in sanitized.items
             )
 
             return PrivacyResult(
                 text=sanitized.text,
                 entity_counts=tuple(sorted(counts.items())),
+                policy_version=policy_version,
             )
 
     except Exception:

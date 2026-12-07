@@ -186,9 +186,10 @@ def compile_adaptive_contract(state, *, investigation_id):
         version = '1.5'
     if network_scope:
         version = '1.6'
-    selective_review = state.get('reasoning_policy') == 'selective'
+    reasoning_policy = state.get('reasoning_policy')
+    selective_review = reasoning_policy in {'selective', 'evidence_guided'}
     if selective_review:
-        version += '-selective'
+        version += '-' + reasoning_policy
     time_semantics = {
         'endpoint_alerts': 'alert_creation',
         'privilege_activity': 'directory_audit_activity',
@@ -415,6 +416,18 @@ def compile_adaptive_contract(state, *, investigation_id):
         from investigation_hypothesis_review import build_hypothesis_review
 
         report['hypothesis_review'] = build_hypothesis_review(report, records)
+    if reasoning_policy == 'evidence_guided':
+        from investigation_reasoning_evidence import reasoning_history
+        from investigation_temporal_evidence import temporal_review
+
+        history = reasoning_history(state, investigation_id=investigation_id)
+        report['reasoning_timeline'] = history
+        report['reasoning_reviews'] = history[-1]['reviews'] if history else []
+        report['temporal_review'] = temporal_review(
+            (record for record, _, _ in records.values()), investigation_id=investigation_id,
+            incomplete=(stop == 'policy_rejected' or any(item.truncated or item.outcome.value == 'unavailable'
+                                                        for item in observations)),
+        )
     return report, model_input, preferred
 
 

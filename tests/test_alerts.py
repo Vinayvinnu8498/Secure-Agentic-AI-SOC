@@ -65,10 +65,22 @@ def test_unexpected_field_rejected():
     errors = response.json()["detail"]
 
     assert any(
-        error["loc"] == ["body", "admin_override"]
+        error["loc"] == ["body"]
         and error["type"] == "extra_forbidden"
         for error in errors
     )
+
+
+def test_rejected_body_does_not_echo_sensitive_fields_or_values():
+    canaries = ("unknown-canary@soc.example.test", "198.51.100.71", "VALIDATION_FIXTURE_SECRET")
+    response = client.post("/alerts/validate", json={
+        "alert_id": "SOC-PRIVACY", "source": "identity-sim", "severity": "high",
+        "description": f"{canaries[1]} " + ("x" * 500), canaries[0]: canaries[2],
+    })
+    assert response.status_code == 422
+    assert response.headers["Cache-Control"] == "no-store"
+    assert all(value not in response.text for value in canaries)
+    assert {item["type"] for item in response.json()["detail"]} == {"string_too_long", "extra_forbidden"}
 
 
 # TEST 4: High-severity SOC triage

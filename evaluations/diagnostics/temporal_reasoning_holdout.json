@@ -1,0 +1,716 @@
+{
+  "cases": [
+    {
+      "id": "mica-triage",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 60
+            }
+          ],
+          "candidate_links": [],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 60
+            },
+            {
+              "id": "f02",
+              "kind": "alert",
+              "outcome": "observed",
+              "offset_seconds": 460
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_auth_alert"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 60
+            },
+            {
+              "id": "f02",
+              "kind": "alert",
+              "outcome": "observed",
+              "offset_seconds": 460
+            },
+            {
+              "id": "f03",
+              "kind": "privilege",
+              "outcome": "failure",
+              "offset_seconds": 470
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_auth_alert"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bentgrass-role",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 0
+            },
+            {
+              "id": "f02",
+              "kind": "privilege",
+              "outcome": "success",
+              "offset_seconds": 1801
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_auth_privilege"
+            }
+          ],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 0
+            },
+            {
+              "id": "f02",
+              "kind": "privilege",
+              "outcome": "success",
+              "offset_seconds": 1801
+            },
+            {
+              "id": "f03",
+              "kind": "privilege",
+              "outcome": "failure",
+              "offset_seconds": 1800
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_auth_privilege"
+            },
+            {
+              "before": "f01",
+              "after": "f03",
+              "basis": "account_auth_privilege"
+            }
+          ],
+          "expected": {
+            "assessment": "contrary_outcome_observed",
+            "priority_anchor": "f03"
+          }
+        }
+      ]
+    },
+    {
+      "id": "nickel-delivery",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "email",
+              "outcome": "blocked",
+              "offset_seconds": 230
+            }
+          ],
+          "candidate_links": [],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "email",
+              "outcome": "blocked",
+              "offset_seconds": 230
+            },
+            {
+              "id": "f02",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 550
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_email_auth"
+            }
+          ],
+          "expected": {
+            "assessment": "contrary_outcome_observed",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lapis-spawn",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "process",
+              "outcome": "observed",
+              "offset_seconds": 500
+            },
+            {
+              "id": "f02",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 1101
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "device_image"
+            }
+          ],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "process",
+              "outcome": "observed",
+              "offset_seconds": 500
+            },
+            {
+              "id": "f02",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 1101
+            },
+            {
+              "id": "f03",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 1100
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "device_image"
+            },
+            {
+              "before": "f01",
+              "after": "f03",
+              "basis": "device_image"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f03"
+          }
+        }
+      ]
+    },
+    {
+      "id": "saffron-object",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 601
+            },
+            {
+              "id": "f02",
+              "kind": "file",
+              "outcome": "observed",
+              "offset_seconds": 901
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "device_service"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 601
+            },
+            {
+              "id": "f02",
+              "kind": "file",
+              "outcome": "observed",
+              "offset_seconds": 901
+            },
+            {
+              "id": "f03",
+              "kind": "file",
+              "outcome": "observed",
+              "offset_seconds": 2402
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "device_service"
+            },
+            {
+              "before": "f02",
+              "after": "f03",
+              "basis": "device_path"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "juniper-tunnel",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 350
+            },
+            {
+              "id": "f02",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 650
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_auth_network"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 350
+            },
+            {
+              "id": "f02",
+              "kind": "network",
+              "outcome": "success",
+              "offset_seconds": 650
+            },
+            {
+              "id": "f03",
+              "kind": "process",
+              "outcome": "observed",
+              "offset_seconds": 560
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_auth_network"
+            },
+            {
+              "before": "f03",
+              "after": "f02",
+              "basis": "device_image"
+            }
+          ],
+          "expected": {
+            "assessment": "competing_associations",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "birch-archive",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "file",
+              "outcome": "observed",
+              "offset_seconds": 950
+            },
+            {
+              "id": "f02",
+              "kind": "file",
+              "outcome": "observed",
+              "offset_seconds": 2750
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "device_path"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "tarn-absence",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "network",
+              "outcome": "blocked",
+              "offset_seconds": 880
+            },
+            {
+              "id": "f02",
+              "kind": "privilege",
+              "outcome": "failure",
+              "offset_seconds": 1020
+            }
+          ],
+          "candidate_links": [],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "network",
+              "outcome": "blocked",
+              "offset_seconds": 880
+            },
+            {
+              "id": "f02",
+              "kind": "privilege",
+              "outcome": "failure",
+              "offset_seconds": 1020
+            },
+            {
+              "id": "f03",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 1450
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f03",
+              "after": "f01",
+              "basis": "account_auth_network"
+            }
+          ],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        }
+      ]
+    },
+    {
+      "id": "oyster-window",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "alert",
+              "outcome": "observed",
+              "offset_seconds": 530
+            },
+            {
+              "id": "f02",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 532
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f02",
+              "after": "f01",
+              "basis": "account_auth_alert"
+            }
+          ],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "alert",
+              "outcome": "observed",
+              "offset_seconds": 530
+            },
+            {
+              "id": "f02",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 532
+            },
+            {
+              "id": "f03",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 524
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f02",
+              "after": "f01",
+              "basis": "account_auth_alert"
+            },
+            {
+              "before": "f03",
+              "after": "f01",
+              "basis": "account_auth_alert"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f01"
+          }
+        }
+      ]
+    },
+    {
+      "id": "flax-inbox",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "email",
+              "outcome": "success",
+              "offset_seconds": 0
+            },
+            {
+              "id": "f02",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 1800
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_email_auth"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "email",
+              "outcome": "success",
+              "offset_seconds": 0
+            },
+            {
+              "id": "f02",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 1800
+            },
+            {
+              "id": "f03",
+              "kind": "network",
+              "outcome": "failure",
+              "offset_seconds": 1900
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "account_email_auth"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    },
+    {
+      "id": "spruce-access",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "privilege",
+              "outcome": "success",
+              "offset_seconds": 1800
+            }
+          ],
+          "candidate_links": [],
+          "expected": {
+            "assessment": "insufficient_evidence",
+            "priority_anchor": null
+          }
+        },
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "privilege",
+              "outcome": "success",
+              "offset_seconds": 1800
+            },
+            {
+              "id": "f02",
+              "kind": "authentication",
+              "outcome": "success",
+              "offset_seconds": 0
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f02",
+              "after": "f01",
+              "basis": "account_auth_privilege"
+            }
+          ],
+          "expected": {
+            "assessment": "provisional_association",
+            "priority_anchor": "f01"
+          }
+        }
+      ]
+    },
+    {
+      "id": "agate-write",
+      "stages": [
+        {
+          "facts": [
+            {
+              "id": "f01",
+              "kind": "network",
+              "outcome": "failure",
+              "offset_seconds": 135
+            },
+            {
+              "id": "f02",
+              "kind": "file",
+              "outcome": "observed",
+              "offset_seconds": 189
+            }
+          ],
+          "candidate_links": [
+            {
+              "before": "f01",
+              "after": "f02",
+              "basis": "device_service"
+            }
+          ],
+          "expected": {
+            "assessment": "contrary_outcome_observed",
+            "priority_anchor": "f02"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -143,8 +143,11 @@ def privacy_probe(value):
 
 
 def run_probe(scenario, value):
-    if type(value) is not str or len(value) > 2000:
+    if type(scenario) is not str or type(value) is not str or len(value) > 2000:
         raise ValueError("Invalid fixture value")
+    if scenario.startswith("enterprise-"):
+        from evaluations.diagnostics.enterprise_security_boundaries import enterprise_probe
+        return enterprise_probe(scenario, value)
     if scenario in {"query-template", "query-window", "query-limit"}:
         return query_probe(scenario, value)
     if scenario == "provider-admission":

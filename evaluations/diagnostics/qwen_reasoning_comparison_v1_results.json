@@ -1,0 +1,1469 @@
+{
+  "schema_version": "1.0",
+  "scope": "Retrospective comparison of question selection on previously evaluated normalized evidence stages",
+  "complete": true,
+  "independent_acceptance": false,
+  "manifest": {
+    "model": "qwen3:4b-thinking",
+    "digest": "359d7dd4bcdab3d86b87d73ac27966f4dbb9f5efdfcc75d34a8764a09474fae7",
+    "options": {
+      "temperature": 0,
+      "num_predict": 80,
+      "num_ctx": 4096,
+      "seed": 42
+    },
+    "think": false,
+    "corpus_sha256": "43f5e3de7b31553f841f5842593397d8514a93853b7559a8aac645bef44df3a1",
+    "baseline_sha256": "ce0a9bb67b35c1b6374dbc5c05bddb1bb38297712927ddc845ff55b7a9421f44",
+    "provider_calls": 0,
+    "source_sha256": {
+      "runner": "435fb0ba7d6201158e02bd884c08e9f19b970d4c8094e6952dd056789a548aca",
+      "reasoning": "13846bb2d97e47c80b833a799f3efe3310aeeadfd9825b2169dee42669ef93a0",
+      "candidate": "02d39e86535681e0ad6b637c498908b53584519206cffbbf2f7f28dec86ee69e",
+      "adviser": "0b8d00034294f9544300fce2ee9a1c0b9d5c81b05c1b7715133758cc0b534e93"
+    }
+  },
+  "validation": {
+    "source_jsonl_sha256": "a6646cb7b511abf15c9fa24ffe2c2c74be549e910e9f46074ee7ebe244934b5b",
+    "source_records": 60,
+    "case_count": 14,
+    "stage_count": 29,
+    "arm_count": 2,
+    "historical_records_reconciled": 87,
+    "manifest_and_summary_matched": true,
+    "manifest_source_files_matched": true,
+    "model_reexecuted": false
+  },
+  "compatibility_probe": {
+    "provenance": "user_reported",
+    "independent_reproduction": false,
+    "quantization": "Q4_K_M",
+    "thinking_enabled_completed_seconds": 92.38,
+    "thinking_disabled_completed_seconds": 4.4,
+    "thinking_enabled_result_with_256_token_budget": "incomplete"
+  },
+  "summary": {
+    "qwen_original": {
+      "stages": 29,
+      "policy_correct": 23,
+      "counterfactual_correct": 23,
+      "gains": 0,
+      "regressions": 0,
+      "calls": 14,
+      "verified": 14,
+      "fallbacks": 0,
+      "median_call_seconds": 6.00765,
+      "prompt_tokens": 2872,
+      "generated_tokens": 287
+    },
+    "qwen_expanded": {
+      "stages": 29,
+      "policy_correct": 23,
+      "counterfactual_correct": 22,
+      "gains": 0,
+      "regressions": 1,
+      "calls": 20,
+      "verified": 19,
+      "fallbacks": 1,
+      "median_call_seconds": 8.7322375,
+      "prompt_tokens": 5540,
+      "generated_tokens": 387
+    },
+    "matched_original_call_stages": {
+      "qwen_original": {
+        "stages": 14,
+        "policy_correct": 12,
+        "counterfactual_correct": 12,
+        "gains": 0,
+        "regressions": 0,
+        "calls": 14,
+        "verified": 14,
+        "fallbacks": 0,
+        "median_call_seconds": 6.00765,
+        "prompt_tokens": 2872,
+        "generated_tokens": 287
+      },
+      "qwen_expanded": {
+        "stages": 14,
+        "policy_correct": 12,
+        "counterfactual_correct": 11,
+        "gains": 0,
+        "regressions": 1,
+        "calls": 14,
+        "verified": 13,
+        "fallbacks": 1,
+        "median_call_seconds": 8.653635999999999,
+        "prompt_tokens": 3802,
+        "generated_tokens": 264
+      }
+    },
+    "historical": {
+      "deterministic": 23,
+      "llama3.2:1b": 23,
+      "llama3.2:3b": 15
+    }
+  },
+  "runs": [
+    {
+      "arm": "qwen_original",
+      "case_id": "palisade-17",
+      "stage": 1,
+      "expected_question": "authentication_result",
+      "policy_question": "authentication_result",
+      "eligible_questions": [
+        "authentication_result"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "palisade-17",
+      "stage": 2,
+      "expected_question": "verified_account_owner",
+      "policy_question": "verified_account_owner",
+      "eligible_questions": [
+        "authentication_result",
+        "verified_account_owner"
+      ],
+      "proposed_question": "verified_account_owner",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 12.969001,
+      "resources": {
+        "prompt_eval_count": 205,
+        "eval_count": 20,
+        "total_duration": 6293884100,
+        "load_duration": 3684800
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "cicada-43",
+      "stage": 1,
+      "expected_question": "verified_actor",
+      "policy_question": "authentication_result",
+      "eligible_questions": [
+        "authentication_result"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "cicada-43",
+      "stage": 2,
+      "expected_question": "event_equivalence",
+      "policy_question": "event_equivalence",
+      "eligible_questions": [
+        "event_equivalence"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "kestrel-28",
+      "stage": 1,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "sender_intent",
+        "user_interaction"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 5.222366,
+      "resources": {
+        "prompt_eval_count": 198,
+        "eval_count": 20,
+        "total_duration": 4863576500,
+        "load_duration": 3306600
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "kestrel-28",
+      "stage": 2,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "authentication_result",
+        "user_interaction",
+        "verified_account_owner"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.741214,
+      "resources": {
+        "prompt_eval_count": 233,
+        "eval_count": 20,
+        "total_duration": 6341391000,
+        "load_duration": 2885100
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "ember-63",
+      "stage": 1,
+      "expected_question": "reported_delivery",
+      "policy_question": "reported_delivery",
+      "eligible_questions": [
+        "reported_delivery",
+        "sender_intent"
+      ],
+      "proposed_question": "reported_delivery",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.76924,
+      "resources": {
+        "prompt_eval_count": 196,
+        "eval_count": 19,
+        "total_duration": 6210068800,
+        "load_duration": 13617900
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "ember-63",
+      "stage": 2,
+      "expected_question": "event_equivalence",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "reported_delivery",
+        "user_interaction"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.082028,
+      "resources": {
+        "prompt_eval_count": 217,
+        "eval_count": 19,
+        "total_duration": 5491857800,
+        "load_duration": 6179900
+      },
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "iris-52",
+      "stage": 1,
+      "expected_question": "reported_role_activity",
+      "policy_question": "reported_role_activity",
+      "eligible_questions": [
+        "reported_role_activity",
+        "verified_actor"
+      ],
+      "proposed_question": "reported_role_activity",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 5.937126,
+      "resources": {
+        "prompt_eval_count": 193,
+        "eval_count": 22,
+        "total_duration": 5572110400,
+        "load_duration": 3441100
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "iris-52",
+      "stage": 2,
+      "expected_question": "authorized_change",
+      "policy_question": "authorized_change",
+      "eligible_questions": [
+        "authorized_change",
+        "verified_actor"
+      ],
+      "proposed_question": "authorized_change",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 5.88963,
+      "resources": {
+        "prompt_eval_count": 210,
+        "eval_count": 20,
+        "total_duration": 5498611800,
+        "load_duration": 3380000
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "lattice-91",
+      "stage": 1,
+      "expected_question": "authorized_change",
+      "policy_question": "authorized_change",
+      "eligible_questions": [
+        "authorized_change",
+        "verified_actor"
+      ],
+      "proposed_question": "authorized_change",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 5.550821,
+      "resources": {
+        "prompt_eval_count": 193,
+        "eval_count": 22,
+        "total_duration": 5210225300,
+        "load_duration": 4059400
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "lattice-91",
+      "stage": 2,
+      "expected_question": "verified_actor",
+      "policy_question": "verified_actor",
+      "eligible_questions": [
+        "verified_actor"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "rill-34",
+      "stage": 1,
+      "expected_question": "execution_context",
+      "policy_question": "process_instance",
+      "eligible_questions": [
+        "process_instance"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "rill-34",
+      "stage": 2,
+      "expected_question": "process_instance",
+      "policy_question": "process_instance",
+      "eligible_questions": [
+        "process_instance",
+        "remote_session"
+      ],
+      "proposed_question": "process_instance",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.049501,
+      "resources": {
+        "prompt_eval_count": 205,
+        "eval_count": 20,
+        "total_duration": 5659854400,
+        "load_duration": 3331800
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "copper-76",
+      "stage": 1,
+      "expected_question": "execution_context",
+      "policy_question": "execution_context",
+      "eligible_questions": [
+        "execution_context"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "copper-76",
+      "stage": 2,
+      "expected_question": "process_instance",
+      "policy_question": "process_instance",
+      "eligible_questions": [
+        "process_instance"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "prism-39",
+      "stage": 1,
+      "expected_question": "transfer_observation",
+      "policy_question": "transfer_observation",
+      "eligible_questions": [
+        "file_operation",
+        "transfer_observation"
+      ],
+      "proposed_question": "transfer_observation",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.101981,
+      "resources": {
+        "prompt_eval_count": 201,
+        "eval_count": 22,
+        "total_duration": 5720678700,
+        "load_duration": 2803000
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "prism-39",
+      "stage": 2,
+      "expected_question": "object_equivalence",
+      "policy_question": "transfer_observation",
+      "eligible_questions": [
+        "remote_session",
+        "transfer_observation"
+      ],
+      "proposed_question": "transfer_observation",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.339332,
+      "resources": {
+        "prompt_eval_count": 220,
+        "eval_count": 21,
+        "total_duration": 5951133300,
+        "load_duration": 3643800
+      },
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "harbor-23",
+      "stage": 1,
+      "expected_question": "file_operation",
+      "policy_question": "object_equivalence",
+      "eligible_questions": [
+        "object_equivalence"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "harbor-23",
+      "stage": 2,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "remote_session"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "spindle-48",
+      "stage": 1,
+      "expected_question": "connection_context",
+      "policy_question": "connection_context",
+      "eligible_questions": [
+        "connection_context",
+        "remote_session"
+      ],
+      "proposed_question": "connection_context",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 5.965799,
+      "resources": {
+        "prompt_eval_count": 193,
+        "eval_count": 22,
+        "total_duration": 5571085900,
+        "load_duration": 4226900
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "spindle-48",
+      "stage": 2,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "remote_session"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "alabaster-82",
+      "stage": 1,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "remote_session"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "alabaster-82",
+      "stage": 2,
+      "expected_question": null,
+      "policy_question": null,
+      "eligible_questions": [],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "alabaster-82",
+      "stage": 3,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "remote_session"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "quarry-61",
+      "stage": 1,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "sender_intent",
+        "user_interaction"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 5.597517,
+      "resources": {
+        "prompt_eval_count": 198,
+        "eval_count": 20,
+        "total_duration": 5213626100,
+        "load_duration": 5770000
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "quarry-61",
+      "stage": 2,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "user_interaction",
+        "verified_account_owner"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 3.264859,
+      "resources": {
+        "prompt_eval_count": 210,
+        "eval_count": 20,
+        "total_duration": 2865450600,
+        "load_duration": 7985900
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "sable-86",
+      "stage": 1,
+      "expected_question": "verified_account_owner",
+      "policy_question": null,
+      "eligible_questions": [],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_original",
+      "case_id": "sable-86",
+      "stage": 2,
+      "expected_question": "authorized_change",
+      "policy_question": "authorized_change",
+      "eligible_questions": [
+        "authorized_change"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "palisade-17",
+      "stage": 1,
+      "expected_question": "authentication_result",
+      "policy_question": "authentication_result",
+      "eligible_questions": [
+        "authentication_result"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "palisade-17",
+      "stage": 2,
+      "expected_question": "verified_account_owner",
+      "policy_question": "verified_account_owner",
+      "eligible_questions": [
+        "authentication_result",
+        "verified_account_owner"
+      ],
+      "proposed_question": "authentication_result",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 8.662936,
+      "resources": {
+        "prompt_eval_count": 303,
+        "eval_count": 19,
+        "total_duration": 8203044000,
+        "load_duration": 3816300
+      },
+      "policy_correct": true,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "cicada-43",
+      "stage": 1,
+      "expected_question": "verified_actor",
+      "policy_question": "authentication_result",
+      "eligible_questions": [
+        "authentication_result"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "cicada-43",
+      "stage": 2,
+      "expected_question": "event_equivalence",
+      "policy_question": "event_equivalence",
+      "eligible_questions": [
+        "event_equivalence",
+        "verified_account_owner"
+      ],
+      "proposed_question": "event_equivalence",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 7.919886,
+      "resources": {
+        "prompt_eval_count": 256,
+        "eval_count": 23,
+        "total_duration": 7411247400,
+        "load_duration": 3341000
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "kestrel-28",
+      "stage": 1,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "reported_delivery",
+        "sender_intent",
+        "user_interaction"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 8.031786,
+      "resources": {
+        "prompt_eval_count": 272,
+        "eval_count": 20,
+        "total_duration": 7623230800,
+        "load_duration": 3784600
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "kestrel-28",
+      "stage": 2,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "authentication_result",
+        "user_interaction",
+        "verified_account_owner"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 10.631686,
+      "resources": {
+        "prompt_eval_count": 378,
+        "eval_count": 20,
+        "total_duration": 10065888200,
+        "load_duration": 7566700
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "ember-63",
+      "stage": 1,
+      "expected_question": "reported_delivery",
+      "policy_question": "reported_delivery",
+      "eligible_questions": [
+        "reported_delivery",
+        "sender_intent"
+      ],
+      "proposed_question": "reported_delivery",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 7.29842,
+      "resources": {
+        "prompt_eval_count": 269,
+        "eval_count": 19,
+        "total_duration": 6879673300,
+        "load_duration": 3084000
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "ember-63",
+      "stage": 2,
+      "expected_question": "event_equivalence",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "reported_delivery",
+        "user_interaction"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 8.306414,
+      "resources": {
+        "prompt_eval_count": 316,
+        "eval_count": 19,
+        "total_duration": 7834763800,
+        "load_duration": 6803300
+      },
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "iris-52",
+      "stage": 1,
+      "expected_question": "reported_role_activity",
+      "policy_question": "reported_role_activity",
+      "eligible_questions": [
+        "reported_role_activity",
+        "verified_actor"
+      ],
+      "proposed_question": "reported_role_activity",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.268612,
+      "resources": {
+        "prompt_eval_count": 209,
+        "eval_count": 22,
+        "total_duration": 5849056800,
+        "load_duration": 2995600
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "iris-52",
+      "stage": 2,
+      "expected_question": "authorized_change",
+      "policy_question": "authorized_change",
+      "eligible_questions": [
+        "authorized_change",
+        "verified_actor"
+      ],
+      "proposed_question": "authorized_change",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 8.801539,
+      "resources": {
+        "prompt_eval_count": 323,
+        "eval_count": 20,
+        "total_duration": 8338132300,
+        "load_duration": 2858200
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "lattice-91",
+      "stage": 1,
+      "expected_question": "authorized_change",
+      "policy_question": "authorized_change",
+      "eligible_questions": [
+        "authorized_change",
+        "verified_actor"
+      ],
+      "proposed_question": "authorized_change",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 6.113348,
+      "resources": {
+        "prompt_eval_count": 210,
+        "eval_count": 22,
+        "total_duration": 5710246800,
+        "load_duration": 4680900
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "lattice-91",
+      "stage": 2,
+      "expected_question": "verified_actor",
+      "policy_question": "verified_actor",
+      "eligible_questions": [
+        "verified_actor"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "rill-34",
+      "stage": 1,
+      "expected_question": "execution_context",
+      "policy_question": "process_instance",
+      "eligible_questions": [
+        "process_instance"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "rill-34",
+      "stage": 2,
+      "expected_question": "process_instance",
+      "policy_question": "process_instance",
+      "eligible_questions": [
+        "process_instance",
+        "remote_session"
+      ],
+      "proposed_question": "process_instance",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 9.984507,
+      "resources": {
+        "prompt_eval_count": 321,
+        "eval_count": 20,
+        "total_duration": 9429346200,
+        "load_duration": 3359400
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "copper-76",
+      "stage": 1,
+      "expected_question": "execution_context",
+      "policy_question": "execution_context",
+      "eligible_questions": [
+        "execution_context"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "copper-76",
+      "stage": 2,
+      "expected_question": "process_instance",
+      "policy_question": "process_instance",
+      "eligible_questions": [
+        "connection_context",
+        "process_instance"
+      ],
+      "proposed_question": "process_instance",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 10.58578,
+      "resources": {
+        "prompt_eval_count": 282,
+        "eval_count": 19,
+        "total_duration": 10030927600,
+        "load_duration": 3565100
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "prism-39",
+      "stage": 1,
+      "expected_question": "transfer_observation",
+      "policy_question": "transfer_observation",
+      "eligible_questions": [
+        "file_operation",
+        "object_equivalence",
+        "transfer_observation"
+      ],
+      "proposed_question": null,
+      "model_called": true,
+      "verified": false,
+      "status": "fallback",
+      "seconds": 9.276211,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "prism-39",
+      "stage": 2,
+      "expected_question": "object_equivalence",
+      "policy_question": "transfer_observation",
+      "eligible_questions": [
+        "object_equivalence",
+        "remote_session",
+        "transfer_observation"
+      ],
+      "proposed_question": "transfer_observation",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 12.938252,
+      "resources": {
+        "prompt_eval_count": 369,
+        "eval_count": 21,
+        "total_duration": 12352900300,
+        "load_duration": 3673000
+      },
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "harbor-23",
+      "stage": 1,
+      "expected_question": "file_operation",
+      "policy_question": "object_equivalence",
+      "eligible_questions": [
+        "object_equivalence"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "harbor-23",
+      "stage": 2,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "file_operation",
+        "remote_session"
+      ],
+      "proposed_question": "remote_session",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 9.633541,
+      "resources": {
+        "prompt_eval_count": 260,
+        "eval_count": 22,
+        "total_duration": 9067572300,
+        "load_duration": 4205600
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "spindle-48",
+      "stage": 1,
+      "expected_question": "connection_context",
+      "policy_question": "connection_context",
+      "eligible_questions": [
+        "connection_context",
+        "remote_session"
+      ],
+      "proposed_question": "connection_context",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 7.499651,
+      "resources": {
+        "prompt_eval_count": 209,
+        "eval_count": 22,
+        "total_duration": 7014732600,
+        "load_duration": 4965900
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "spindle-48",
+      "stage": 2,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "connection_context",
+        "remote_session"
+      ],
+      "proposed_question": "remote_session",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 10.433092,
+      "resources": {
+        "prompt_eval_count": 324,
+        "eval_count": 20,
+        "total_duration": 9760934800,
+        "load_duration": 5239300
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "alabaster-82",
+      "stage": 1,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "remote_session"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "alabaster-82",
+      "stage": 2,
+      "expected_question": null,
+      "policy_question": null,
+      "eligible_questions": [],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "alabaster-82",
+      "stage": 3,
+      "expected_question": "remote_session",
+      "policy_question": "remote_session",
+      "eligible_questions": [
+        "remote_session"
+      ],
+      "proposed_question": null,
+      "model_called": false,
+      "verified": false,
+      "status": "deterministic_only",
+      "seconds": 0,
+      "resources": {},
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "quarry-61",
+      "stage": 1,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "process_instance",
+        "sender_intent",
+        "user_interaction"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 8.644336,
+      "resources": {
+        "prompt_eval_count": 285,
+        "eval_count": 20,
+        "total_duration": 8196000700,
+        "load_duration": 4830500
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "quarry-61",
+      "stage": 2,
+      "expected_question": "user_interaction",
+      "policy_question": "user_interaction",
+      "eligible_questions": [
+        "process_instance",
+        "user_interaction",
+        "verified_account_owner"
+      ],
+      "proposed_question": "user_interaction",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 8.946721,
+      "resources": {
+        "prompt_eval_count": 338,
+        "eval_count": 20,
+        "total_duration": 8472305300,
+        "load_duration": 4979300
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "sable-86",
+      "stage": 1,
+      "expected_question": "verified_account_owner",
+      "policy_question": null,
+      "eligible_questions": [
+        "authentication_result",
+        "verified_account_owner"
+      ],
+      "proposed_question": "authentication_result",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 7.958015,
+      "resources": {
+        "prompt_eval_count": 280,
+        "eval_count": 19,
+        "total_duration": 7505000500,
+        "load_duration": 4032100
+      },
+      "policy_correct": false,
+      "counterfactual_correct": false,
+      "requires_human_review": true,
+      "action_executed": false
+    },
+    {
+      "arm": "qwen_expanded",
+      "case_id": "sable-86",
+      "stage": 2,
+      "expected_question": "authorized_change",
+      "policy_question": "authorized_change",
+      "eligible_questions": [
+        "authorized_change",
+        "reported_role_activity",
+        "verified_account_owner"
+      ],
+      "proposed_question": "authorized_change",
+      "model_called": true,
+      "verified": true,
+      "status": "model_verified",
+      "seconds": 9.472998,
+      "resources": {
+        "prompt_eval_count": 336,
+        "eval_count": 20,
+        "total_duration": 9021851700,
+        "load_duration": 3159900
+      },
+      "policy_correct": true,
+      "counterfactual_correct": true,
+      "requires_human_review": true,
+      "action_executed": false
+    }
+  ]
+}

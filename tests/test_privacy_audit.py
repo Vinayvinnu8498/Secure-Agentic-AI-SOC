@@ -49,6 +49,23 @@ def test_legacy_contract(audit_path):
     assert len(audit_path.read_text().splitlines()) == 1
 
 
+@pytest.mark.parametrize("workflow,version,allowed", [
+    ("alert_ingress", "soc-privacy-v2", True),
+    ("soc_copilot", "soc-privacy-v2", True),
+    ("alert_ingress", "soc-privacy-v1", False),
+    ("agentic_planner", "soc-privacy-v2", False),
+])
+def test_ip_address_counts_only_in_strict_workflows(audit_path, workflow, version, allowed):
+    fields = {"workflow": workflow, "policy_version": version, "redaction_count": 1, "entity_counts": {"IP_ADDRESS": 1}}
+    if allowed:
+        event = audit_log.write_audit_event("privacy_protection_applied", "success", privacy_metadata=fields)
+        assert event["entity_counts"] == {"IP_ADDRESS": 1}
+    else:
+        with pytest.raises(ValueError):
+            audit_log.write_audit_event("privacy_protection_applied", "success", privacy_metadata=fields)
+        assert not audit_path.exists()
+
+
 def test_invalid_identifier(audit_path):
     with pytest.raises(ValueError):
         audit_log.write_audit_event('privacy_protection_applied', 'success',

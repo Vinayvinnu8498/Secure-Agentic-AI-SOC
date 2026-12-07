@@ -146,8 +146,9 @@ def audit_workspace(environment, monkeypatch, tmp_path):
     return case_id, grant, save_grant, token, calls, row, log_path
 
 
+@pytest.mark.parametrize("reasoning_policy", ["selective", "evidence_guided"])
 def test_sentinel_audit_adaptive_admission_correlation_and_persisted_review(
-    audit_workspace, monkeypatch, tmp_path,
+    audit_workspace, monkeypatch, tmp_path, reasoning_policy,
 ):
     from main import app
 
@@ -166,7 +167,7 @@ def test_sentinel_audit_adaptive_admission_correlation_and_persisted_review(
         async with mcp.session_manager.run():
             return await start_authorized_adaptive_run(
                 graph, actor=ACTOR, thread_id=case_id, incident_family=IncidentFamily.PRIVILEGE,
-                start=START, end=END, reasoning_policy="selective",
+                start=START, end=END, reasoning_policy=reasoning_policy,
             )
 
     try:
@@ -207,6 +208,30 @@ def test_sentinel_audit_adaptive_admission_correlation_and_persisted_review(
     assert not association["unauthorized_privilege_change_established"]
     assert not report["causation_established"] and not report["compromise_established"]
     assert set(association["evidence_ids"]) <= {fact["evidence_id"] for fact in report["observed_facts"]}
+    if reasoning_policy == "evidence_guided":
+        from investigation_synthesis import report_view
+
+        trace = state["decisions"][1]["decision_trace"]
+        assert trace["decision_source"] == "evidence_question"
+        assert trace["supporting_signals"] == ["directory_role_add_reported"]
+        first, later = (entry["reviews"][0] for entry in report["reasoning_timeline"])
+        assert first["assessment"] == "inconclusive"
+        assert later["assessment"] == "association_observed"
+        assert later["explanations"][0]["support_ids"] == sorted(association["evidence_ids"])
+        assert report["reasoning_reviews"] == [later]
+        assert [entry["temporal_assessment"] for entry in report["reasoning_timeline"]] == [
+            "insufficient_evidence", "provisional_association",
+        ]
+        temporal = report["temporal_review"]
+        assert temporal["priority_anchor"] == audit_fact["evidence_id"]
+        group, = temporal["hypotheses"]
+        assert group["basis"] == "account_auth_privilege" and len(group["support"]) == 1 and len(group["limits"]) == 5
+        assert not group["event_identity_established"] and not temporal["attribution_established"]
+
+        altered = deepcopy(state)
+        altered["decisions"][1]["decision_trace"]["supporting_signals"] = ["role_authentication_link"]
+        with pytest.raises(ValueError, match="prior admitted support"):
+            report_view(altered, investigation_id=case_id)
 
     forged_batch = deepcopy(record_batch)
     forged_batch["records"][0]["provenance"]["source_namespace"] = (

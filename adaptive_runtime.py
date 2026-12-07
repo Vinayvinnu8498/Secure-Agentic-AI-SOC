@@ -90,7 +90,7 @@ async def start_authorized_adaptive_run(
 
     if not isinstance(incident_family, IncidentFamily):
         raise ValueError("Invalid incident family")
-    if reasoning_policy not in ("standard", "selective"):
+    if reasoning_policy not in ("standard", "selective", "evidence_guided"):
         raise ValueError("Invalid reasoning policy")
 
     start, end = normalize_window(start, end)
@@ -141,7 +141,7 @@ async def start_authorized_adaptive_run(
             incident_family=incident_family,
             plan=plan,
         )
-        if reasoning_policy == "selective":
+        if reasoning_policy != "standard":
             initial["reasoning_policy"] = reasoning_policy
 
         initial["execution_scope"] = {

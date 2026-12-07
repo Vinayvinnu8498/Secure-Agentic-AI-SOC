@@ -33,6 +33,7 @@ class AdaptiveGraphState(TypedDict, total=False):
     synthesis_report: dict
     synthesis_failure: str
     synthesis_review: dict | None
+    synthesis_seal: dict
 
     stop_reason: str | None
 
@@ -66,6 +67,11 @@ def validate_decision_trace(trace, capability):
         raise ValueError("Invalid decision trace structure")
 
     version = trace["policy_version"]
+    if version == "3.0-evidence-guided":
+        from investigation_reasoning_evidence import validate_reasoning_trace
+
+        validate_reasoning_trace(trace, capability)
+        return
     from investigation_selective import TRACE_SOURCES, TRACE_VERSION
     if version == TRACE_VERSION:
         count = trace["candidate_count"]
@@ -160,7 +166,7 @@ def validate_adaptive_checkpoint(
 
     if state.get("investigation_id") != investigation_id:
         raise PermissionError("Investigation identity mismatch")
-    if state.get("reasoning_policy") not in (None, "selective"):
+    if state.get("reasoning_policy") not in (None, "selective", "evidence_guided"):
         raise ValueError("Unknown investigation reasoning policy")
     if "focus_family" in state:
         from investigation_capabilities import IncidentFamily
@@ -247,6 +253,9 @@ def validate_adaptive_checkpoint(
                 item["decision_trace"],
                 item["capability"],
             )
+            if (item["decision_trace"]["policy_version"] == "3.0-evidence-guided"
+                    and state.get("reasoning_policy") != "evidence_guided"):
+                raise ValueError("Evidence-guided decision outside its policy")
 
     pending = state.get("selected_decision")
     pending_trace = state.get("selected_decision_trace")
@@ -255,12 +264,13 @@ def validate_adaptive_checkpoint(
 
         if pending is None:
             raise ValueError("Orphaned pending decision trace")
-
         validate_decision_trace(
             pending_trace,
             pending["capability"],
         )
-
+        if (pending_trace["policy_version"] == "3.0-evidence-guided"
+                and state.get("reasoning_policy") != "evidence_guided"):
+            raise ValueError("Evidence-guided decision outside its policy")
 
     # Recompute derived findings from admitted evidence.
     # Persisted correlation must not introduce unsupported
@@ -284,12 +294,19 @@ def validate_adaptive_checkpoint(
                 "Checkpoint correlation reconciliation failed"
             )
 
+    if pending_trace is not None and pending_trace["policy_version"] == "3.0-evidence-guided":
+        from investigation_reasoning_evidence import observations_from_evidence, validate_question_basis
+
+        observations = observations_from_evidence(state["qualified_evidence_batches"],
+            investigation_id=investigation_id, correlation=state["correlation"])
+        validate_question_basis(state["incident_family"], observations, pending_trace, pending["capability"])
+
     stop_reason = state.get("stop_reason")
 
     if stop_reason is not None:
         StopReason(stop_reason)
 
-    if any(k in state for k in ("synthesis_report", "synthesis_review", "synthesis_failure")):
+    if any(k in state for k in ("synthesis_report", "synthesis_review", "synthesis_failure", "synthesis_seal")):
         from investigation_synthesis import validate_report_review
         validate_report_review(state, investigation_id=investigation_id)
 

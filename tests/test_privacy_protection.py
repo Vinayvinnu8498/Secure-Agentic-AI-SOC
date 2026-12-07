@@ -137,6 +137,22 @@ def test_soc_context_preserved(text):
     assert result.redaction_count == 0
 
 
+def test_untrusted_text_policy_masks_ip_and_reserved_email():
+    canaries = ("198.51.100.71", "192.0.2.19/24", "desk+case@lab.example.TEST", "local@example.invalid")
+    original = f"EV-001 connected via {canaries[0]}:443 to {canaries[1]}, contact {canaries[2]} or {canaries[3]}."
+    result = protect_text(original, policy_version=privacy.UNTRUSTED_TEXT_POLICY_VERSION)
+    assert all(value not in result.text for value in canaries)
+    assert "EV-001" in result.text
+    assert dict(result.entity_counts) == {"EMAIL_ADDRESS": 2, "IP_ADDRESS": 2}
+    assert result.audit_metadata()["policy_version"] == "soc-privacy-v2"
+    assert protect_text(result.text, policy_version=privacy.UNTRUSTED_TEXT_POLICY_VERSION).text == result.text
+
+
+@pytest.mark.parametrize("text", ["fake email person@lab.testversion", "Invalid 198.515.100.71", "EV-003 T1110"])
+def test_untrusted_text_policy_preserves_unmatched_context(text):
+    assert protect_text(text, policy_version=privacy.UNTRUSTED_TEXT_POLICY_VERSION).text == text
+
+
 def test_original_input_preserved():
     original = "Contact analyst@example.com"
     result = protect_text(original)

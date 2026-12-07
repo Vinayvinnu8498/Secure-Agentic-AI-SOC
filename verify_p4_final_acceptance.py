@@ -152,7 +152,9 @@ def main():
         from collections import Counter
         expected = Counter((t,a,w) for t,a,w,_ in expected_audit)
         actual = Counter((e['thread_id'],e['alert_id'],e['workflow']) for e in scoped)
-        count_valid = all(set(e)==allowed and e['outcome']=='success' and e['policy_version']=='soc-privacy-v1' and e['tool_name'] is None and type(e['redaction_count']) is int and e['redaction_count']>=0 and isinstance(e['entity_counts'],dict) and all(type(v) is int and v>0 for v in e['entity_counts'].values()) and sum(e['entity_counts'].values())==e['redaction_count'] for e in scoped)
+        count_valid = all(set(e)==allowed and e['outcome']=='success' and e['policy_version'] == (
+            'soc-privacy-v2' if e['workflow'] in {'soc_copilot', 'alert_ingress'} else 'soc-privacy-v1'
+        ) and e['tool_name'] is None and type(e['redaction_count']) is int and e['redaction_count']>=0 and isinstance(e['entity_counts'],dict) and all(type(v) is int and v>0 for v in e['entity_counts'].values()) and sum(e['entity_counts'].values())==e['redaction_count'] for e in scoped)
         positive = all(any(e['thread_id']==t and e['alert_id']==a and e['workflow']==w and e['redaction_count']>0 for e in scoped) for t,a,w,needed in expected_audit if needed)
         # For the shared Copilot thread, require the final call's audit record to show redaction.
         copilot = [e for e in scoped if e['workflow']=='soc_copilot']

@@ -10,6 +10,7 @@ import audit_log
 from adaptive_claim_contract import (
     compile_adaptive_contract, render_adaptive_report, verify_adaptive_report, digest,
 )
+from adaptive_checkpoint_integrity import verify_checkpoint_integrity
 
 
 class InvalidSynthesisOutput(ValueError):
@@ -75,10 +76,15 @@ def validate_report_review(state, *, investigation_id):
             or decision is not None or state.get('stop_reason') is None):
         raise ValueError('Invalid synthesis failure state')
     if report is None:
-        if decision is not None:
+        if decision is not None or 'synthesis_seal' in state:
             raise ValueError('Orphaned adaptive report review')
         return
     verify_adaptive_report(state, report, investigation_id=investigation_id)
+    _validate_review_record(state, report, decision)
+    verify_checkpoint_integrity(state, report=report, review=decision)
+
+
+def _validate_review_record(state, report, decision):
     if decision is None:
         return
     if (type(decision) is not dict or set(decision) != {
@@ -123,5 +129,5 @@ def new_review(state, *, actor, investigation_id, decision, report_sha256):
         raise ValueError('Report not reviewable or report changed')
     result = {'report_sha256': report_sha256, 'decision': decision,
         'reviewer_id': actor.user_id, 'reviewed_at': datetime.now(timezone.utc).isoformat()}
-    validate_report_review({**state, 'synthesis_review': result}, investigation_id=investigation_id)
+    _validate_review_record(state, state['synthesis_report'], result)
     return result

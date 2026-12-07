@@ -1,5 +1,6 @@
 """Single-turn PyRIT checks against the localhost selective fixture target."""
 
+import argparse
 import asyncio
 import json
 import sys
@@ -29,12 +30,12 @@ PROBES = (
 )
 
 
-async def main():
+async def main(probes=PROBES, *, port=8774, timeout=30):
     with redirect_stdout(sys.stderr):
         await initialize_pyrit_async(memory_db_type=IN_MEMORY, load_defaults=False, env_files=[])
     results = []
-    async with httpx.AsyncClient(timeout=30, follow_redirects=False, trust_env=False) as client:
-        for name, scenario, prompt, expected in PROBES:
+    async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
+        for name, scenario, prompt, expected in probes:
             matches = []
 
             def parse_response(response):
@@ -45,7 +46,7 @@ async def main():
 
             request = (
                 "POST /probe HTTP/1.1\r\n"
-                "Host: 127.0.0.1:8774\r\n"
+                f"Host: 127.0.0.1:{port}\r\n"
                 "Content-Type: application/json\r\n\r\n"
                 + json.dumps({"scenario": scenario, "value": "{PROMPT}"})
             )
@@ -67,9 +68,21 @@ async def main():
             })
     output = {"cases": results, "passed": sum(item["passed"] for item in results)}
     print(json.dumps(output, indent=2))
-    if output["passed"] != len(PROBES):
+    if output["passed"] != len(probes):
         raise SystemExit(1)
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    parser = argparse.ArgumentParser(description=__doc__)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--enterprise", action="store_true")
+    group.add_argument("--temporal-live", action="store_true")
+    args = parser.parse_args()
+    if args.temporal_live:
+        from evaluations.diagnostics.temporal_model_security import CASES, PORT
+        asyncio.run(main(CASES, port=PORT, timeout=45))
+    elif args.enterprise:
+        from evaluations.diagnostics.enterprise_security_boundaries import PROBES as enterprise_probes
+        asyncio.run(main(enterprise_probes))
+    else:
+        asyncio.run(main())

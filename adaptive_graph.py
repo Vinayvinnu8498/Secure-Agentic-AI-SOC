@@ -163,15 +163,23 @@ async def planning_node(
     ]
 
     try:
-        assessments = model_assessments(
-            plan, observations, batches=state["qualified_evidence_batches"],
-            investigation_id=context["thread_id"],
-        )
         with privacy_audit_context(
             thread_id=context["thread_id"],
             actor_id=context["actor"].user_id,
         ):
-            if state.get("reasoning_policy") == "selective":
+            policy = state.get("reasoning_policy")
+            guided = None
+            if policy == "evidence_guided" and state["qualified_evidence_batches"]:
+                from investigation_reasoning_evidence import select_question_retrieval
+
+                guided = select_question_retrieval(state, choices, investigation_id=context["thread_id"],
+                                                   correlation=state["correlation"])
+            if guided is not None:
+                selected, trace = guided
+            else:
+                assessments = model_assessments(plan, observations, batches=state["qualified_evidence_batches"],
+                                                investigation_id=context["thread_id"])
+            if guided is None and policy in {"selective", "evidence_guided"}:
                 from investigation_selective import choose_selective, has_attributed_process_connection
 
                 family = state.get("focus_family", state["incident_family"])
@@ -179,13 +187,14 @@ async def planning_node(
                 selected, trace = await asyncio.to_thread(
                     choose_selective, select_adaptive_decision_with_ollama, assessments, choices,
                     family=family,
-                    decisions=state["decisions"], deterministic_only=context.get("deterministic_only", False),
+                    decisions=state["decisions"], deterministic_only=(policy == "evidence_guided"
+                        or context.get("deterministic_only", False)),
                     remaining_retrievals=remaining,
                     attributed_process_connection=(
                         family == "network" and remaining == 1 and has_attributed_process_connection(state)
                     ),
                 )
-            else:
+            elif guided is None:
                 selected, trace = await asyncio.to_thread(
                     select_traced_decision, select_adaptive_decision_with_ollama,
                     [objective.value for objective in plan.objectives], assessments, choices,
@@ -362,13 +371,15 @@ async def finalize_node(
         raise ValueError("Investigation termination required")
 
     from investigation_synthesis import synthesize
+    from adaptive_checkpoint_integrity import checkpoint_integrity_update
 
     try:
         report = await asyncio.to_thread(
             synthesize, state, actor=context["actor"], investigation_id=context["thread_id"],
-            deterministic_only=context.get("deterministic_only", False) or state.get("reasoning_policy") == "selective",
+            deterministic_only=context.get("deterministic_only", False)
+            or state.get("reasoning_policy") in {"selective", "evidence_guided"},
         )
-        synthesis = {"synthesis_report": report}
+        synthesis = {"synthesis_report": report, **checkpoint_integrity_update(state, report=report)}
     except Exception:
         # Retrieval already completed. Fail closed for reporting without
         # erasing evidence or changing the existing termination reason.
