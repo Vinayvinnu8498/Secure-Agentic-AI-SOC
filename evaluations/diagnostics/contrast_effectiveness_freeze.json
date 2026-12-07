@@ -1,0 +1,17 @@
+{
+  "version": "1.0",
+  "base_checkpoint": "0df914c",
+  "independent_adjudication": "Separate synthetic case author specified oracle observations and expected outcomes without accessing selector runs. Separate reviewer checked protocol and budget parity without opening cases or running inference.",
+  "incident_count": 20,
+  "model_eligible_count": 13,
+  "freeze_phase": "Protocol, corpus, thresholds and source sealed before inference",
+  "files": {
+    "evaluations/diagnostics/contrast_effectiveness.py": "3b164cc51264c0755e4106523377ec97f8084036a07c2a67ac08f2ad29ef6b65",
+    "evaluations/diagnostics/contrast_effectiveness_protocol.json": "6f4138051c9127902dd32ff3ec1c2fe266166f8279228aee64b0292f25d0ff25",
+    "evaluations/diagnostics/contrast_effectiveness_holdout.json": "2f63eb541e73b923f17e2902f711ad88df127e260628046c0fd94803dbde4589",
+    "evaluations/diagnostics/contrast_effectiveness_holdout.sha256": "e396bdc7467d0a4b26c43b9a08d034350086f7c814cf4d6216cf2a23e7e9041d",
+    "investigation_temporal_reasoning.py": "221dda0de9fa8a2c711c0e3a21ca739a41c58110d5fbf88ced9f790767595002",
+    "investigation_adviser_boundary.py": "ea072f09c110e18a7ce8414a79d24d434819836da3ba801ce910a7a59a123815",
+    "investigation_followup_advice.py": "1326f1076d6b129b1d0e0d6e253fec4f36a32a15693f45446a7b40b773d05501"
+  }
+}

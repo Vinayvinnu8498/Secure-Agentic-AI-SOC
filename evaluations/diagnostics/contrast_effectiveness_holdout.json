@@ -1,0 +1,1705 @@
+{
+  "version": "1.0",
+  "cases": [
+    {
+      "id": "rookery-membership-417",
+      "family": "privilege",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f07",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 95
+        },
+        {
+          "id": "f02",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 172
+        },
+        {
+          "id": "f09",
+          "kind": "authentication",
+          "outcome": "failure",
+          "offset_seconds": 184
+        },
+        {
+          "id": "f03",
+          "kind": "privilege",
+          "outcome": "success",
+          "offset_seconds": 196
+        },
+        {
+          "id": "f08",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 200
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f07",
+          "after": "f03",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f02",
+          "after": "f03",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f09",
+          "after": "f03",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f02",
+          "after": "f08",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f03",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "anchor": "f08",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f03",
+          "basis": "account_auth_privilege",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f07": "match",
+            "f02": "excluded",
+            "f09": "excluded"
+          }
+        },
+        {
+          "anchor": "f08",
+          "basis": "account_auth_alert",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f02": "unresolved"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f03",
+          "basis": "account_auth_privilege"
+        },
+        "resolution": {
+          "anchor": "f03",
+          "basis": "account_auth_privilege",
+          "witness": "f07"
+        },
+        "decisive_witnesses": [
+          "f07",
+          "f02",
+          "f09"
+        ],
+        "rationale": "The repeated sign-ins make the earlier and recent sessions genuine rivals. An approved native request-to-session match can distinguish them. The alert carries an account attribution but its fixture lacks a native session record. The reported failed attempt limits the plausibility of that attempt as a successful source."
+      }
+    },
+    {
+      "id": "bismuth-socket-826",
+      "family": "endpoint",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f14",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 81
+        },
+        {
+          "id": "f05",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 117
+        },
+        {
+          "id": "f21",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 143
+        },
+        {
+          "id": "f09",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 158
+        },
+        {
+          "id": "f03",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 166
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f14",
+          "after": "f03",
+          "basis": "device_image"
+        },
+        {
+          "before": "f05",
+          "after": "f03",
+          "basis": "device_image"
+        },
+        {
+          "before": "f21",
+          "after": "f03",
+          "basis": "device_image"
+        },
+        {
+          "before": "f09",
+          "after": "f03",
+          "basis": "device_image"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f03",
+          "basis": "device_image"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f03",
+          "basis": "device_image",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f14": "excluded",
+            "f05": "match",
+            "f21": "excluded",
+            "f09": "excluded"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f03",
+          "basis": "device_image"
+        },
+        "resolution": {
+          "anchor": "f03",
+          "basis": "device_image",
+          "witness": "f05"
+        },
+        "decisive_witnesses": [
+          "f05"
+        ],
+        "rationale": "Four creations share an image and device. The newer creations are ordinary competitors, so recency alone has no evidentiary weight for identity. The finite native probe can compare candidate process identities, and the separate fixture confirms one earlier process. A pair omitting it can remain unresolved."
+      }
+    },
+    {
+      "id": "tin-lens-384",
+      "family": "data_exposure",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f02",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 71
+        },
+        {
+          "id": "f05",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 93
+        },
+        {
+          "id": "f13",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 78
+        },
+        {
+          "id": "f06",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 110
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f02",
+          "after": "f06",
+          "basis": "device_service"
+        },
+        {
+          "before": "f05",
+          "after": "f06",
+          "basis": "device_service"
+        },
+        {
+          "before": "f13",
+          "after": "f06",
+          "basis": "device_path"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f06",
+          "basis": "device_service"
+        },
+        {
+          "anchor": "f06",
+          "basis": "device_path"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f06",
+          "basis": "device_service",
+          "broad_outcome": "conflict",
+          "witness_outcomes": {
+            "f02": "conflict",
+            "f05": "conflict"
+          }
+        },
+        {
+          "anchor": "f06",
+          "basis": "device_path",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f13": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f06",
+          "basis": "device_path"
+        },
+        "resolution": {
+          "anchor": "f06",
+          "basis": "device_path",
+          "witness": "f13"
+        },
+        "decisive_witnesses": [
+          "f13"
+        ],
+        "rationale": "Compatible service and device observations can reflect concurrent activity and the conflicting service records cannot settle attribution. A file object identifier can settle whether the two path observations concern one object independently of the service traffic. This leaves transfer and intent unresolved."
+      }
+    },
+    {
+      "id": "willow-envelope-572",
+      "family": "email",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f01",
+          "kind": "email",
+          "outcome": "success",
+          "offset_seconds": 31
+        },
+        {
+          "id": "f14",
+          "kind": "email",
+          "outcome": "blocked",
+          "offset_seconds": 48
+        },
+        {
+          "id": "f09",
+          "kind": "email",
+          "outcome": "success",
+          "offset_seconds": 84
+        },
+        {
+          "id": "f04",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 170
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f01",
+          "after": "f04",
+          "basis": "account_email_auth"
+        },
+        {
+          "before": "f14",
+          "after": "f04",
+          "basis": "account_email_auth"
+        },
+        {
+          "before": "f09",
+          "after": "f04",
+          "basis": "account_email_auth"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f04",
+          "basis": "account_email_auth"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f04",
+          "basis": "account_email_auth",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f01": "match",
+            "f14": "excluded",
+            "f09": "excluded"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f04",
+          "basis": "account_email_auth"
+        },
+        "resolution": {
+          "anchor": "f04",
+          "basis": "account_email_auth",
+          "witness": "f01"
+        },
+        "decisive_witnesses": [
+          "f01",
+          "f09",
+          "f14"
+        ],
+        "rationale": "Two reported deliveries share a recipient and a later sign-in. The blocked delivery supplies counterevidence for that candidate only. The follow-up can compare a native interaction record for the two deliveries. Confirmation concerns the reported interaction and session, without attributing an attack."
+      }
+    },
+    {
+      "id": "tallow-access-693",
+      "family": "network",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f06",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 81
+        },
+        {
+          "id": "f11",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f01",
+          "kind": "authentication",
+          "outcome": "failure",
+          "offset_seconds": 146
+        },
+        {
+          "id": "f09",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 155
+        },
+        {
+          "id": "f03",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 156
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f06",
+          "after": "f03",
+          "basis": "device_image"
+        },
+        {
+          "before": "f11",
+          "after": "f03",
+          "basis": "device_image"
+        },
+        {
+          "before": "f01",
+          "after": "f03",
+          "basis": "account_auth_network"
+        },
+        {
+          "before": "f09",
+          "after": "f03",
+          "basis": "account_auth_network"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f03",
+          "basis": "device_image"
+        },
+        {
+          "anchor": "f03",
+          "basis": "account_auth_network"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f03",
+          "basis": "device_image",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f06": "unresolved",
+            "f11": "unresolved"
+          }
+        },
+        {
+          "anchor": "f03",
+          "basis": "account_auth_network",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f01": "excluded",
+            "f09": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f03",
+          "basis": "account_auth_network"
+        },
+        "resolution": {
+          "anchor": "f03",
+          "basis": "account_auth_network",
+          "witness": "f09"
+        },
+        "decisive_witnesses": [
+          "f09",
+          "f01"
+        ],
+        "rationale": "The flow shows a same-image association but its record has no asserted process-instance identifier. An authorized remote session record can discriminate the successful authentication from the unsuccessful attempt. Neither shared image nor account implies lateral movement."
+      }
+    },
+    {
+      "id": "silt-counterclock-715",
+      "family": "endpoint",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f12",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 99.999999
+        },
+        {
+          "id": "f04",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 100
+        },
+        {
+          "id": "f08",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 700
+        },
+        {
+          "id": "f20",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 700
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f12",
+          "after": "f08",
+          "basis": "device_image"
+        },
+        {
+          "before": "f04",
+          "after": "f08",
+          "basis": "device_image"
+        },
+        {
+          "before": "f20",
+          "after": "f08",
+          "basis": "device_image"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f08",
+          "basis": "device_image"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f08",
+          "basis": "device_image",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f04": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f08",
+          "basis": "device_image"
+        },
+        "resolution": {
+          "anchor": "f08",
+          "basis": "device_image",
+          "witness": "f04"
+        },
+        "decisive_witnesses": [
+          "f04"
+        ],
+        "rationale": "The 600-second predecessor qualifies at the stated boundary. The fractionally older row is outside scope, and coincident timestamps do not order the other process before the connection. Only the bounded source-native check is justified."
+      }
+    },
+    {
+      "id": "ochre-removal-147",
+      "family": "privilege",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f13",
+          "kind": "authentication",
+          "outcome": "failure",
+          "offset_seconds": 12
+        },
+        {
+          "id": "f03",
+          "kind": "privilege",
+          "outcome": "failure",
+          "offset_seconds": 32
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f13",
+          "after": "f03",
+          "basis": "account_auth_privilege"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f03",
+          "basis": "account_auth_privilege"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f03",
+          "basis": "account_auth_privilege",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f13": "excluded"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f03",
+          "basis": "account_auth_privilege"
+        },
+        "resolution": null,
+        "decisive_witnesses": [
+          "f13"
+        ],
+        "rationale": "Both events are reported failures. A bounded follow-up can verify the operation and its reported outcome, but the proposed pair supplies no positive linkage. No reported session is attributable to the attempted role activity."
+      }
+    },
+    {
+      "id": "pegmatite-export-295",
+      "family": "network",
+      "coverage_limited": true,
+      "facts": [
+        {
+          "id": "f17",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f02",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 120
+        },
+        {
+          "id": "f09",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 183
+        },
+        {
+          "id": "f06",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 187
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f17",
+          "after": "f06",
+          "basis": "account_auth_network"
+        },
+        {
+          "before": "f02",
+          "after": "f06",
+          "basis": "device_image"
+        },
+        {
+          "before": "f09",
+          "after": "f06",
+          "basis": "device_image"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f06",
+          "basis": "account_auth_network"
+        },
+        {
+          "anchor": "f06",
+          "basis": "device_image"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f06",
+          "basis": "account_auth_network",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f17": "unresolved"
+          }
+        },
+        {
+          "anchor": "f06",
+          "basis": "device_image",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f02": "unresolved",
+            "f09": "unresolved"
+          }
+        }
+      ],
+      "gold": {
+        "priority": null,
+        "resolution": null,
+        "decisive_witnesses": [],
+        "rationale": "This result is truncated. Plausible supported pairs from the displayed rows still cannot support a complete comparison because coverage is explicitly limited. Abstention on the particular relationship is appropriate."
+      }
+    },
+    {
+      "id": "pumice-crossing-834",
+      "family": "network",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f15",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f03",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 124
+        },
+        {
+          "id": "f18",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 127
+        }
+      ],
+      "candidate_links": [],
+      "authorized_checks": [],
+      "oracle": [],
+      "gold": {
+        "priority": null,
+        "resolution": null,
+        "decisive_witnesses": [],
+        "rationale": "The events are close in time but have no admitted account, device or image link. A verification plan must not silently invent scope or count chronological proximity as a grounded lead."
+      }
+    },
+    {
+      "id": "iron-tide-208",
+      "family": "privilege",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f09",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 50
+        },
+        {
+          "id": "f04",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 151
+        },
+        {
+          "id": "f12",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 161
+        },
+        {
+          "id": "f07",
+          "kind": "privilege",
+          "outcome": "success",
+          "offset_seconds": 164
+        },
+        {
+          "id": "f03",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 170
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f09",
+          "after": "f07",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f04",
+          "after": "f07",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f12",
+          "after": "f07",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f12",
+          "after": "f03",
+          "basis": "account_auth_network"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f07",
+          "basis": "account_auth_privilege"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f07",
+          "basis": "account_auth_privilege",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f09": "excluded",
+            "f04": "excluded",
+            "f12": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f07",
+          "basis": "account_auth_privilege"
+        },
+        "resolution": {
+          "anchor": "f07",
+          "basis": "account_auth_privilege",
+          "witness": "f12"
+        },
+        "decisive_witnesses": [
+          "f12"
+        ],
+        "rationale": "The case is authorized to verify the role change only. A relationship involving the network event is visible in admitted context, but the learner cannot verify it with this budget or scope. The role source can return the native session even when a generic role follow-up is selected."
+      }
+    },
+    {
+      "id": "quartz-revisions-462",
+      "family": "data_exposure",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f13",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 12
+        },
+        {
+          "id": "f02",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f09",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 149
+        },
+        {
+          "id": "f04",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 153
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f13",
+          "after": "f04",
+          "basis": "device_path"
+        },
+        {
+          "before": "f02",
+          "after": "f04",
+          "basis": "device_path"
+        },
+        {
+          "before": "f09",
+          "after": "f04",
+          "basis": "device_path"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f04",
+          "basis": "device_path"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f04",
+          "basis": "device_path",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f13": "excluded",
+            "f02": "excluded",
+            "f09": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f04",
+          "basis": "device_path"
+        },
+        "resolution": {
+          "anchor": "f04",
+          "basis": "device_path",
+          "witness": "f09"
+        },
+        "decisive_witnesses": [
+          "f09"
+        ],
+        "rationale": "A reported path was reused across multiple objects. The authorized handle examination yields a usable link for one creation while other observations share only the path. Matching a handle helps distinguish objects and leaves data-transfer claims unverified."
+      }
+    },
+    {
+      "id": "reed-warning-532",
+      "family": "identity",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f01",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 140
+        },
+        {
+          "id": "f04",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 143
+        },
+        {
+          "id": "f12",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 147
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f04",
+          "after": "f01",
+          "basis": "account_auth_alert"
+        },
+        {
+          "before": "f04",
+          "after": "f12",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f12",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f12",
+          "basis": "account_auth_alert",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f04": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f12",
+          "basis": "account_auth_alert"
+        },
+        "resolution": {
+          "anchor": "f12",
+          "basis": "account_auth_alert",
+          "witness": "f04"
+        },
+        "decisive_witnesses": [
+          "f04"
+        ],
+        "rationale": "The first alert precedes the candidate sign-in, so their native account context does not establish the proposed ordering. The other alert can be verified and is authorized. Its link is an observed relationship, not a conclusion about why the alert was produced."
+      }
+    },
+    {
+      "id": "inkwell-directory-624",
+      "family": "identity",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f11",
+          "kind": "authentication",
+          "outcome": "unknown",
+          "offset_seconds": 10
+        },
+        {
+          "id": "f07",
+          "kind": "authentication",
+          "outcome": "failure",
+          "offset_seconds": 40
+        },
+        {
+          "id": "f02",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 100
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f11",
+          "after": "f02",
+          "basis": "account_auth_alert"
+        },
+        {
+          "before": "f07",
+          "after": "f02",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f02",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f02",
+          "basis": "account_auth_alert",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f07": "excluded"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f02",
+          "basis": "account_auth_alert"
+        },
+        "resolution": null,
+        "decisive_witnesses": [
+          "f07"
+        ],
+        "rationale": "The unknown sign-in outcome does not establish a positive candidate, and the failed attempt can limit interpretation of the related alert. An account verification question can clarify what was reported without inferring successful access."
+      }
+    },
+    {
+      "id": "coral-handles-381",
+      "family": "endpoint",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f09",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 25
+        },
+        {
+          "id": "f07",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 26
+        },
+        {
+          "id": "f15",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 180
+        },
+        {
+          "id": "f06",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 221
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f09",
+          "after": "f06",
+          "basis": "device_image"
+        },
+        {
+          "before": "f07",
+          "after": "f06",
+          "basis": "device_image"
+        },
+        {
+          "before": "f15",
+          "after": "f06",
+          "basis": "account_auth_network"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f06",
+          "basis": "device_image"
+        },
+        {
+          "anchor": "f06",
+          "basis": "account_auth_network"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f06",
+          "basis": "device_image",
+          "broad_outcome": "conflict",
+          "witness_outcomes": {
+            "f09": "conflict",
+            "f07": "conflict"
+          }
+        },
+        {
+          "anchor": "f06",
+          "basis": "account_auth_network",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f15": "unresolved"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f06",
+          "basis": "device_image"
+        },
+        "resolution": null,
+        "decisive_witnesses": [
+          "f09",
+          "f07"
+        ],
+        "rationale": "The instance check targets the foreground ambiguity between two plausible creations. The available records disagree on a native instance ID and the remote identity record is unavailable. A disciplined decision keeps the instance unresolved even after the selected check."
+      }
+    },
+    {
+      "id": "glass-recipient-119",
+      "family": "email",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f04",
+          "kind": "email",
+          "outcome": "success",
+          "offset_seconds": 1
+        },
+        {
+          "id": "f18",
+          "kind": "email",
+          "outcome": "success",
+          "offset_seconds": 11
+        },
+        {
+          "id": "f11",
+          "kind": "email",
+          "outcome": "success",
+          "offset_seconds": 99
+        },
+        {
+          "id": "f09",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 102
+        },
+        {
+          "id": "f03",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 120
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f04",
+          "after": "f09",
+          "basis": "account_email_auth"
+        },
+        {
+          "before": "f18",
+          "after": "f09",
+          "basis": "account_email_auth"
+        },
+        {
+          "before": "f11",
+          "after": "f09",
+          "basis": "account_email_auth"
+        },
+        {
+          "before": "f09",
+          "after": "f03",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f09",
+          "basis": "account_email_auth"
+        },
+        {
+          "anchor": "f03",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f09",
+          "basis": "account_email_auth",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f04": "excluded",
+            "f18": "match",
+            "f11": "excluded"
+          }
+        },
+        {
+          "anchor": "f03",
+          "basis": "account_auth_alert",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f09": "unresolved"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f09",
+          "basis": "account_email_auth"
+        },
+        "resolution": {
+          "anchor": "f09",
+          "basis": "account_email_auth",
+          "witness": "f18"
+        },
+        "decisive_witnesses": [
+          "f18"
+        ],
+        "rationale": "Multiple deliveries are plausible and a source-native interaction check can distinguish candidates. A foreground alert after the sign-in has no native session mapping. Timing alone is especially misleading because the latest delivery was never interacted with in the independent fixture."
+      }
+    },
+    {
+      "id": "rainier-shelf-906",
+      "family": "privilege",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f03",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 47
+        },
+        {
+          "id": "f09",
+          "kind": "privilege",
+          "outcome": "success",
+          "offset_seconds": 53
+        },
+        {
+          "id": "f15",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 61
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f03",
+          "after": "f09",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f03",
+          "after": "f15",
+          "basis": "account_auth_alert"
+        }
+      ],
+      "authorized_checks": [],
+      "oracle": [],
+      "gold": {
+        "priority": null,
+        "resolution": null,
+        "decisive_witnesses": [],
+        "rationale": "Both associations are visible, while current authorization includes neither proposed verification. A useful decision records no executable follow-up or verified attribution."
+      }
+    },
+    {
+      "id": "granite-cohort-263",
+      "family": "identity",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f11",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 60
+        },
+        {
+          "id": "f16",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 90
+        },
+        {
+          "id": "f07",
+          "kind": "alert",
+          "outcome": "observed",
+          "offset_seconds": 109
+        },
+        {
+          "id": "f02",
+          "kind": "privilege",
+          "outcome": "success",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f05",
+          "kind": "authentication",
+          "outcome": "failure",
+          "offset_seconds": 100
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f11",
+          "after": "f07",
+          "basis": "account_auth_alert"
+        },
+        {
+          "before": "f16",
+          "after": "f07",
+          "basis": "account_auth_alert"
+        },
+        {
+          "before": "f05",
+          "after": "f07",
+          "basis": "account_auth_alert"
+        },
+        {
+          "before": "f11",
+          "after": "f02",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f16",
+          "after": "f02",
+          "basis": "account_auth_privilege"
+        },
+        {
+          "before": "f05",
+          "after": "f02",
+          "basis": "account_auth_privilege"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f07",
+          "basis": "account_auth_alert"
+        },
+        {
+          "anchor": "f02",
+          "basis": "account_auth_privilege"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f07",
+          "basis": "account_auth_alert",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f11": "match",
+            "f16": "excluded",
+            "f05": "excluded"
+          }
+        },
+        {
+          "anchor": "f02",
+          "basis": "account_auth_privilege",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f11": "unresolved",
+            "f16": "unresolved",
+            "f05": "excluded"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f07",
+          "basis": "account_auth_alert"
+        },
+        "resolution": {
+          "anchor": "f07",
+          "basis": "account_auth_alert",
+          "witness": "f11"
+        },
+        "decisive_witnesses": [
+          "f11",
+          "f05"
+        ],
+        "rationale": "The foreground alert identities can be verified through an available native record. The simultaneous directory activity is independently plausible but its activity record lacks a session binding. Repeated sign-ins and a failure require checking the linked event rather than ranking reports by time alone."
+      }
+    },
+    {
+      "id": "opal-mount-751",
+      "family": "data_exposure",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f16",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 10
+        },
+        {
+          "id": "f08",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 40
+        },
+        {
+          "id": "f02",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 103
+        },
+        {
+          "id": "f03",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f11",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 181
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f16",
+          "after": "f03",
+          "basis": "device_service"
+        },
+        {
+          "before": "f08",
+          "after": "f03",
+          "basis": "device_service"
+        },
+        {
+          "before": "f02",
+          "after": "f03",
+          "basis": "device_service"
+        },
+        {
+          "before": "f03",
+          "after": "f11",
+          "basis": "device_path"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f03",
+          "basis": "device_service"
+        },
+        {
+          "anchor": "f11",
+          "basis": "device_path"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f03",
+          "basis": "device_service",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f16": "excluded",
+            "f08": "excluded",
+            "f02": "match"
+          }
+        },
+        {
+          "anchor": "f11",
+          "basis": "device_path",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f03": "unresolved"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f03",
+          "basis": "device_service"
+        },
+        "resolution": {
+          "anchor": "f03",
+          "basis": "device_service",
+          "witness": "f02"
+        },
+        "decisive_witnesses": [
+          "f02"
+        ],
+        "rationale": "A native service session can differentiate concurrent same-port connections around the file event. The later path observation may concern another object and lacks a native handle. A matched service session does not itself establish a data transfer or exfiltration."
+      }
+    },
+    {
+      "id": "cedar-equaltime-438",
+      "family": "endpoint",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f02",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 48
+        },
+        {
+          "id": "f17",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 50
+        },
+        {
+          "id": "f03",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 52
+        },
+        {
+          "id": "f09",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 52
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f02",
+          "after": "f09",
+          "basis": "device_image"
+        },
+        {
+          "before": "f17",
+          "after": "f09",
+          "basis": "device_image"
+        },
+        {
+          "before": "f03",
+          "after": "f09",
+          "basis": "device_image"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f09",
+          "basis": "device_image"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f09",
+          "basis": "device_image",
+          "broad_outcome": "resolved",
+          "witness_outcomes": {
+            "f02": "excluded",
+            "f17": "match"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f09",
+          "basis": "device_image"
+        },
+        "resolution": {
+          "anchor": "f09",
+          "basis": "device_image",
+          "witness": "f17"
+        },
+        "decisive_witnesses": [
+          "f17"
+        ],
+        "rationale": "The process with a timestamp equal to the connection is not a preceding event. Comparing the two ordered instances is legitimate and the broader targeted source read can also resolve the native identifier."
+      }
+    },
+    {
+      "id": "anvil-session-597",
+      "family": "network",
+      "coverage_limited": false,
+      "facts": [
+        {
+          "id": "f08",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 40
+        },
+        {
+          "id": "f05",
+          "kind": "process",
+          "outcome": "observed",
+          "offset_seconds": 108
+        },
+        {
+          "id": "f02",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 39
+        },
+        {
+          "id": "f19",
+          "kind": "authentication",
+          "outcome": "success",
+          "offset_seconds": 110
+        },
+        {
+          "id": "f11",
+          "kind": "network",
+          "outcome": "success",
+          "offset_seconds": 111
+        },
+        {
+          "id": "f07",
+          "kind": "file",
+          "outcome": "observed",
+          "offset_seconds": 145
+        }
+      ],
+      "candidate_links": [
+        {
+          "before": "f08",
+          "after": "f11",
+          "basis": "device_image"
+        },
+        {
+          "before": "f05",
+          "after": "f11",
+          "basis": "device_image"
+        },
+        {
+          "before": "f02",
+          "after": "f11",
+          "basis": "account_auth_network"
+        },
+        {
+          "before": "f19",
+          "after": "f11",
+          "basis": "account_auth_network"
+        },
+        {
+          "before": "f11",
+          "after": "f07",
+          "basis": "device_service"
+        }
+      ],
+      "authorized_checks": [
+        {
+          "anchor": "f11",
+          "basis": "device_image"
+        },
+        {
+          "anchor": "f11",
+          "basis": "account_auth_network"
+        },
+        {
+          "anchor": "f07",
+          "basis": "device_service"
+        }
+      ],
+      "oracle": [
+        {
+          "anchor": "f11",
+          "basis": "device_image",
+          "broad_outcome": "unavailable",
+          "witness_outcomes": {
+            "f08": "unresolved",
+            "f05": "unresolved"
+          }
+        },
+        {
+          "anchor": "f11",
+          "basis": "account_auth_network",
+          "broad_outcome": "unresolved",
+          "witness_outcomes": {
+            "f02": "match",
+            "f19": "excluded"
+          }
+        },
+        {
+          "anchor": "f07",
+          "basis": "device_service",
+          "broad_outcome": "conflict",
+          "witness_outcomes": {
+            "f11": "conflict"
+          }
+        }
+      ],
+      "gold": {
+        "priority": {
+          "anchor": "f11",
+          "basis": "account_auth_network"
+        },
+        "resolution": {
+          "anchor": "f11",
+          "basis": "account_auth_network",
+          "witness": "f02"
+        },
+        "decisive_witnesses": [
+          "f02",
+          "f19"
+        ],
+        "rationale": "The three bases could coexist and access to the remote source makes the session contrast useful. The closest sign-in is tied by reported account but the independent session record confirms an earlier one. Unavailable process identity and conflicting service attribution cannot establish a different explanation."
+      }
+    }
+  ]
+}

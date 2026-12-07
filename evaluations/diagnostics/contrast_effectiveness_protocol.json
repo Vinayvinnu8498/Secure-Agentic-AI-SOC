@@ -1,0 +1,31 @@
+{
+  "version": "1.0",
+  "scope": "Post-verification decisions on independently adjudicated synthetic incidents. No provider or analyst experiment.",
+  "modes": ["temporal", "deterministic_contrast", "model_contrast"],
+  "model": "llama3.2:1b",
+  "model_digest": "baf6a787fdffd633537aa2eb51cfd54cb93ff08e28040095462bb63daf552878",
+  "budget": {
+    "verification_checks_per_incident": 1,
+    "returned_witness_states_per_check": 2,
+    "model_calls_per_eligible_incident": 1,
+    "max_model_tokens": 64,
+    "max_model_seconds": 30,
+    "retries": 0
+  },
+  "policy": {
+    "temporal": "Use the existing temporal priority for a broad check. A broad check can return a native match.",
+    "deterministic_contrast": "Apply the same projection and verifier as the model. Prefer a group whose whole predecessor inventory fits in two witnesses, then fewer limiting observations, then the two shortest intervals, then group and witness label. Use the temporal fallback if there is no verified contrast.",
+    "model_contrast": "Use the deployed local selector with its unchanged prompt and verifier. A verified contrast gets the same one authorized check in shadow. Otherwise use the temporal fallback. Deployed decisions remain deterministic.",
+    "matching": "All arms see the same typed facts and authorized candidate checks. Oracle results and gold are unavailable during selection. The two contrast selectors receive identical case-local projections. The fixture returns at most two witness observations under one operation. No additional evidence retrieval, tools, or action execution are available. Inference is the measured incremental treatment overhead.",
+    "reporting": "Report paired intent-to-treat and eligible denominators, matched wins and losses, unresolved and false resolution, evidence recall, exclusions, priority, invalid proposals, abstentions, missing metrics, end-to-end time, Python CPU, model tokens and native fixture checks. Selection quality is not promoted by structural validity. Per-case projections can expose information collisions, with no change to thresholds or labels."
+  },
+  "gate": {
+    "min_independent_incidents": 20,
+    "min_model_eligible_incidents": 10,
+    "min_net_decision_wins_vs_deterministic_contrast": 3,
+    "max_one_sided_exact_sign_p": 0.05,
+    "require_positive_net_vs_temporal": true,
+    "max_unsupported_publications": 0,
+    "max_false_resolution_controls": 0
+  }
+}
