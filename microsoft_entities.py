@@ -9,6 +9,10 @@ from correlation_identity import EntityType
 
 MAX_ALERT_ENTITIES = 100
 
+_OPAQUE_LIVE_ID_CAPABILITIES = frozenset({
+    "entra_signins", "sentinel_signins", "entra_role_changes", "defender_alerts",
+})
+
 ENTITY_PATTERNS = {
     "account_entity": re.compile(
         r"ENT1-account-[0-9a-f]{64}"
@@ -20,6 +24,17 @@ ENTITY_PATTERNS = {
         r"ENT1-device-[0-9a-f]{64}"
     ),
 }
+
+
+def require_private_live_source_id(source_event_id, capability):
+    """Reject private native identifiers before issuing a stable evidence citation."""
+    if capability not in _OPAQUE_LIVE_ID_CAPABILITIES:
+        return
+
+    from privacy_protection import UNTRUSTED_TEXT_POLICY_VERSION, protect_text
+
+    if protect_text(source_event_id, policy_version=UNTRUSTED_TEXT_POLICY_VERSION).text != source_event_id:
+        raise PermissionError("Sensitive native evidence identity denied")
 
 
 def extract_defender_entities(

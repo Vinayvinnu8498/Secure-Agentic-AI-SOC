@@ -13,6 +13,7 @@ from microsoft_connectors import MicrosoftEvidenceConnector
 
 from microsoft_entities import (
     extract_defender_entities,
+    require_private_live_source_id,
     validate_entity_details,
 )
 
@@ -305,6 +306,9 @@ class AuthorizedMicrosoftEvidence:
         if batch is not None:
             from llm_client import _protect_alert_data
             from prompt_injection_gate import inspect_prompt_injection
+
+            for record in batch.records:
+                require_private_live_source_id(record.source_event_id, capability)
 
             serialized = batch.model_dump(mode="json")
 

@@ -54,3 +54,38 @@ canaries and selected ordinary inputs. Enterprise precision, recall, and
 operational data governance remain open.
 
 [Enterprise acceptance register](ENTERPRISE_ACCEPTANCE_REGISTER.md)
+
+## Live Microsoft evidence identity and adaptive snapshot export
+
+A synthetic reproduction checked the existing Microsoft connector's opaque
+`source_event_id` field. The v1 evidence scan admitted both a reserved-domain
+email and a documentation-range IPv4 address verbatim as native sign-in IDs.
+Current acquisition screens unpseudonymized native IDs from Entra and Sentinel
+sign-ins, Entra role changes and Defender alerts with the v2 recognizers. Both
+the provider normalization boundary and the independent MCP response validator
+reject private IDs before durable admission. Ordinary opaque IDs keep the same
+citation identity. Canonical evidence and historical checkpoints keep their
+existing verification rules.
+
+The positive export check used authenticated MCP, LangGraph and the production
+report API. Microsoft data and OAuth responses were fixtures. The run acquired
+seven records, durably approved the report, backed up and restored the local
+owner and adaptive checkpoint databases, and read the same authorized report
+from the restore. The checkpoint authority and segmented audit head remained
+at their current positions. A different analyst received the sanitized 404.
+The restored read issued no additional provider request. The segmented audit
+ledger authenticated successfully and retained two completed retrievals and
+one approval. All fourteen sampled provider, bearer and key markers were absent
+from the original and restored SQLite files and the sampled HTTP responses.
+
+The five focused checks cover two provider rejections, two forged MCP response
+rejections and one authorized restore. They cover the sampled native ID field
+and local protected report export. Previously persisted raw IDs, other
+provider free text, unmanaged downloads, proxy logs, tenant-wide privacy recall
+and independently operated or encrypted backups remain open.
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q tests/test_microsoft_snapshot_privacy.py
+```
+
+[Privacy acceptance tests](../tests/test_microsoft_snapshot_privacy.py)

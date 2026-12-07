@@ -78,6 +78,35 @@ schema vocabulary. The regression submits an invalid mapping value under a
 private key and verifies that the HTTP response omits that key. [Privacy and
 reasoning regressions](../tests/test_audit_remediation_reasoning.py)
 
+### AI-01 matched decision evaluation and broader privacy acceptance
+
+Preregistration commit `918f72b` fixes the independent 20-case holdout,
+oracle, comparison budget, scorer, and promotion gate. Existing temporal
+reasoning matched 10 decisions, deterministic contrast 14, and the verified
+model shadow policy 15. Relative to deterministic contrast, the model gained
+three and lost two decisions, net +1 at `p = 0.50`. It failed the frozen gate
+despite thirteen valid proposals, zero unsupported publications, and
+zero false resolutions on controls. All arms used seventeen simulated checks.
+The model added 2.335 s median called-incident latency. Current projection
+and verifier establish eligible comparisons while leaving source-native
+verification readiness unknown. Item 1 and the analyst-value and production
+dependency gates remain open. [Matched contrast evidence](../evaluations/diagnostics/CONTRAST_EFFECTIVENESS_REPORT.md)
+
+Full local regression for this checkpoint passed **1,374 tests with two
+existing Ollama opt-ins skipped**. The previous 1,361-test checkpoint, 42
+targeted audit results, stateful security receipts and original scaling
+evidence remain retained. The old audit and model measurements were not
+repeated.
+
+The broader privacy slice reproduced private opaque Microsoft provider IDs
+entering the legacy admission path. It now rejects those IDs at provider
+normalization and the independent MCP response boundary. Authorized adaptive
+snapshot restore preserved the validated report and current freshness head.
+The tests observed no leakage of the fourteen sampled markers on the tested
+database and response surfaces. Focused compatibility passed 27 tests. Legacy
+stored data, broader provider fields, proxy and unmanaged export surfaces, and
+independent backup controls remain open for item 10. [Privacy acceptance](ENTERPRISE_PRIVACY_ACCEPTANCE.md)
+
 ## Closure procedure
 
 - **Open** means a material requirement lacks accepted evidence. **Partial,

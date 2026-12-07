@@ -118,7 +118,7 @@ def validate_microsoft_response(
     if capability in WORKSPACE_CAPABILITIES:
         namespace += "." + UUID(config.workspace_id).hex
 
-    from microsoft_entities import validate_entity_details
+    from microsoft_entities import require_private_live_source_id, validate_entity_details
 
     for record in batch.records:
 
@@ -157,6 +157,8 @@ def validate_microsoft_response(
             or not context["start"] <= record.event_time < context["end"]
         ):
             raise ValueError("Evidence source or query scope mismatch")
+
+        require_private_live_source_id(record.source_event_id, capability)
 
     from llm_client import _protect_alert_data
     from prompt_injection_gate import inspect_prompt_injection
