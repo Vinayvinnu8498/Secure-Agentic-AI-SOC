@@ -22,3 +22,7 @@ logs/
 .vscode/
 # Private local evidence collections
 lab_collections/
+
+# Evaluation tool installs and local leftovers
+node_modules/
+*.bak

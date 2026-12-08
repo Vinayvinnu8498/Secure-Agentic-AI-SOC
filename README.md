@@ -1,48 +1,101 @@
 # Secure Agentic AI SOC Platform
 
-Local-lab AI security engineering project: authenticated investigation workflows,
-bounded AI evidence selection, validated reports and human-controlled decisions.
-This is not a production SOC or a live enterprise alert feed.
+Reference implementation of a secure, evidence-driven AI investigation platform
+for a Security Operations Center. It runs as a **local lab**: it is not a
+production SOC, has no live enterprise alert feed, and no result here is an
+independent certification.
 
-## Implemented
+## What it does
 
-- FastAPI and LangGraph orchestration with JWT authorization and SQLite state.
-- Authenticated MCP metadata/category access, bounded tool selection and validated evidence.
-- Presidio-based model-facing privacy, injection heuristics and evidence-grounded claim validation.
-- Deterministic standard triage, bounded Ollama investigation and approved-report Copilot.
-- Human review, report correction and separately authorized simulated remediation.
-- Analyst dashboard with full and bounded agentic identity investigation routes.
-- Evaluation scripts and adversarial testing with documented scope and limitations.
+- **Authorized evidence retrieval** from Microsoft Entra, Defender XDR and
+  Sentinel through an authenticated MCP gateway, per-case grants and bounded
+  queries. Evidence is pseudonymized, privacy-checked and qualified before use.
+- **Adaptive investigation** (LangGraph): bounded planning, cross-source
+  correlation, temporal reasoning, competing hypotheses and, with
+  `reasoning_policy="verification_driven"`, source-native verification-driven
+  retrieval with safe stopping and decision-time trace validation.
+- **Grounded reporting**: every claim cites admitted evidence; causation,
+  compromise and remediation are never asserted by the system.
+- **Human control**: analyst review, correction and separately authorized,
+  simulated remediation only.
+- **AI security**: Presidio privacy protection, injection defences, tamper-evident
+  checkpoints and audit integrity, Promptfoo and PyRIT adversarial evaluation.
 
-## Local setup
+## Current status
 
-Use Python 3.12 in a virtual environment and install `requirements.txt`. Configure
-`SOC_JWT_SECRET` with a strong local secret (at least 32 UTF-8 bytes); do not commit
-it. Start Ollama with `llama3.2:1b` available. The optional authenticated MCP
-service uses its separately configured local port and audience. See `docs/ARCHITECTURE.md`
-and `.env.example` for local configuration.
+| Item | Value |
+| --- | --- |
+| Roadmap phase | P5 (SOC and cloud integration) in progress; P1-P4 complete for lab scope |
+| Latest verified checkpoint | `b50cd9a`, Windows 11 / Python 3.12: 1,475 passed, 2 skipped |
+| Enterprise acceptance | 25 requirements, **all still open** - see the register |
+| AI effectiveness | Model-assisted planning has **not** shown reliable superiority over deterministic reasoning (latest frozen result p = 0.50) |
+| Live sources verified | One Entra capability; other sources use fixtures |
 
-    python -m pip install -r requirements.txt
-    python -m uvicorn main:app --host 127.0.0.1 --port 8765
+Authoritative documents:
+[roadmap](docs/PROJECT_ROADMAP.md) ·
+[status](docs/PROJECT_STATUS.md) ·
+[architecture](docs/ARCHITECTURE.md) ·
+[acceptance register](docs/ENTERPRISE_ACCEPTANCE_REGISTER.md) ·
+[evidence log](docs/EVIDENCE_LOG.md)
 
-Open http://127.0.0.1:8765/dashboard. API documentation: `/docs`.
+## Requirements
 
-    python -m pytest tests/ -q
+- Windows 11 or Linux, Python 3.12, about 16 GB RAM. No GPU is required.
+- [Ollama](https://ollama.com) with `llama3.2:1b` and `llama3.2:3b`
+  (`qwen3:4b-thinking` only for the temporal benchmark).
+- Optional for adversarial evaluation: Node.js with Promptfoo 0.126.0 and a
+  separate Python environment with PyRIT 1.2.1 (see `evaluations/`).
+- Optional for cloud checks: Azure CLI, an approved Entra app registration.
 
-Historical Windows replay needs separately retained authorized local evidence;
-it is deliberately not bundled. The committed `Data/` directory contains synthetic
-fixtures. A fresh machine may need additional local setup; independent full
-clean-install reproduction has not been established.
+## Setup (Windows PowerShell)
 
-## Evaluation and limitations
+    py -3.12 -m venv .venv
+    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+    Copy-Item .env.example .env      # then fill in values; never commit .env
+    ollama pull llama3.2:1b
+    ollama pull llama3.2:3b
 
-At checkpoint `8b041dd`, the recorded Windows regression passed 727 tests;
-17 runtime checks and 9 multi-incident security checks passed. These are bounded
-lab results, not independent production certification. Only two registered
-incidents were evaluated, and unfamiliar Copilot questions were directly relevant
-in 3/6 trials. Agentic planning selected 4/5 identity records in the recorded run.
-MITRE eligibility and evidence planning remain case-specific. Raw checkpoint data
-is not application-encrypted; model-facing redaction is not storage minimization.
-Do not ingest live corporate telemetry until the storage and authorization
-boundaries have been reviewed. See `docs/P4_EVALUATION.md` and
-`docs/PROJECT_ROADMAP.md` for the authoritative scope and next milestones.
+At minimum set `SOC_JWT_SECRET` and `SOC_CORRELATION_KEY`. Every setting is
+documented in `.env.example`; optional groups are all-or-nothing and fail closed.
+
+## Run
+
+    # SOC API (dashboard at /dashboard, API docs at /docs)
+    .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8765
+
+    # Authenticated MCP evidence server
+    .\.venv\Scripts\python.exe -m uvicorn mcp_server:mcp.streamable_http_app --factory --host 127.0.0.1 --port 8766
+
+## Test
+
+    .\.venv\Scripts\python.exe -m pytest tests\ -q
+
+Tests use synthetic fixtures and in-process transports; they make no external
+requests. Live-model tests are opt-in (`SOC_RUN_LIVE_OLLAMA_TEST=1`).
+
+## Adversarial evaluation (optional)
+
+Install the evaluation tools **outside** the application environment:
+
+    # Promptfoo (pinned in evaluations/promptfoo/package.json)
+    cd evaluations\promptfoo; npm ci; cd ..\..
+    # PyRIT (separate virtual environment)
+    py -3.12 -m venv $HOME\soc-tools\pyrit-venv
+    & $HOME\soc-tools\pyrit-venv\Scripts\python.exe -m pip install -r evaluations\pyrit\requirements-pyrit.lock.txt
+
+These clients send probes to the locally running API with an analyst token in
+`SOC_EVAL_TOKEN`. Raw reports stay private and outside the repository.
+
+## Limitations
+
+- Lab scope: synthetic and fixture data except one live Entra capability; no
+  production scale, deployment hardening or enterprise identity yet (roadmap P6).
+- Independent validation is outstanding: the effectiveness corpora currently in
+  the repository were written by the implementers.
+- Sentinel sign-in evidence requires Entra ID P1/P2 and an approved diagnostic
+  export; it is not live-verified.
+- Model-facing redaction is not storage minimization; raw checkpoint data is not
+  application-encrypted. Do not ingest live corporate telemetry until storage and
+  authorization boundaries are reviewed.
+- Historical Windows replay requires separately retained authorized local
+  evidence and is deliberately not bundled.

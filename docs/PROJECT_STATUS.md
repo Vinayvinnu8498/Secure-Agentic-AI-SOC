@@ -254,7 +254,8 @@ Current checkpoint: P4 evaluation/regression complete within tested scope; 128C 
 
 Project: Secure Agentic AI SOC Platform
 
-Current phase: P3.8 - Documentation and milestone commit (pending).
+Current phase: P5 - SOC and cloud integrations (latest checkpoint b50cd9a; see the dated sections at the end of this file).
+Earlier sections are retained as dated history and are not the current state.
 
 Environment: Local security engineering lab.
 This is not a production SOC deployment.
@@ -272,9 +273,9 @@ This is not a production SOC deployment.
 |---|---|---|
 | P1 | Engineering consolidation | Baseline committed; outstanding checks remain |
 | P2 | Agentic AI and authenticated MCP | Committed f4690d4; verified within scope |
-| P3 | AI red teaming and data protection | P3.1–P3.7 executed; P3.8 pending |
-| P4 | Security evaluation and measurable results | Pending |
-| P5 | SOC and cloud integrations | Pending |
+| P3 | AI red teaming and data protection | Complete for lab scope; carried privacy items tracked in the acceptance register |
+| P4 | Security evaluation and measurable results | Complete for lab scope; independent validation outstanding |
+| P5 | SOC and cloud integrations | In progress (b50cd9a) |
 | P6 | Deployment readiness | Pending |
 | P7 | Enterprise dashboard refinement | Pending |
 | P8 | Portfolio delivery | Pending |
@@ -386,7 +387,7 @@ P3.6 live: six successful privacy events, ten redaction occurrences, six correct
 - P6: carry forward clean-environment installation, comprehensive secret scanning, Docker/CI and stronger offline isolation verification. Dependency dry run and pip check do not establish clean installation.
 - P7–P8: enterprise dashboard and portfolio delivery remain pending.
 
-## Next Action
+## Historical next action (P3.8, superseded)
 
 Complete P3.8 reviewed Git checkpoint, then begin P4. Keep evaluation inputs and raw reports private; do not publish runtime databases, credentials or personal telemetry.
 
@@ -543,3 +544,9 @@ Status: implemented; local Linux regression 1,475 passed, 2 skipped; Windows
 - Development diagnostic only: same decisive accuracy, 8 fewer retrievals over
   10 implementer-written cases. Independent holdout still required.
 - AI adviser not promoted; deterministic selection retained.
+
+## P1-P4 completion batch A (2026-12-08)
+
+Configuration template, README, stale phase labels and evaluation tool pinning completed locally.
+Batch B (P3 carried privacy items: encoded secrets, stored-data leakage scanning, Copilot report
+sanitization edge cases) is next. Clean install on a fresh machine remains a P6 item.

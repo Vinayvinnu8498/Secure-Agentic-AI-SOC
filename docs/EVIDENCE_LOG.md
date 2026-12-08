@@ -464,3 +464,18 @@ encryption, retention controls or production readiness.
 - Local full regression (Linux, Python 3.13): 1,475 passed, 2 skipped. Windows 11 / Python 3.12: focused 51 passed; full 1,475 passed, 2 skipped; development diagnostic reproduced (38 -> 30 retrievals, 8/8 decisive in both arms); live openapi lists verification_driven; MCP port 8766 listening.
 - Development diagnostic: evaluations/diagnostics/verification_investigation_dev_results.json
   (implementer-labelled; not acceptance).
+
+## E-P1P4-COMPLETION-A - Configuration, documentation and evaluation tooling (2026-12-08)
+
+- `.env.example` now documents every setting read by the code (previously 2 of about 30), with
+  no secret values; `tests/test_repository_hygiene.py` keeps it in step with the code.
+- README rewritten to the b50cd9a state; stale "P3.8 current" / "P4 pending" labels marked historical.
+- Evaluation tooling pinned outside the application environment: Promptfoo 0.126.0 (the version in
+  earlier P3/P4 evidence) with `package-lock.json`; PyRIT 1.2.1 (`requirements-pyrit.txt`, Windows
+  lock from the installed environment).
+- Supply chain: `npm audit` on Promptfoo 0.126.0 reported 6 transitive vulnerabilities (3 critical,
+  3 high), including cross-spawn Windows argument injection and a ws pong DoS. npm overrides pin
+  cross-spawn 7.1.2 and ws 8.23.1; lockfile audit then reports 0. Promptfoo runtime compatibility
+  with the overrides must be confirmed on Windows.
+- `scripts/archive_local_leftovers.ps1`: dry-run-by-default move of untracked old patches, READMEs
+  and backups to an archive outside the repository, with a SHA-256 manifest. Nothing deleted.

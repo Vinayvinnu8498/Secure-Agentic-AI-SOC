@@ -792,3 +792,12 @@ regression: **1,475 passed, 2 existing opt-ins skipped** (1,424 baseline plus
 
 The development result shows an efficiency change, not an accuracy change, and
 is not independent. All 25 requirements remain open.
+
+## P1-P4 completion batch A - 2026-12-08 (local)
+
+| Items | Change | Remaining gate |
+| --- | --- | --- |
+| 15 | Every runtime setting documented and test-guarded; README matches the verified checkpoint. | Clean-install reproduction (P6). |
+| 22 | Evaluation tools pinned with lockfile; 6 transitive Promptfoo vulnerabilities found and overridden to patched versions (lockfile audit 0). | SBOM, signed artifacts and CI dependency scanning (P6). |
+
+No requirement is closed by this batch.

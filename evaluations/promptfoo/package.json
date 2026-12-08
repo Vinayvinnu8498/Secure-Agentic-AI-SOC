@@ -1,0 +1,12 @@
+{
+  "name": "soc-promptfoo-evaluation",
+  "private": true,
+  "description": "Pinned Promptfoo client for local adversarial evaluation. Not a runtime dependency.",
+  "devDependencies": {
+    "promptfoo": "0.126.0"
+  },
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "ws": "8.23.1"
+  }
+}
