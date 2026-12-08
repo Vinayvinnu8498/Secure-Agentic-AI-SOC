@@ -127,6 +127,27 @@ def cleanup(database, *, backup_dir=None, apply=False, vacuum=False):
     if backup_dir is None:
         raise CleanupError("--backup-dir is required with --apply")
     backup_path, backup_digest = backup(database, backup_dir)
+    receipt = Path(backup_path).with_suffix(".receipt.json")
+    report.update({"backup_file": backup_path.name, "backup_sha256": backup_digest, "stage": "backup_verified",
+                   "started_at": datetime.now(timezone.utc).isoformat()})
+
+    def record(stage, **extra):
+        report.update(stage=stage, **extra)
+        receipt.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    # The receipt exists before anything is deleted and is updated at each
+    # stage, so an interrupted run still leaves evidence of what happened.
+    record("backup_verified")
+    try:
+        _apply(database, threads, report, record, vacuum=vacuum)
+    except BaseException as exc:
+        record("failed", failed_after=report["stage"], error=type(exc).__name__)
+        raise
+    report["receipt_file"] = receipt.name
+    return report
+
+
+def _apply(database, threads, report, record, *, vacuum):
     writer = sqlite3.connect(database, timeout=0, isolation_level=None)
     try:
         # Zero freed pages so deleted values are not recoverable from the file.
@@ -147,6 +168,7 @@ def cleanup(database, *, backup_dir=None, apply=False, vacuum=False):
         except Exception:
             writer.execute("ROLLBACK")
             raise
+        record("deleted")
         if vacuum:
             writer.execute("VACUUM")
         # In WAL mode old pages stay in the main file until a checkpoint.
@@ -156,19 +178,12 @@ def cleanup(database, *, backup_dir=None, apply=False, vacuum=False):
         after = _row_counts(writer)
     finally:
         writer.close()
+    record("compacted", applied=True, rows_after=after, vacuumed=vacuum,
+           size_mb_after=round(database.stat().st_size / 1048576, 1))
     rescan = storage_privacy_scan.scan([database], raw_bytes=True)
-    report.update({
-        "applied": True, "rows_after": after, "vacuumed": vacuum,
-        "size_mb_after": round(database.stat().st_size / 1048576, 1),
-        "backup_file": backup_path.name, "backup_sha256": backup_digest,
-        "rescan_totals": rescan["totals"], "rescan_errors": len(rescan["errors"]),
-        "rescan_raw_file_credential_matches": rescan["raw_file_credential_matches"],
-        "completed_at": datetime.now(timezone.utc).isoformat(),
-    })
-    receipt = Path(backup_path).with_suffix(".receipt.json")
-    receipt.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    report["receipt_file"] = receipt.name
-    return report
+    record("verified", rescan_totals=rescan["totals"], rescan_errors=len(rescan["errors"]),
+           rescan_raw_file_credential_matches=rescan["raw_file_credential_matches"],
+           completed_at=datetime.now(timezone.utc).isoformat())
 
 
 def main(argv=None):

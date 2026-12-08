@@ -253,3 +253,26 @@ def test_raw_byte_scan_detects_deleted_but_recoverable_values(tmp_path):
     assert report["raw_file_credential_matches"] >= 1
     assert scanner.exit_code(report) == 1
     assert scanner.exit_code(scanner.scan([database])) == 0
+
+
+def test_interrupted_cleanup_still_leaves_a_receipt(legacy_store):
+    database, backup_dir = legacy_store
+
+    def interrupted(*_args, **_kwargs):
+        raise KeyboardInterrupt
+
+    with patch.object(cleanup.storage_privacy_scan, "scan", interrupted):
+        with pytest.raises(KeyboardInterrupt):
+            cleanup.cleanup(database, backup_dir=backup_dir, apply=True, vacuum=True)
+    receipt, = backup_dir.glob("*.receipt.json")
+    record = json.loads(receipt.read_text(encoding="utf-8"))
+    assert record["stage"] == "failed" and record["failed_after"] == "compacted"
+    assert record["error"] == "KeyboardInterrupt" and record["applied"] is True
+    assert record["backup_sha256"] and SECRET not in receipt.read_text(encoding="utf-8")
+
+
+def test_completed_cleanup_receipt_reaches_verified_stage(legacy_store):
+    database, backup_dir = legacy_store
+    report = cleanup.cleanup(database, backup_dir=backup_dir, apply=True)
+    record = json.loads((backup_dir / report["receipt_file"]).read_text(encoding="utf-8"))
+    assert record["stage"] == "verified" and record["rescan_raw_file_credential_matches"] == 0

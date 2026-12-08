@@ -818,3 +818,10 @@ No requirement is closed by this batch.
 | 13 | Owner reads of reports and correlation reviews audited; unauditable reads refused; denied reads recorded. | Independent audit-trail review; tamper-evident export of read events (P6). |
 
 No requirement is closed by this batch.
+
+## P5 hardening part 1b - 2026-12-08 (local)
+
+| Items | Change | Remaining gate |
+| --- | --- | --- |
+| 10 | Operator store cleaned (raw-byte scan exit 0); cleanup receipts survive interruption. | Encryption at rest, retention (P6). |
+| 13, 15 | Test suite isolated from real stores; previously test events polluted the lab audit trail. | Archive-and-reset of the polluted operator audit log; audit trail separation per environment (P6). |

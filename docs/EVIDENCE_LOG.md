@@ -520,3 +520,20 @@ encryption, retention controls or production readiness.
 - Read access: `adaptive_report_viewed`, `adaptive_correlation_viewed` and `adaptive_read_denied`
   audit events. A read that cannot be audited is refused (503); a refused foreign read is logged
   and still returns 404.
+
+## E-P5-H1b - Operator cleanup result and test-suite storage isolation (2026-12-08)
+
+- Operator cleanup (Windows): the first `--apply` run (backup 22:36Z, 215.7 MB) removed the 9 affected
+  threads but stopped before writing its receipt. Reconstructed evidence: the backup breakdown shows
+  exactly the removed data (122 credential-like values, 50 distinct, 9 threads); a second run found 0
+  affected threads; `storage_privacy_scan.py --raw-bytes` over all local stores exited 0, with no
+  credential in live rows or recoverable bytes. The cleanup tool now writes its receipt before deleting
+  and updates it at every stage, including on interruption.
+- Defect found: 17 test files wrote synthetic investigations into the operator's real state database
+  (about 76 threads per full run here) and test events into the repository's real `logs/audit.jsonl`.
+  This explains most of the 1,700 synthetic threads in the operator store and mixed test events into
+  the lab audit trail. Fixed with `tests/conftest.py` (per-session temporary storage set before any
+  import) and a guard test. Verified: a full suite run left the default state database and the
+  repository audit log byte-identical.
+- Open: the operator's existing lab store and audit log still contain historical test-generated
+  records; an archive-and-reset decision is pending with the operator.
