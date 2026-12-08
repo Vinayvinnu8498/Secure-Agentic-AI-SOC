@@ -501,3 +501,22 @@ encryption, retention controls or production readiness.
   nine of ten full runs; one run reported a single failure that was not captured and did not recur
   in nine further full runs or fifteen focused runs. Recorded as an unexplained intermittent
   failure, not as closed. Windows confirmation pending.
+
+## E-P5-H1 - Storage findings, legacy cleanup and audited reads (2026-12-08)
+
+- Operator scan of local stores (Windows): adaptive investigation stores, audit log, grant files and
+  lab remediation store clean. Legacy standard-workflow `investigations.sqlite3` (212.7 MB):
+  IPv4 100,290 occurrences of one documentation-range address (synthetic fixtures, 1,696 threads);
+  e-mail 123 occurrences of 4 reserved test-domain addresses; 122 credential-like `password=`-style
+  values (50 distinct, 4 identical to repository test material, all value-shaped, 9 threads).
+  Most likely legacy red-team input stored before ingress minimization; not proven.
+- Current alert ingress verified to store no credential forms at rest (assignment, base64, AWS key,
+  zero-width split) by scanning the real API path's database files.
+- `legacy_storage_cleanup.py`: dry run by default; verified external backup (integrity_check, row
+  counts, SHA-256); deletes only affected threads in one transaction; secure_delete and WAL
+  checkpoint so deleted values are not recoverable from the file; counts-only receipt.
+- Found during testing: deletion plus VACUUM left the deleted value in the main file under WAL mode
+  until a checkpoint. Fixed; `storage_privacy_scan.py --raw-bytes` now detects such remnants.
+- Read access: `adaptive_report_viewed`, `adaptive_correlation_viewed` and `adaptive_read_denied`
+  audit events. A read that cannot be audited is refused (503); a refused foreign read is logged
+  and still returns 404.

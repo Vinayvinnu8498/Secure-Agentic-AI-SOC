@@ -38,6 +38,10 @@ ALLOWED_EVENTS = {
     "adaptive_report_export_created",
     "adaptive_report_export_restored",
     "adaptive_report_export_revoked",
+    # Read access to adaptive investigation results (owner reads and denials).
+    "adaptive_report_viewed",
+    "adaptive_correlation_viewed",
+    "adaptive_read_denied",
 
     # Human review events
     "human_review_requested",
@@ -124,6 +128,9 @@ def write_audit_event(
         "adaptive_report_export_created": "success",
         "adaptive_report_export_restored": "success",
         "adaptive_report_export_revoked": "success",
+        "adaptive_report_viewed": "success",
+        "adaptive_correlation_viewed": "success",
+        "adaptive_read_denied": "denied",
     }
     if event_type in adaptive_outcomes:
         if (outcome != adaptive_outcomes[event_type] or tool_name is not None

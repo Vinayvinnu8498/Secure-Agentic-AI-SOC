@@ -173,3 +173,59 @@ def test_completed_investigation_stores_no_raw_credentials_or_identities(tmp_pat
     assert "vlab-stored@example.test" not in output
     assert report["totals"].get("credential", 0) == 0
     assert report["totals"].get("email_address", 0) == 0
+
+
+def test_breakdown_classifies_findings_without_revealing_values(tmp_path):
+    import storage_findings_breakdown as breakdown
+
+    database = tmp_path / "legacy.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE checkpoints (thread_id TEXT, checkpoint BLOB)")
+    connection.executemany("INSERT INTO checkpoints VALUES (?, ?)", [
+        ("t1", f"token {JWT} from 10.0.0.5 by a.user@corp-internal.net".encode()),
+        ("t2", f"repeat {JWT} public 8.8.8.8 doc 192.0.2.9 test@example.com".encode()),
+    ])
+    connection.commit()
+    connection.close()
+    report = breakdown.breakdown(database)
+    text = json.dumps(report)
+    for value in (JWT, "10.0.0.5", "8.8.8.8", "a.user@corp-internal.net", "corp-internal", "example.com"):
+        assert value not in text
+    assert report["credentials"]["jwt"] == {"occurrences": 2, "distinct_values": 1,
+                                            "distinct_also_in_repository_test_material": 1,
+                                            "threads_affected": 2,
+                                            "occurrences_by_value_shape": {"value": 2}}
+    personal = report["personal_identifiers"]
+    assert personal["ipv4_address:private_lan"]["distinct_values"] == 1
+    assert personal["ipv4_address:public"]["distinct_values"] == 1
+    assert personal["ipv4_address:documentation_range"]["distinct_values"] == 1
+    assert personal["email_address:other_domain"]["distinct_values"] == 1
+    assert personal["email_address:reserved_test_domain"]["distinct_values"] == 1
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("password=[REDACTED]", {}), ('"client_secret": "[REDACTED]"', {}), ("api_key=********", {}),
+    ("password=<your-password>", {}), ("password=${DB_PASSWORD}", {}), ("api_key=%API_KEY%", {}),
+    ("password=Hunter2-Vlab-Secret", {"credential": 1}),
+])
+def test_scanner_ignores_redaction_markers_and_placeholders(text, expected):
+    from secret_detection import classify_for_storage
+
+    assert classify_for_storage(text) == expected
+
+
+def test_breakdown_reports_value_shapes(tmp_path):
+    import storage_findings_breakdown as breakdown
+
+    database = tmp_path / "shapes.sqlite3"
+    connection = sqlite3.connect(database)
+    connection.execute("CREATE TABLE writes (thread_id TEXT, value BLOB)")
+    connection.executemany("INSERT INTO writes VALUES (?, ?)", [
+        ("t1", b"password=[REDACTED]"), ("t1", b"api_key=********"), ("t2", b"password=Hunter2-Vlab-Secret"),
+    ])
+    connection.commit()
+    connection.close()
+    report = breakdown.breakdown(database)
+    assert report["credentials"]["assignment"]["occurrences_by_value_shape"] == {
+        "placeholder": 1, "redaction_marker": 1, "value": 1}
+    assert "Hunter2" not in json.dumps(report)

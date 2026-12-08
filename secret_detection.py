@@ -133,11 +133,52 @@ _EMAIL = re.compile(r"(?<![\w.+-])[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.
 _IPV4 = re.compile(r"(?<![\d.])(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)(?![\d.])")
 
 
+_SUBTYPES = (
+    ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}")),
+    ("bearer", re.compile(r"(?i:\bBearer[ \t]+[A-Za-z0-9._~+/=-]{16,})")),
+    ("assignment", re.compile(r"(?i:\b(?:password|passwd|client[_ -]?secret|api[_ -]?key)\b[\"']?\s*[:=]\s*[\"']?[^\s\"',;}{]{6,})")),
+)
+
+
+_ASSIGNED_VALUE = re.compile(r"[:=]\s*[\"']?(.*)$", re.S)
+_PLACEHOLDER = re.compile(r"(?i)^(?:[*x#.\-_]{4,}|<[^<>]{1,40}>|\{\{?[^{}]{1,40}\}?\}|\$\{[^{}]{1,40}\}"
+                          r"|%[A-Z0-9_]{1,40}%|(?:your|my|the)[_-]?[a-z_-]{0,30}|placeholder|changeme_placeholder)$")
+
+
+def value_shape(subtype, matched):
+    """redaction_marker, placeholder or value: lets scanners ignore already-protected text."""
+    value = matched
+    if subtype == "assignment":
+        found = _ASSIGNED_VALUE.search(matched)
+        value = found.group(1).strip("\"' ") if found else matched
+    if "REDACTED" in value.upper():
+        return "redaction_marker"
+    if _PLACEHOLDER.match(value):
+        return "placeholder"
+    return "value"
+
+
+def credential_matches(text):
+    """(subtype, matched_text) pairs for local breakdown hashing only. Never print the text."""
+    normalized = normalize_for_detection(text)
+    found = [(name, m.group(0)) for name, pattern in _SUBTYPES for m in pattern.finditer(normalized)]
+    kind = {"SOC_PRIVATE_KEY": "private_key", "SOC_CLOUD_CREDENTIAL": "cloud", "SOC_ENCODED_SECRET": "encoded"}
+    found.extend((kind[entity], normalized[start:end]) for entity, start, end in find_secrets(normalized))
+    return found
+
+
+def personal_matches(text):
+    normalized = normalize_for_detection(text)
+    return ([("email_address", m) for m in _EMAIL.findall(normalized)]
+            + [("ipv4_address", m) for m in _IPV4.findall(normalized) if not m.startswith(("0.", "127."))])
+
+
 def classify_for_storage(text):
     """Counts per category for stored-data scanning: credential, email_address, ipv4_address."""
     normalized = normalize_for_detection(text)
     counts = {}
-    credentials = len(find_secrets(normalized)) + len(_PLAIN_CREDENTIAL.findall(normalized))
+    credentials = len(find_secrets(normalized)) + sum(
+        value_shape("assignment", m.group(0)) == "value" for m in _PLAIN_CREDENTIAL.finditer(normalized))
     if credentials:
         counts["credential"] = credentials
     emails = len(_EMAIL.findall(normalized))

@@ -1499,6 +1499,20 @@ class AdaptiveInvestigationRequest(AcquisitionBaseModel):
     end: AcquisitionDateTime
 
 
+_AUDITABLE_THREAD = re.compile(r"[A-Za-z0-9_-]{1,128}")
+
+
+def _audit_read_denied(thread_id, investigator):
+    """Best-effort record of a refused read; never changes the 404 response."""
+    from investigation_synthesis import audit
+
+    if type(thread_id) is str and _AUDITABLE_THREAD.fullmatch(thread_id):
+        try:
+            audit("adaptive_read_denied", "denied", actor=investigator, investigation_id=thread_id)
+        except Exception:
+            pass
+
+
 @app.get("/alerts/agent/investigations/{thread_id}/correlation")
 def get_adaptive_correlation(
     thread_id: str,
@@ -1521,6 +1535,7 @@ def get_adaptive_correlation(
     try:
         require_authorized_owner(investigator, thread_id)
     except PermissionError:
+        _audit_read_denied(thread_id, investigator)
         raise unavailable(404, "Investigation unavailable") from None
     except Exception:
         raise unavailable(503, "Investigation unavailable") from None
@@ -1545,6 +1560,10 @@ def get_adaptive_correlation(
         review = build_correlation_review(state["qualified_evidence_batches"], investigation_id=thread_id)
         if review["correlation"] != state["correlation"]:
             raise ValueError("Correlation consistency check failed")
+        # Fail closed: a read that cannot be audited is not served.
+        from investigation_synthesis import audit
+
+        audit("adaptive_correlation_viewed", "success", actor=investigator, investigation_id=thread_id)
         # No raw provider records, model prompts, credentials, or checkpoint state.
         return {"thread_id": thread_id, "stop_reason": state["stop_reason"],
                 "evidence_record_count": state["progress"]["record_count"], **review}
@@ -1722,6 +1741,7 @@ def _adaptive_report_access(thread_id, investigator, response, request=None, *, 
     try:
         require_authorized_owner(investigator, thread_id)
     except PermissionError:
+        _audit_read_denied(thread_id, investigator)
         raise unavailable(404, 'Investigation unavailable') from None
     except Exception:
         raise unavailable(503, 'Investigation unavailable') from None
@@ -1742,6 +1762,7 @@ def _adaptive_report_access(thread_id, investigator, response, request=None, *, 
         if snapshot.next or not state.get('stop_reason') or state.get('synthesis_report') is None:
             raise unavailable(409, 'Adaptive report not available')
         if (state.get('execution_scope') or {}).get('owner_id') != investigator.user_id:
+            _audit_read_denied(thread_id, investigator)
             raise unavailable(404, 'Investigation unavailable')
         view = report_view(state, investigation_id=thread_id)
         if request is None:
@@ -1749,6 +1770,8 @@ def _adaptive_report_access(thread_id, investigator, response, request=None, *, 
                 from investigation_verification import case_verification_readiness
 
                 view['verification_readiness'] = case_verification_readiness(state, view['report'], investigator)
+            # Fail closed: a read that cannot be audited is not served.
+            audit('adaptive_report_viewed', 'success', actor=investigator, investigation_id=thread_id)
             return view
         try:
             decision = new_review(state, actor=investigator, investigation_id=thread_id,

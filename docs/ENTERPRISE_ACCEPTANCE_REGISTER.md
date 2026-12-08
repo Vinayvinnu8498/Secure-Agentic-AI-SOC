@@ -809,3 +809,12 @@ No requirement is closed by this batch.
 | 8, 10 | Encoded, obfuscated and cloud-format secrets redacted before model use; structured credential fields redacted; read-only stored-data scanner with count-only output. | Scan of legacy local stores, export and proxy logs; privacy recall measured on an independent corpus; storage minimization and encryption (P6). |
 
 No requirement is closed by this batch.
+
+## P5 hardening part 1 - 2026-12-08 (local)
+
+| Items | Change | Remaining gate |
+| --- | --- | --- |
+| 10 | Legacy at-rest findings measured and classified without exposing values; secure cleanup with verified backup; raw-byte remnant detection; current ingress proven clean at rest. | Operator cleanup receipt; encryption at rest and retention policy (P6). |
+| 13 | Owner reads of reports and correlation reviews audited; unauditable reads refused; denied reads recorded. | Independent audit-trail review; tamper-evident export of read events (P6). |
+
+No requirement is closed by this batch.

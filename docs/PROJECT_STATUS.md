@@ -556,3 +556,9 @@ sanitization edge cases) is next. Clean install on a fresh machine remains a P6 
 Encoded-secret detection, obfuscation normalization, structured credential field names and a
 read-only stored-data leakage scanner implemented and tested locally. Legacy stored data on the
 operator's machine has not yet been scanned; results are recorded only after that run.
+
+## P5 hardening part 1 (2026-12-08)
+
+Legacy credential-like values located and a verified, secure cleanup tool provided; result reads
+audited. Operator cleanup of the local legacy store pending. Part 2 (checkpoint rollback detection,
+single-server execution lock, automatic resume, clock-skew handling) next.

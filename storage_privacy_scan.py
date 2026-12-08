@@ -83,6 +83,29 @@ def scan_text_file(path):
     return [{"category": category, "count": count} for category, count in sorted(totals.items())]
 
 
+def scan_raw_bytes(path):
+    """Credential matches in the raw file and its WAL, including deleted-but-unzeroed pages."""
+    total = 0
+    chunk, overlap = 4 * 1024 * 1024, 8192
+    for candidate in (Path(path), Path(str(path) + "-wal")):
+        if not candidate.is_file():
+            continue
+        with open(candidate, "rb") as handle:
+            tail = b""
+            while True:
+                block = handle.read(chunk)
+                if not block:
+                    break
+                data = tail + block
+                # Count only matches that end beyond the carried-over overlap.
+                text = data.decode("latin-1")
+                total += classify_for_storage(text).get("credential", 0)
+                if tail:
+                    total -= classify_for_storage(tail.decode("latin-1")).get("credential", 0)
+                tail = data[-overlap:]
+    return max(total, 0)
+
+
 def _targets(paths):
     for raw in paths:
         path = Path(raw).expanduser()
@@ -94,9 +117,9 @@ def _targets(paths):
             yield path
 
 
-def scan(paths):
+def scan(paths, *, raw_bytes=False):
     report = {"detector_version": DETECTOR_VERSION, "targets": [], "errors": [],
-              "values_reported": False}
+              "values_reported": False, "raw_bytes_checked": raw_bytes}
     for index, path in enumerate(_targets(paths)):
         label = f"target-{index:03d}{path.suffix.lower()}"
         try:
@@ -105,12 +128,21 @@ def scan(paths):
         except (OSError, ValueError, sqlite3.Error) as exc:
             report["errors"].append({"target": label, "error": type(exc).__name__})
             continue
-        report["targets"].append({"target": label, "name": path.name, "kind": kind, "findings": findings})
+        entry = {"target": label, "name": path.name, "kind": kind, "findings": findings}
+        if raw_bytes and kind == "sqlite":
+            try:
+                entry["raw_file_credential_matches"] = scan_raw_bytes(path)
+            except OSError as exc:
+                report["errors"].append({"target": label, "error": type(exc).__name__})
+        report["targets"].append(entry)
     categories = {}
     for target in report["targets"]:
         for item in target["findings"]:
             categories[item["category"]] = categories.get(item["category"], 0) + item["count"]
     report["totals"] = dict(sorted(categories.items()))
+    if raw_bytes:
+        report["raw_file_credential_matches"] = sum(
+            t.get("raw_file_credential_matches", 0) for t in report["targets"])
     return report
 
 
@@ -118,7 +150,8 @@ def exit_code(report, *, fail_on_personal=False):
     if report["errors"]:
         return 2
     totals = report["totals"]
-    if totals.get("credential") or (fail_on_personal and PERSONAL & set(totals)):
+    if (totals.get("credential") or report.get("raw_file_credential_matches")
+            or (fail_on_personal and PERSONAL & set(totals))):
         return 1
     return 0
 
@@ -134,13 +167,15 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Read-only stored-data leakage scan (counts only).")
     parser.add_argument("paths", nargs="*", help="Files or directories to scan")
     parser.add_argument("--configured", action="store_true", help="Also scan configured runtime stores")
+    parser.add_argument("--raw-bytes", action="store_true",
+                        help="Also check raw database and WAL bytes for deleted-but-recoverable values")
     parser.add_argument("--fail-on-personal", action="store_true",
                         help="Exit 1 when e-mail or IPv4 addresses are stored in the clear")
     args = parser.parse_args(argv)
     paths = list(args.paths) + (default_paths() if args.configured else [])
     if not paths:
         parser.error("No scan targets")
-    report = scan(paths)
+    report = scan(paths, raw_bytes=args.raw_bytes)
     print(json.dumps(report, indent=2))
     return exit_code(report, fail_on_personal=args.fail_on_personal)
 
