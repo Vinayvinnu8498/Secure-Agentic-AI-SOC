@@ -13,8 +13,9 @@ SECRET_NAME = re.compile(r"(KEY|SECRET|TOKEN)(_ID)?$")
 
 def _referenced_settings():
     names = set()
-    sources = list(ROOT.glob("*.py")) + list((ROOT / "evaluations").rglob("*.py")) + list(
-        (ROOT / "evaluations").rglob("*.mjs")) + list((ROOT / "tests").glob("*.py"))
+    evaluation = [path for pattern in ("*.py", "*.mjs") for path in (ROOT / "evaluations").rglob(pattern)
+                  if "node_modules" not in path.parts]
+    sources = list(ROOT.glob("*.py")) + evaluation + list((ROOT / "tests").glob("*.py"))
     for path in sources:
         text = path.read_text(encoding="utf-8-sig", errors="replace")
         for match in ENV_REFERENCE.finditer(text):

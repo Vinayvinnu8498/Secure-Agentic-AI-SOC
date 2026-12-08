@@ -479,3 +479,25 @@ encryption, retention controls or production readiness.
   with the overrides must be confirmed on Windows.
 - `scripts/archive_local_leftovers.ps1`: dry-run-by-default move of untracked old patches, READMEs
   and backups to an archive outside the repository, with a SHA-256 manifest. Nothing deleted.
+
+## E-P3-CARRIED-B - Encoded secrets, obfuscation and stored-data scanning (2026-12-08)
+
+- `secret_detection.py` (detector set soc-secrets-1): private keys, cloud credentials (AWS key IDs,
+  GitHub/Slack tokens, Azure storage keys and SAS signatures, API secret keys) and base64, base64url,
+  hex and percent-encoded secrets, decoded up to two levels. Spans only; values never returned.
+- `privacy_protection.protect_text`: adds the secret recognizer to both policies and normalizes
+  model-facing text first (NFKC, invisible format characters removed), so zero-width, bidi and
+  full-width obfuscation no longer hides a credential. Redaction is additive; policy identifiers
+  soc-privacy-v1/v2 are unchanged and existing audit records stay valid. Residual: the policy
+  identifier alone no longer names the detector set; `DETECTOR_VERSION` does.
+- Structured model input: prefixed/suffixed credential field names (x-api-key, db_password,
+  *_connection_string, *_sas, *_token) are redacted; `token_count`-style fields are kept.
+- Source identifiers containing invisible characters are now denied (fail closed).
+- `storage_privacy_scan.py`: read-only scan of SQLite stores (all tables and columns, including
+  LangGraph checkpoint blobs) and JSON/JSONL/log files; reports locations and counts only.
+  A synthetic production-graph run stored no credentials, e-mail or IPv4 addresses in the clear
+  (checkpoint DB, owner DB, audit log, grant file).
+- Tests: tests/test_p3_privacy_hardening.py (41). Linux / Python 3.13: 1,522 passed, 2 skipped in
+  nine of ten full runs; one run reported a single failure that was not captured and did not recur
+  in nine further full runs or fifteen focused runs. Recorded as an unexplained intermittent
+  failure, not as closed. Windows confirmation pending.

@@ -67,6 +67,13 @@ def _protect_counted(text, counts, *, policy_version=POLICY_VERSION):
     return result.text
 
 
+def _secret_field_name(normalized):
+    """Prefixed or suffixed credential field names such as x_api_key or db_password."""
+    return (any(part in normalized for part in ("password", "passwd", "secret", "private_key", "apikey"))
+            or normalized.endswith(("_api_key", "_token", "_authorization", "_jwt", "_pwd", "_credential",
+                                    "_credentials", "_connection_string", "_sas")))
+
+
 def _protect_alert_data(value, counts=None):
     """Build a model-only copy of JSON-compatible alert data."""
     if isinstance(value, str):
@@ -85,7 +92,7 @@ def _protect_alert_data(value, counts=None):
                 "client_secret", "access_token", "refresh_token",
                 "authorization", "token", "jwt", "secret", "ssn",
                 "social_security_number", "credit_card", "card_number",
-            }:
+            } or _secret_field_name(normalized):
                 result[key] = "[REDACTED]"
                 if counts is not None:
                     counts["SENSITIVE_FIELD"] += 1

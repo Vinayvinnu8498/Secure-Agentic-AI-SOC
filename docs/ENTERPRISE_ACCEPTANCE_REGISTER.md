@@ -801,3 +801,11 @@ is not independent. All 25 requirements remain open.
 | 22 | Evaluation tools pinned with lockfile; 6 transitive Promptfoo vulnerabilities found and overridden to patched versions (lockfile audit 0). | SBOM, signed artifacts and CI dependency scanning (P6). |
 
 No requirement is closed by this batch.
+
+## P3 carried privacy items (batch B) - 2026-12-08 (local)
+
+| Items | Change | Remaining gate |
+| --- | --- | --- |
+| 8, 10 | Encoded, obfuscated and cloud-format secrets redacted before model use; structured credential fields redacted; read-only stored-data scanner with count-only output. | Scan of legacy local stores, export and proxy logs; privacy recall measured on an independent corpus; storage minimization and encryption (P6). |
+
+No requirement is closed by this batch.

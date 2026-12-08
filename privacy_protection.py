@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from threading import Lock
 
-from presidio_analyzer import AnalyzerEngine, Pattern, PatternRecognizer
+from presidio_analyzer import AnalyzerEngine, EntityRecognizer, Pattern, PatternRecognizer, RecognizerResult
 from presidio_analyzer.nlp_engine import NlpEngineProvider
 from presidio_anonymizer import AnonymizerEngine
 from presidio_anonymizer.entities import OperatorConfig
@@ -25,6 +25,10 @@ ENTITY_THRESHOLDS = {
     "SOC_JWT": 1.0,
     "SOC_BEARER_TOKEN": 1.0,
     "SOC_CREDENTIAL": 1.0,
+    # Detector set soc-secrets-1 (secret_detection.py): additive, redaction only.
+    "SOC_PRIVATE_KEY": 1.0,
+    "SOC_CLOUD_CREDENTIAL": 1.0,
+    "SOC_ENCODED_SECRET": 1.0,
 }
 
 _POLICY_THRESHOLDS = {
@@ -37,6 +41,25 @@ _POLICY_THRESHOLDS = {
 }
 
 _ENGINE_LOCK = Lock()
+
+
+class _SecretRecognizer(EntityRecognizer):
+    """Private keys, cloud credentials and base64/hex/percent-encoded secrets."""
+
+    ENTITIES = ["SOC_PRIVATE_KEY", "SOC_CLOUD_CREDENTIAL", "SOC_ENCODED_SECRET"]
+
+    def __init__(self):
+        super().__init__(supported_entities=self.ENTITIES, supported_language="en",
+                         name="SocSecretRecognizer")
+
+    def load(self):
+        return None
+
+    def analyze(self, text, entities, nlp_artifacts=None):
+        from secret_detection import find_secrets
+
+        return [RecognizerResult(entity_type=entity, start=start, end=end, score=1.0)
+                for entity, start, end in find_secrets(text) if entity in entities]
 
 
 class PrivacyProtectionError(ValueError):
@@ -127,6 +150,8 @@ def _create_engines():
             )
         )
 
+    analyzer.registry.add_recognizer(_SecretRecognizer())
+
     # Explicitly labeled SSNs must be protected even when
     # the built-in recognizer rejects a placeholder number.
     #
@@ -173,6 +198,12 @@ def protect_text(text: str, *, policy_version: str = POLICY_VERSION) -> PrivacyR
             entity_counts=(),
             policy_version=policy_version,
         )
+
+    # Model-facing text only: fold compatibility forms and drop invisible
+    # format characters so zero-width or bidi splits cannot hide a secret.
+    from secret_detection import normalize_for_detection
+
+    text = normalize_for_detection(text)
 
     try:
         with _ENGINE_LOCK:

@@ -550,3 +550,9 @@ Status: implemented; local Linux regression 1,475 passed, 2 skipped; Windows
 Configuration template, README, stale phase labels and evaluation tool pinning completed locally.
 Batch B (P3 carried privacy items: encoded secrets, stored-data leakage scanning, Copilot report
 sanitization edge cases) is next. Clean install on a fresh machine remains a P6 item.
+
+## P3 carried privacy items - batch B (2026-12-08)
+
+Encoded-secret detection, obfuscation normalization, structured credential field names and a
+read-only stored-data leakage scanner implemented and tested locally. Legacy stored data on the
+operator's machine has not yet been scanned; results are recorded only after that run.
