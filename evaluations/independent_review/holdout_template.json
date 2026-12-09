@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0",
+  "corpus_role": "independent_holdout",
+  "case_author": "<your name or alias>",
+  "cases": [
+    {
+      "id": "holdout-01",
+      "family": "network",
+      "native_process_links": true,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_processes",
+        "network_activity"
+      ],
+      "events": [
+        {
+          "id": "s1",
+          "kind": "signin",
+          "minute": 120,
+          "account": "user1@example.test"
+        },
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 125,
+          "instance": "k1",
+          "image": "tool-a.exe"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 130,
+          "instance": "k1",
+          "image": "tool-a.exe",
+          "account": "user1@example.test"
+        }
+      ],
+      "gold": {
+        "decisive": [
+          {
+            "anchor": "n1",
+            "resolution": "discriminated_by_provider_report",
+            "match": "p1"
+          }
+        ],
+        "required_capabilities": [
+          "endpoint_processes",
+          "network_activity"
+        ]
+      }
+    }
+  ]
+}

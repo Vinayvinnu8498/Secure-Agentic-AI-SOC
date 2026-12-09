@@ -27,6 +27,7 @@ absence of a native match never establishes independent activity.
 """
 
 from collections import defaultdict
+from datetime import timedelta
 import hashlib
 import json
 
@@ -43,7 +44,14 @@ from safe_evidence import QualifiedEvidenceBatch
 
 POLICY = "verification_driven"
 TRACE_VERSION = "4.0-verification-driven"
-PLAN_VERSION = "1.0"
+PLAN_VERSION = "1.1"
+# 1.0: original ledger. 1.1 adds cross-source clock tolerance. Each run keeps
+# the version it started with, so stored snapshots always recompute exactly.
+SUPPORTED_PLAN_VERSIONS = ("1.0", "1.1")
+# Events from different source systems (Entra, Defender, Sentinel) carry
+# different clocks. Within this window their order is not treated as known.
+CLOCK_TOLERANCE_SECONDS = 120
+MAX_CLOCK_PAIRS = 200
 REPORT_VERSION = "1.0"
 TEMPORAL_VERSION = "1.1"
 
@@ -73,7 +81,8 @@ CANDIDATE_STATUS = {
     "limiting_reported_outcome": "limited_by_reported_outcome",
 }
 HYPOTHESIS_STATUSES = frozenset({*CANDIDATE_STATUS.values(), "viable", "not_supported_by_provider_report",
-                                 "awaiting_counterpart_retrieval", "counterpart_source_not_authorized"})
+                                 "awaiting_counterpart_retrieval", "counterpart_source_not_authorized",
+                                 "order_not_established"})
 RESOLUTIONS = {
     # resolution: decisive (still needs an answer an analyst would act on)
     "discriminated_by_provider_report": False,
@@ -86,6 +95,10 @@ RESOLUTIONS = {
     "awaiting_counterpart_retrieval": True,
     # Outside the approved scope: preserved as a coverage gap, never queried.
     "counterpart_source_not_authorized": False,
+    # Plan 1.1: a cross-source candidate recorded at or after the anchor, but
+    # within clock tolerance, may still be the predecessor. No retrieval can
+    # settle the order, so the explanation stays open.
+    "order_not_established_within_clock_tolerance": True,
 }
 UNCERTAINTY = {
     "discriminated_by_provider_report": "provider_report_does_not_establish_causation_or_event_equivalence",
@@ -97,7 +110,9 @@ UNCERTAINTY = {
     "unresolved_without_source_native_verifier": "entity_and_time_proximity_is_not_identity",
     "awaiting_counterpart_retrieval": "counterpart_source_not_yet_queried",
     "counterpart_source_not_authorized": "counterpart_source_outside_authorized_scope",
+    "order_not_established_within_clock_tolerance": "cross_source_clock_tolerance_prevents_ordering",
 }
+CLOCK_ANNOTATION_UNCERTAINTY = "cross_source_order_within_clock_tolerance"
 
 
 def _digest(value):
@@ -252,7 +267,70 @@ def _prospective_questions(records, *, attempted, authorized, relevant, native_e
     return questions
 
 
-def build_ledger(state, retrieval_count, *, native_enabled):
+def _account_events(records):
+    events = []
+    for record in records:
+        kind = EVENT_KIND.get(record.event_type)
+        if kind is None:
+            continue
+        _, accounts = _attributes(record, kind, parse_details(record.details))
+        for account in sorted({value for value in accounts if value}):
+            events.append((account, kind, record))
+    return events
+
+
+def _clock_analysis(records):
+    """Cross-source account pairs whose order falls inside clock tolerance.
+
+    Returns (annotations, near_misses): annotations map an admitted group
+    question to predecessors that precede the anchor only within tolerance;
+    near misses are candidates recorded at or after the anchor within
+    tolerance, which strict ordering would silently drop.
+    """
+    tolerance = timedelta(seconds=CLOCK_TOLERANCE_SECONDS)
+    events = _account_events(records)
+    annotations, near_misses, count = defaultdict(set), defaultdict(set), 0
+    for basis, (earlier, later, _, _) in BASES.items():
+        if not basis.startswith("account_"):
+            continue
+        for account, kind, anchor in events:
+            if kind != later:
+                continue
+            for other_account, other_kind, candidate in events:
+                if (other_kind != earlier or other_account != account
+                        or candidate.source_system == anchor.source_system
+                        or candidate.evidence_id == anchor.evidence_id):
+                    continue
+                delta = anchor.event_time - candidate.event_time
+                if abs(delta) > tolerance:
+                    continue
+                if count >= MAX_CLOCK_PAIRS:
+                    return annotations, near_misses, True
+                count += 1
+                key = (basis, anchor.evidence_id)
+                (annotations if delta > timedelta(0) else near_misses)[key].add(candidate.evidence_id)
+    return annotations, near_misses, False
+
+
+def _clock_question(basis, anchor, candidates):
+    resolution = "order_not_established_within_clock_tolerance"
+    return {
+        "question_id": f"clock_tolerance:{basis}:{anchor}",
+        "origin": "clock_tolerance", "basis": basis,
+        "anchor_evidence_ids": [anchor], "anchor_count": 1,
+        "hypotheses": [{"hypothesis": "possible_predecessor_order_unestablished", "evidence_id": item,
+                        "status": "order_not_established"} for item in sorted(candidates)]
+        + [{"hypothesis": "independent_or_unobserved_activity", "evidence_id": None, "status": "viable"}],
+        "resolution": resolution, "decisive": RESOLUTIONS[resolution],
+        "verifier": {"capability": None, "strength": None, "authorized": None, "queried": True},
+        "worst_case_hypotheses_eliminated": 0,
+        "semantic_limit": LIMITATIONS[basis], "uncertainty": UNCERTAINTY[resolution],
+        "clock_tolerance_evidence_ids": sorted(candidates),
+        "causation_established": False, "event_equivalence_established": False,
+    }
+
+
+def build_ledger(state, retrieval_count, *, native_enabled, version=PLAN_VERSION):
     """Hypothesis ledger from the evidence available after `retrieval_count` retrievals."""
     plan = InvestigationPlan.model_validate(state["plan"])
     observations, records, _ = evidence_prefix(state, retrieval_count)
@@ -275,12 +353,25 @@ def build_ledger(state, retrieval_count, *, native_enabled):
     questions.extend(_prospective_questions(records, attempted=attempted, authorized=authorized,
                                             relevant=relevant, native_enabled=native_enabled,
                                             grouped_anchors=grouped))
+    clock_truncated = False
+    if version not in SUPPORTED_PLAN_VERSIONS:
+        raise ValueError("Unsupported verification plan version")
+    if version != "1.0":
+        annotations, near_misses, clock_truncated = _clock_analysis(records)
+        for question in questions:
+            anchor = question["anchor_evidence_ids"][0]
+            question["clock_tolerance_evidence_ids"] = (
+                sorted(annotations.get((question["basis"], anchor), ()))
+                if question["origin"] == "admitted_comparison" else [])
+        questions.extend(_clock_question(basis, anchor, candidates)
+                         for (basis, anchor), candidates in sorted(near_misses.items()))
     questions.sort(key=lambda item: item["question_id"])
     truncated = len(questions) > MAX_QUESTIONS
-    ledger = {"version": PLAN_VERSION, "retrieval_count": retrieval_count,
+    ledger = {"version": version, "retrieval_count": retrieval_count,
               "evidence_ids": sorted(record.evidence_id for record in records),
               "attempted_capabilities": sorted(attempted), "authorized_capabilities": sorted(authorized),
-              "native_process_links": native_enabled, "coverage_limited": readiness["coverage_limited"],
+              "native_process_links": native_enabled,
+              "coverage_limited": readiness["coverage_limited"] or clock_truncated,
               "questions": questions[:MAX_QUESTIONS], "questions_truncated": truncated,
               "conclusion_established": False, "requires_human_review": True, "action_executed": False}
     validate_ledger_semantics(ledger)
@@ -332,6 +423,14 @@ def validate_ledger_semantics(ledger):
             raise ValueError("Incomplete coverage must remain explicit")
         if question["worst_case_hypotheses_eliminated"] and question["verifier"]["strength"] != "source_native":
             raise ValueError("Only a source-native verifier can eliminate hypotheses")
+        if ledger.get("version", "1.0") != "1.0":
+            clock = question.get("clock_tolerance_evidence_ids")
+            if type(clock) is not list or not set(clock) <= admitted:
+                raise ValueError("Clock tolerance annotation invalid")
+            if ("order_not_established" in statuses) != (question["origin"] == "clock_tolerance"):
+                raise ValueError("Order status outside a clock tolerance question")
+        elif "clock_tolerance_evidence_ids" in question or question["origin"] == "clock_tolerance":
+            raise ValueError("Clock tolerance outside its plan version")
 
 
 # --------------------------------------------------------------------------
@@ -354,13 +453,20 @@ def _order(family, capability):
     return (domain.index(capability) if capability in domain else len(domain), FALLBACK_ORDER.index(capability))
 
 
-def plan_step(state, choices, *, native_enabled):
+def run_plan_version(state):
+    """The ledger version a run started with (new runs use the current version)."""
+    entries = state.get("verification_plan") or []
+    return entries[0].get("version") if entries and type(entries[0]) is dict else PLAN_VERSION
+
+
+def plan_step(state, choices, *, native_enabled, version=None):
     """Deterministic selection or safe stop from the evidence available now."""
     if type(native_enabled) is not bool:
         raise ValueError("Native verification flag required")
+    version = run_plan_version(state) if version is None else version
     plan = InvestigationPlan.model_validate(state["plan"])
     retrieval_count = len(state["observations"])
-    ledger, observations, _ = build_ledger(state, retrieval_count, native_enabled=native_enabled)
+    ledger, observations, _ = build_ledger(state, retrieval_count, native_enabled=native_enabled, version=version)
     _, _, raw = evidence_prefix(state, retrieval_count)
     available = {}
     for index, choice in enumerate(choices):
@@ -411,7 +517,7 @@ def plan_step(state, choices, *, native_enabled):
         stop = "discrimination_exhausted" if unresolved else "sufficient_evidence"
     selected = tied[0] if tied else None
     snapshot = {
-        "version": PLAN_VERSION, "retrieval_count": retrieval_count,
+        "version": version, "retrieval_count": retrieval_count,
         "evidence_digest": _digest(ledger["evidence_ids"]), "evidence_count": len(ledger["evidence_ids"]),
         "native_process_links": native_enabled, "coverage_limited": ledger["coverage_limited"],
         "uncovered_objectives": uncovered,
@@ -462,7 +568,7 @@ def _choices_at(state, retrieval_count, plan):
 
 def _recompute(state, entry, plan):
     if type(entry) is not dict or type(entry.get("native_process_links")) is not bool \
-            or type(entry.get("retrieval_count")) is not int:
+            or type(entry.get("retrieval_count")) is not int or entry.get("version") not in SUPPORTED_PLAN_VERSIONS:
         raise ValueError("Invalid verification plan entry")
     count = entry["retrieval_count"]
     _, records, _ = evidence_prefix(state, count)
@@ -472,7 +578,7 @@ def _recompute(state, entry, plan):
         raise ValueError("Native verification claimed without native-capable evidence")
     prefix_state = {**state, "observations": state["observations"][:count]}
     recomputed = plan_step(prefix_state, _choices_at(state, count, plan),
-                           native_enabled=entry["native_process_links"])
+                           native_enabled=entry["native_process_links"], version=entry["version"])
     snapshot = recomputed["snapshot"]
     # Candidate counts and tie counts depend on the inventory shape, not on
     # evidence; compare the evidence-dependent decision content exactly.
@@ -507,6 +613,8 @@ def validate_verification_plan(state, *, investigation_id):
     stops = [entry for entry in entries if type(entry) is dict and entry.get("stop_reason") is not None]
     if len(selected) + len(stops) != len(entries) or len(stops) > 1 or (stops and entries[-1] is not stops[0]):
         raise ValueError("Invalid verification plan sequence")
+    if len({entry.get("version") for entry in entries}) > 1:
+        raise ValueError("Verification plan version changed within a run")
     expected = [item["capability"] for item in decisions] + ([pending["capability"]] if pending else [])
     if [entry["selected_capability"] for entry in selected] != expected:
         raise ValueError("Verification plan does not match executed decisions")
@@ -566,9 +674,11 @@ def verification_report(state, *, investigation_id):
     validate_verification_plan(state, investigation_id=investigation_id)
     entries = state.get("verification_plan", [])
     native = entries[-1]["native_process_links"] if entries else False
+    version = run_plan_version(state)
     observations = [RetrievalObservation.model_validate(item) for item in state["observations"]]
     ledgers = [build_ledger(state, count, native_enabled=(entries[count]["native_process_links"]
-                                                          if count < len(entries) else native))[0]
+                                                          if count < len(entries) else native),
+                            version=version)[0]
                for count in range(len(observations) + 1)]
     transitions = []
     for after in range(1, len(ledgers)):
@@ -596,12 +706,15 @@ def verification_report(state, *, investigation_id):
                   else "mandatory_limit_or_failure_before_discrimination_completed"),
     }
     return {
-        "version": REPORT_VERSION, "policy_version": TRACE_VERSION,
+        "version": REPORT_VERSION, "policy_version": TRACE_VERSION, "plan_version": version,
         "decision_history": entries, "hypothesis_ledger": final["questions"],
         "ledger_truncated": final["questions_truncated"], "coverage_limited": final["coverage_limited"],
         "transitions": transitions, "stop_explanation": explanation,
         "preserved_uncertainty": sorted({q["uncertainty"] for q in final["questions"]}
-                                        | {"provider_report_does_not_establish_causation_or_event_equivalence"}),
+                                        | {"provider_report_does_not_establish_causation_or_event_equivalence"}
+                                        | ({CLOCK_ANNOTATION_UNCERTAINTY} if any(
+                                            q.get("clock_tolerance_evidence_ids") for q in final["questions"])
+                                           else set())),
         "semantic_validation": "passed_at_each_decision_and_terminal_ledger",
         "model_contribution": "none_deterministic_policy",
         "conclusion_established": False, "causation_established": False,

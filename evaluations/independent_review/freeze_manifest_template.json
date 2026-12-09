@@ -1,0 +1,8 @@
+{
+  "holdout_sha256": "<sha256 of verification_investigation_holdout.json>",
+  "protocol_sha256": "<sha256 of verification_investigation_protocol.json>",
+  "case_author": "<name>",
+  "adjudicator": "<name, may equal case_author, never an implementer>",
+  "frozen_at": "<ISO-8601 date and time>",
+  "statement": "Cases and gold answers were written without seeing verification_driven or evidence_guided outputs."
+}

@@ -90,6 +90,59 @@ def load_corpus(kind):
     return data, cases, digest
 
 
+REQUIRED_RESOLUTIONS = (
+    "discriminated_by_provider_report", "observed_candidates_excluded_by_provider_report",
+    "conflict_requires_reconciliation", "unresolved_native_fields_unavailable",
+    "unresolved_without_source_native_verifier",
+)
+
+
+def holdout_readiness(data, minimum):
+    """Format and coverage check for an independently authored holdout (no evaluation run)."""
+    from adaptive_investigation import OBJECTIVE_CAPABILITIES
+    from investigation_capabilities import IncidentFamily
+    from investigation_capabilities import INCIDENT_OBJECTIVES as FAMILY_OBJECTIVES
+
+    errors, notes = [], {}
+    try:
+        cases = validate_cases(data.get("cases", []))
+    except (KeyError, TypeError, ValueError) as exc:
+        return {"valid": False, "errors": [str(exc)], "coverage": {}}
+    if data.get("corpus_role") != "independent_holdout":
+        errors.append("corpus_role must be independent_holdout")
+    if len(cases) < minimum:
+        errors.append(f"at least {minimum} cases required, found {len(cases)}")
+    resolutions = {item["resolution"] for case in cases for item in case["gold"]["decisive"]}
+    missing = [value for value in REQUIRED_RESOLUTIONS if value not in resolutions]
+    controls = sum(not case["gold"]["decisive"] for case in cases)
+    pressure, long_running = 0, 0
+    for case in cases:
+        relevant = set()
+        try:
+            objectives = FAMILY_OBJECTIVES[IncidentFamily(case["family"])]
+        except (KeyError, ValueError):
+            errors.append(f"{case['id']}: unsupported family")
+            continue
+        for objective in objectives:
+            relevant |= {c.value for c in OBJECTIVE_CAPABILITIES[objective]}
+        if len(relevant & set(case["authorized_capabilities"])) > 4:
+            pressure += 1
+        minutes = {event["id"]: event["minute"] for event in case["events"]}
+        long_running += any(item["match"] and minutes[item["anchor"]] - minutes[item["match"]] > 60
+                            for item in case["gold"]["decisive"])
+    if missing:
+        errors.append("missing resolutions: " + ", ".join(missing))
+    if controls < 3:
+        errors.append(f"at least 3 control cases required, found {controls}")
+    if pressure < 5:
+        errors.append(f"at least 5 budget-pressure cases required, found {pressure}")
+    if long_running < 1:
+        errors.append("at least one long-running process case required")
+    return {"valid": not errors, "errors": errors,
+            "coverage": {"cases": len(cases), "controls": controls, "budget_pressure_cases": pressure,
+                         "long_running_cases": long_running, "resolutions_present": sorted(resolutions)}}
+
+
 def score_arm(case, state, requests, elapsed):
     """Score acquisition with the same ledger builder for both arms."""
     from evaluations.diagnostics.verification_investigation_lab import evidence_index
@@ -203,8 +256,18 @@ async def run(cases, root):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--corpus", choices=("dev", "holdout"), default="dev")
-    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--validate", type=Path, help="Check a proposed holdout file only; runs nothing")
     args = parser.parse_args(argv)
+    if args.validate:
+        protocol = json.loads(PROTOCOL.read_text(encoding="utf-8"))
+        result = holdout_readiness(json.loads(args.validate.read_text(encoding="utf-8")),
+                                   protocol["minimum_holdout_cases"])
+        result["sha256"] = _sha(args.validate)
+        print(json.dumps(result, indent=2))
+        return result
+    if args.output is None:
+        parser.error("--output is required unless --validate is used")
     logging.disable(logging.WARNING)
     os.environ.setdefault("SOC_JWT_SECRET", "verification-evaluation-fixture-signing-key-not-for-live-use")
     data, cases, digest = load_corpus(args.corpus)

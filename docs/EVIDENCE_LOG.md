@@ -561,3 +561,26 @@ encryption, retention controls or production readiness.
 - Tests: tests/test_p5_run_safety.py (34). Linux / Python 3.13: 1,581 passed, 2 skipped.
 - Residual: without a configured freshness authority there is no rollback protection (documented);
   cross-source temporal ordering does not yet apply a skew tolerance between providers.
+
+## E-P5-C1 - Cross-source clock tolerance and independent reviewer pack (2026-12-08)
+
+- Verification plan 1.1 (`investigation_discrimination.py`): events from different source systems
+  (Entra, Defender, Sentinel) whose times differ by at most 120 s are not treated as ordered.
+  A candidate recorded at or after its anchor within tolerance, previously dropped by strict
+  ordering, becomes an open `order_not_established_within_clock_tolerance` question; a candidate
+  just before is kept with a `clock_tolerance_evidence_ids` annotation and preserved uncertainty.
+  Same-source events (one clock) are unaffected. Runs keep the plan version they started with:
+  stored 1.0 investigations recompute and validate unchanged; mixed or unknown versions are rejected.
+- Temporal review 1.1 itself is unchanged (its output feeds the adviser boundary, correlation and
+  stored reports).
+- `evaluations/independent_review/`: reviewer guide, holdout template, freeze manifest template.
+  `verification_investigation_effectiveness.py --validate <file>` checks format and the
+  preregistered mix (all five resolutions, 3 controls, 5 budget-pressure cases, one long-running
+  process, at least 20 cases) without running any evaluation. The template case scores correct on
+  both arms.
+- Tests: tests/test_cross_source_clock_tolerance.py (6), holdout readiness (6 more).
+- Intermittent failure: one unnamed failure appeared in one full run during this batch (about 1 in 10
+  full runs on Linux; never yet on Windows). It did not recur in 9 further full runs.
+  `tests/conftest.py` now appends every failing test ID to `SOC_TEST_FAILURE_LOG` when set, so the
+  next occurrence is identified. Recorded as open.
+- Linux / Python 3.13: 1,593 passed, 2 skipped.

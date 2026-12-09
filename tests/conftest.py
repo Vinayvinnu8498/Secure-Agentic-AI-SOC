@@ -29,3 +29,11 @@ audit_log.AUDIT_LOG_PATH.parent.mkdir(parents=True, exist_ok=True)
 DEFAULT_TEST_AUDIT_LOG = audit_log.AUDIT_LOG_PATH
 
 atexit.register(shutil.rmtree, TEST_STORAGE_ROOT, ignore_errors=True)
+
+
+def pytest_runtest_logreport(report):
+    """Append failing test IDs to SOC_TEST_FAILURE_LOG (if set) to catch intermittent failures."""
+    target = os.environ.get("SOC_TEST_FAILURE_LOG")
+    if target and report.failed:
+        with open(target, "a", encoding="utf-8") as handle:
+            handle.write(f"{report.nodeid} [{report.when}]\n")
