@@ -32,6 +32,7 @@ class AdaptiveGraphState(TypedDict, total=False):
     qualified_evidence_batches: list[dict]
     correlation: dict
     verification_plan: list[dict]
+    progress_authority: bool
     synthesis_report: dict
     synthesis_failure: str
     synthesis_review: dict | None

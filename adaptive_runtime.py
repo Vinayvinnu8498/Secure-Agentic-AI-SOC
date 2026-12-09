@@ -148,6 +148,11 @@ async def start_authorized_adaptive_run(
         if reasoning_policy == "verification_driven":
             initial["verification_plan"] = []
 
+        from adaptive_progress_authority import configured_authority
+
+        if configured_authority() is not None:
+            initial["progress_authority"] = True
+
         initial["execution_scope"] = {
             "owner_id": actor.user_id,
             "start": start.isoformat(),
@@ -190,6 +195,59 @@ async def start_authorized_adaptive_run(
             "action_executed": False,
         }
 
+    finally:
+        with _RUN_LOCK:
+            _ACTIVE_RUNS.discard(thread_id)
+
+
+def interrupted(snapshot):
+    """True for a persisted run that stopped before reaching a terminal state."""
+    values = snapshot.values or {}
+    return bool(values) and bool(snapshot.next) and values.get("stop_reason") is None
+
+
+async def resume_authorized_adaptive_run(graph, *, actor, thread_id):
+    """Owner-triggered continuation of an interrupted run from its last checkpoint.
+
+    Deliberately not automatic: every retrieval runs under an authenticated
+    case owner and the current grant, exactly as in the original run.
+    """
+    from adaptive_progress_authority import check_progress
+
+    require_authorized_owner(actor, thread_id)
+    config = {"configurable": {"thread_id": thread_id, "checkpoint_ns": ""}}
+    with _RUN_LOCK:
+        if thread_id in _ACTIVE_RUNS:
+            raise RuntimeError("Investigation already running")
+        _ACTIVE_RUNS.add(thread_id)
+    try:
+        snapshot = await graph.aget_state(config)
+        if not interrupted(snapshot):
+            raise RuntimeError("Investigation is not resumable")
+        state = snapshot.values
+        scope = state.get("execution_scope") or {}
+        if scope.get("owner_id") != actor.user_id:
+            raise PermissionError("Investigation owner mismatch")
+        validate_adaptive_checkpoint(state, investigation_id=thread_id)
+        check_progress(state, investigation_id=thread_id, advance=False)
+        start = datetime.fromisoformat(scope["start"])
+        end = datetime.fromisoformat(scope["end"])
+        context = {"actor": actor, "thread_id": thread_id, "start": start, "end": end}
+        result = await graph.ainvoke(None, config=config, context=context)
+        validate_adaptive_checkpoint(result, investigation_id=thread_id)
+        if result.get("execution_scope") != scope or result.get("stop_reason") is None:
+            raise RuntimeError("Incomplete investigation execution")
+        return {
+            "thread_id": thread_id,
+            "resumed": True,
+            "progress": result["progress"],
+            "stop_reason": result["stop_reason"],
+            "synthesis_outcome": (result.get("synthesis_report") or {}).get(
+                "synthesis_outcome", result.get("synthesis_failure")),
+            "requires_human_review": True,
+            "conclusion_established": False,
+            "action_executed": False,
+        }
     finally:
         with _RUN_LOCK:
             _ACTIVE_RUNS.discard(thread_id)

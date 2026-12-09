@@ -80,6 +80,12 @@ def validated_state(state, runtime):
         investigation_id=context["thread_id"],
     )
 
+    # Refuse a restored older (or edited) mid-investigation checkpoint, and
+    # record this checkpoint's progress once it extends the authenticated head.
+    from adaptive_progress_authority import check_progress
+
+    check_progress(state, investigation_id=context["thread_id"], advance=True)
+
     plan = InvestigationPlan.model_validate(
         state["plan"]
     )

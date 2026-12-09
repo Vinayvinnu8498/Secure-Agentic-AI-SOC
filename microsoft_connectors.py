@@ -23,6 +23,40 @@ class ConnectorAuthorizationError(ConnectorError):
     pass
 
 
+class ClockSkewError(ConnectorError):
+    """This host's clock disagrees with the evidence provider beyond tolerance."""
+
+
+def max_clock_skew_seconds():
+    import os
+
+    raw = os.environ.get("SOC_MAX_CLOCK_SKEW_SECONDS", "120")
+    if not raw.isdigit() or not 5 <= int(raw) <= 900:
+        raise ConnectorError("Invalid clock skew configuration")
+    return int(raw)
+
+
+def check_provider_clock(date_header, *, now=None):
+    """Compare the provider's HTTP Date with this host. Missing headers are not judged."""
+    from datetime import timezone
+    from email.utils import parsedate_to_datetime
+
+    if not date_header:
+        return None
+    try:
+        provider = parsedate_to_datetime(date_header)
+    except (TypeError, ValueError):
+        return None
+    if provider is None or provider.utcoffset() is None:
+        return None
+    local = datetime.now(timezone.utc) if now is None else now
+    skew = (provider - local).total_seconds()
+    if abs(skew) > max_clock_skew_seconds():
+        # Evidence times would be judged against a wrong clock: refuse by name.
+        raise ClockSkewError("Host clock skew exceeds tolerance")
+    return skew
+
+
 class MicrosoftEvidenceConnector:
     def __init__(self, token_provider, *, workspace_id=None, transport=None):
         self.token_provider = token_provider
@@ -133,6 +167,8 @@ class MicrosoftEvidenceConnector:
                         raise ConnectorError(
                             "Evidence provider rejected request"
                         )
+
+                    check_provider_clock(response.headers.get("date"))
 
                     content = bytearray()
 

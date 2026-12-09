@@ -537,3 +537,27 @@ encryption, retention controls or production readiness.
   repository audit log byte-identical.
 - Open: the operator's existing lab store and audit log still contain historical test-generated
   records; an archive-and-reset decision is pending with the operator.
+
+## E-P5-H2 - Cross-process leases, mid-run rollback detection, resume, clock skew (2026-12-08)
+
+- `run_lease.py`: SQLite lease per case next to the state database, used by every acquisition path;
+  another process cannot run or mutate a case until the lease expires (SOC_RUN_LEASE_SECONDS,
+  default 1800). Lease-store errors fail closed. A held lease blocked an API run with zero provider
+  requests.
+- `adaptive_progress_authority.py`: authenticated per-case progress head (retrieval count and digest of
+  observations, decisions and evidence batches), stored beside the freshness authority outside the
+  checkpoint database and checked at every graph step and every report, correlation or resume access.
+  The head trails the checkpoint by at most one retrieval, so a crash cannot lock a case out.
+  Restored older snapshots, skipped progress, edited history and forged authority rows are refused.
+  Active for runs started with the freshness authority configured; older runs unaffected.
+- Resume: `POST .../adaptive/resume`, case owner only, current grant re-checked at every step.
+  Deliberately not automatic (no unattended evidence queries). A crashed run resumed to the same
+  decisions and stop reason as an uninterrupted run; a rolled-back snapshot was refused with no new
+  provider query.
+- Clock skew: provider HTTP Date compared with the host clock; difference above
+  SOC_MAX_CLOCK_SKEW_SECONDS (default 120) is refused as ClockSkewError and reported by the cloud
+  preflight as `clock_skew` rather than a generic failure.
+- Mutation check: disabling the progress check made both rollback tests fail.
+- Tests: tests/test_p5_run_safety.py (34). Linux / Python 3.13: 1,581 passed, 2 skipped.
+- Residual: without a configured freshness authority there is no rollback protection (documented);
+  cross-source temporal ordering does not yet apply a skew tolerance between providers.

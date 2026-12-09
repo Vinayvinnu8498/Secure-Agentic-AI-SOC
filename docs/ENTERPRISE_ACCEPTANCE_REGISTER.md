@@ -825,3 +825,13 @@ No requirement is closed by this batch.
 | --- | --- | --- |
 | 10 | Operator store cleaned (raw-byte scan exit 0); cleanup receipts survive interruption. | Encryption at rest, retention (P6). |
 | 13, 15 | Test suite isolated from real stores; previously test events polluted the lab audit trail. | Archive-and-reset of the polluted operator audit log; audit trail separation per environment (P6). |
+
+## P5 hardening part 2 - 2026-12-08 (local)
+
+| Items | Change | Remaining gate |
+| --- | --- | --- |
+| 13 | Mid-run checkpoint rollback, skipped progress and edited history refused via an authenticated progress head outside the checkpoint store. | External key custody (Key Vault, P6); independent review of the authority design. |
+| 16, 20 | Cross-process single-runner leases with expiry; owner-triggered resume of crashed runs reproduces the uninterrupted result. | Multi-node deployment test and recovery drill (P6). |
+| 2, 6 | Host/provider clock skew refused by name; preflight reports it. | Cross-source skew tolerance in temporal ordering; live provider timing data. |
+
+No requirement is closed by this batch.

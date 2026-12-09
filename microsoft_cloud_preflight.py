@@ -18,7 +18,7 @@ from auth import JWT_AUDIENCE, verify_soc_jwt
 from correlation_identity import load_correlation_identity
 from microsoft_auth import MicrosoftAuthenticationError, MicrosoftTokenProvider
 from microsoft_connector_config import MicrosoftConnectorConfig, WORKSPACE_CAPABILITIES
-from microsoft_connectors import ConnectorAuthorizationError, ConnectorError
+from microsoft_connectors import ClockSkewError, ConnectorAuthorizationError, ConnectorError
 from microsoft_runtime import build_microsoft_gateway
 
 
@@ -227,6 +227,10 @@ async def _probe_capability(status, gateway, actor, case_id, capability, start, 
         return
     except PermissionError:
         status.update(connectivity="denied", telemetry="rejected")
+        return
+    except ClockSkewError:
+        # Named, so an operator fixes the host clock instead of chasing permissions.
+        status.update(connectivity="clock_skew", telemetry="rejected")
         return
     except (ConnectorError, MicrosoftAuthenticationError):
         status.update(connectivity="unavailable", telemetry="rejected")

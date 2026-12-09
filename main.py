@@ -1300,17 +1300,33 @@ _ACQUISITION_REGISTRY_LOCK = AcquisitionLock()
 
 
 def claim_acquisition(thread_id: str) -> bool:
+    import run_lease
+
     with _ACQUISITION_REGISTRY_LOCK:
         if thread_id in _ACQUISITION_ACTIVE_THREADS:
             return False
 
         _ACQUISITION_ACTIVE_THREADS.add(thread_id)
-        return True
+    # Cross-process: another API process may hold this case. Fail closed on
+    # any lease error rather than risk two concurrent runners.
+    try:
+        claimed = run_lease.claim(thread_id)
+    except Exception:
+        claimed = False
+    if not claimed:
+        with _ACQUISITION_REGISTRY_LOCK:
+            _ACQUISITION_ACTIVE_THREADS.discard(thread_id)
+    return claimed
 
 
 def release_acquisition(thread_id: str) -> None:
-    with _ACQUISITION_REGISTRY_LOCK:
-        _ACQUISITION_ACTIVE_THREADS.discard(thread_id)
+    import run_lease
+
+    try:
+        run_lease.release(thread_id)
+    finally:
+        with _ACQUISITION_REGISTRY_LOCK:
+            _ACQUISITION_ACTIVE_THREADS.discard(thread_id)
 
 
 class MicrosoftAcquisitionRequest(AcquisitionBaseModel):
@@ -1557,6 +1573,9 @@ def get_adaptive_correlation(
         if snapshot.next or not state.get("stop_reason") or "correlation" not in state:
             raise unavailable(409, "Correlation findings not available")
         validate_adaptive_checkpoint(state, investigation_id=thread_id)
+        from adaptive_progress_authority import check_progress
+
+        check_progress(state, investigation_id=thread_id, advance=False)
         review = build_correlation_review(state["qualified_evidence_batches"], investigation_id=thread_id)
         if review["correlation"] != state["correlation"]:
             raise ValueError("Correlation consistency check failed")
@@ -1718,6 +1737,63 @@ async def execute_adaptive_investigation(
             release_acquisition(thread_id)
 
 
+@app.post("/alerts/agent/investigations/{thread_id}/adaptive/resume")
+async def resume_adaptive_investigation(
+    thread_id: str,
+    response: Response,
+    investigator: ReviewerContext = Depends(require_investigator),
+):
+    """Continue an interrupted run from its last checkpoint (case owner only)."""
+    from adaptive_graph import build_adaptive_graph
+    from adaptive_progress_authority import ProgressRollbackError
+    from adaptive_runtime import require_authorized_owner, resume_authorized_adaptive_run
+    from microsoft_connector_config import MicrosoftConnectorConfig
+    from persistent_state import create_checkpointer, state_database_path
+
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        require_authorized_owner(investigator, thread_id)
+    except PermissionError:
+        _audit_read_denied(thread_id, investigator)
+        raise HTTPException(status_code=404, detail="Investigation unavailable") from None
+    try:
+        if MicrosoftConnectorConfig.from_environment() is None:
+            raise HTTPException(status_code=503, detail="Evidence acquisition disabled")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(status_code=503, detail="Adaptive investigation unavailable") from None
+    if not claim_acquisition(thread_id):
+        raise HTTPException(status_code=409, detail="Investigation already in progress")
+    saver = None
+    try:
+        database = state_database_path().with_name("adaptive_investigations.sqlite3")
+        if not database.is_file():
+            raise HTTPException(status_code=404, detail="Investigation unavailable")
+        saver = create_checkpointer(database)
+        return await resume_authorized_adaptive_run(
+            build_adaptive_graph(checkpointer=saver), actor=investigator, thread_id=thread_id)
+    except HTTPException:
+        raise
+    except PermissionError:
+        raise HTTPException(status_code=404, detail="Investigation unavailable") from None
+    except ProgressRollbackError:
+        raise HTTPException(status_code=409,
+                            detail="Investigation checkpoint is older than its recorded progress") from None
+    except RuntimeError as error:
+        if str(error) in {"Investigation already running", "Investigation is not resumable"}:
+            raise HTTPException(status_code=409, detail="Investigation is not resumable") from None
+        raise HTTPException(status_code=503, detail="Adaptive investigation unavailable") from None
+    except Exception:
+        raise HTTPException(status_code=503, detail="Adaptive investigation unavailable") from None
+    finally:
+        try:
+            if saver is not None:
+                saver.conn.close()
+        finally:
+            release_acquisition(thread_id)
+
+
 class AdaptiveReportReviewRequest(BaseModel):
     model_config = ConfigDict(extra='forbid', strict=True)
     decision: Literal['approve', 'reject']
@@ -1764,6 +1840,9 @@ def _adaptive_report_access(thread_id, investigator, response, request=None, *, 
         if (state.get('execution_scope') or {}).get('owner_id') != investigator.user_id:
             _audit_read_denied(thread_id, investigator)
             raise unavailable(404, 'Investigation unavailable')
+        from adaptive_progress_authority import check_progress
+
+        check_progress(state, investigation_id=thread_id, advance=False)
         view = report_view(state, investigation_id=thread_id)
         if request is None:
             if include_verification_readiness and 'temporal_review' in view['report']:

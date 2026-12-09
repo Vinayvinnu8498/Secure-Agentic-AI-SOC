@@ -169,6 +169,16 @@ def lab_environment(case, directory):
         "SOC_MICROSOFT_GRANTS_FILE": str(grant_path),
         "SOC_MICROSOFT_NATIVE_PROCESS_LINKS": "true" if provider.native else "false",
     }
+    if case.get("freshness"):
+        # Checkpoint integrity plus a freshness authority outside the checkpoint DB.
+        (directory / "authority").mkdir(exist_ok=True)
+        env.update({
+            "SOC_ADAPTIVE_CHECKPOINT_INTEGRITY_KEY": sha256(b"vlab-integrity").hexdigest(),
+            "SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_KEY": sha256(b"vlab-freshness").hexdigest(),
+            "SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_PATH": str(directory / "authority" / "freshness.sqlite3"),
+            "SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_NAMESPACE": "vlab",
+            "SOC_ADAPTIVE_CHECKPOINT_KEY_ID": "vlab-key",
+        })
 
     def token_provider(config):
         return MicrosoftTokenProvider(tenant_id=config.tenant_id, client_id=CLIENT, client_secret=CLIENT_SECRET,
