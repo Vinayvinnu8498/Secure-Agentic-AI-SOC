@@ -273,9 +273,26 @@ def test_azure_scripts_only_read_and_hold_no_identifiers(script):
 PWSH = shutil.which("pwsh")
 
 
+# Windows PowerShell 5.1 passes a parsed JSON array down the pipeline as one
+# object (PowerShell 7 unrolls it). Shadowing ConvertFrom-Json with
+# -NoEnumerate reproduces 5.1 here; the operator's first step A run hit this.
+PS51 = r"""param([string]$Script)
+function ConvertFrom-Json {
+    param([Parameter(ValueFromPipeline = $true)]$InputObject)
+    begin { $buffer = @() }
+    process { $buffer += $InputObject }
+    end { Microsoft.PowerShell.Utility\ConvertFrom-Json -InputObject ($buffer -join "`n") -NoEnumerate }
+}
+& $Script
+exit $LASTEXITCODE
+"""
+
+
 @pytest.mark.skipif(PWSH is None or os.name == "nt", reason="fake Azure CLI shim needs pwsh on a POSIX host")
+@pytest.mark.parametrize("ps51", [False, True], ids=["pwsh7", "ps51-json"])
 @pytest.mark.parametrize("scenario,expected,code", [
     ("", "READY FOR STEP B", 0),
+    ("no-settings", "READY FOR STEP B", 0),
     ("export-on", "READY FOR STEP D", 0),
     ("export-on,no-events", "WAIT.", 2),
     ("no-role", "BLOCKED before step B", 2),
@@ -283,7 +300,7 @@ PWSH = shutil.which("pwsh")
     ("nolimit", "STOP: Spending limit is not On.", 2),
     ("bigcap", "STOP: Daily cap is not 0.1 GB.", 2),
 ])
-def test_readiness_script_against_fake_azure_cli(tmp_path, scenario, expected, code):
+def test_readiness_script_against_fake_azure_cli(tmp_path, scenario, expected, code, ps51):
     tenant, subscription, workspace, client = (
         "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222",
         "33333333-3333-4333-8333-333333333333", "44444444-4444-4444-8444-444444444444",
@@ -302,6 +319,8 @@ def out(o):
     print(json.dumps(o)); sys.exit(0)
 if a[:2] == ["account", "show"]: out({{"id": {subscription!r}}})
 if a[:2] == ["role", "assignment"]: out([] if "no-role" in sc else ["Log Analytics Reader"])
+if a[:2] == ["rest", "--method"] and "aadiam/diagnosticSettings" in a[a.index("--url") + 1] and "no-settings" in sc:
+    out([])
 if a[:2] == ["rest", "--method"]:
     url = a[a.index("--url") + 1]
     if a[2] == "post":
@@ -321,19 +340,31 @@ if a[:2] == ["rest", "--method"]:
 sys.exit(3)
 """, encoding="utf-8")
     shim.chmod(0o755)
+    command = [PWSH, "-NoProfile", "-File", str(ROOT / "check_p57_azure_readiness.ps1")]
+    if ps51:
+        wrapper = tmp_path / "ps51.ps1"
+        wrapper.write_text(PS51, encoding="utf-8")
+        command = [PWSH, "-NoProfile", "-File", str(wrapper), "-Script", str(ROOT / "check_p57_azure_readiness.ps1")]
     result = subprocess.run(
-        [PWSH, "-NoProfile", "-File", str(ROOT / "check_p57_azure_readiness.ps1")],
+        command,
         input="\n".join((tenant, subscription, workspace, client)) + "\n", capture_output=True, text=True,
         timeout=120, env={**os.environ, "PATH": f"{tmp_path}{os.pathsep}{os.environ['PATH']}"},
     )
     assert result.returncode == code, result.stdout + result.stderr
     assert expected in result.stdout
-    # Non-interactive pwsh echoes the typed answers after each prompt; the
-    # check covers every line the script itself prints.
-    prompts = ("Directory (tenant) ID", "Free Trial subscription ID", "Log Analytics Workspace ID", "SOC app Application")
-    printed = "\n".join(line for line in result.stdout.splitlines() if not line.startswith(prompts))
+    # Prompts echo what the operator types; everything below the marker is safe to share.
+    marker = "----- COPY FROM HERE (no identifiers below this line) -----"
+    if "STOP:" not in result.stdout:
+        assert marker in result.stdout
+    shareable = result.stdout.split(marker, 1)[-1]
     for identifier in (tenant, subscription, workspace, client):
-        assert identifier not in printed
+        assert identifier not in shareable
+    assert "System.Object" not in result.stdout
+    if scenario in ("", "no-settings", "export-on"):
+        assert "app_roles_on_workspace: Log Analytics Reader" in result.stdout
+        assert "app_query_access: present" in result.stdout
+    if scenario == "no-settings":
+        assert "auditlogs_export: not_enabled" in result.stdout
     calls = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
     for call in calls:
         assert call[:2] in (["account", "show"], ["role", "assignment"], ["rest", "--method"])

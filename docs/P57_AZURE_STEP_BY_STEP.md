@@ -57,12 +57,13 @@ Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
 ```
 
 Paste the four IDs when asked. If a browser window opens, sign in with your
-Azure admin account. The script prints status lines with no identifiers.
-Send the whole output to Claude.
+Azure admin account. The prompts echo the IDs you type, so share only the
+lines **below** `----- COPY FROM HERE (no identifiers below this line) -----`.
 
 **Expected output before step B:**
 
 ```text
+----- COPY FROM HERE (no identifiers below this line) -----
 subscription: enabled
 spending_limit: on
 offer: free_trial
@@ -76,8 +77,8 @@ sentinel_onboarding: verified
 auditlogs_export: not_enabled
 signinlogs_export: not_enabled
 auditlogs_table_plan: Analytics
-app_roles_on_workspace: <role name or none>
-app_query_access: present | missing | unverified
+app_roles_on_workspace: Log Analytics Reader
+app_query_access: present
 NEXT: ...
 ```
 
@@ -224,7 +225,8 @@ Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
 }
 ```
 
-`record_count` may be 1 or 2. Send the whole output to Claude. Claude
+`record_count` may be 1 or 2. Send the JSON block to Claude; it holds no
+tenant, subscription, workspace or app IDs (`case_id` is a random local lab ID). Claude
 records it as the sanitized acceptance receipt and updates the register.
 
 **If it fails,** the output shows `status` and fixed `diagnostics` labels:

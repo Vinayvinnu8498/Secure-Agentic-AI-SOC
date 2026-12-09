@@ -602,3 +602,22 @@ encryption, retention controls or production readiness.
   `d8190927b1ec1a11c19b0cb596460d3a5a2b1cd3657042cd04c1d78a84c57234`. The verifier's own scope
   applies: structural and coverage indicators, semantic review required, no independent evaluation.
 - The run created pending or quarantined lab investigations and audit entries in the operator lab store.
+
+## P5.7 Azure step A on the operator machine - 2026-12-09
+
+- Read-only step A (Windows PowerShell 5.1): subscription enabled, Free Trial, spending limit on;
+  workspace succeeded, westus2, PerGB2018, 0.1 GB cap, RespectQuota, 30 days; Sentinel onboarded;
+  AuditLogs table on the Analytics plan. $200.00 credit unused (portal).
+- First run: the SOC app had **no** role on the workspace, which would have blocked live Sentinel.
+  The owner, under a free-services-only rule, assigned the built-in **Log Analytics Reader** to app
+  `Secure-Agentic-AI-SOC` at **workspace scope only**. Second run: `app_query_access: present`.
+  Least-privilege note: workspace-wide read, not table-scoped. The newer built-in "Log Analytics
+  Data Reader" may be narrower; it is unverified for this query path and recorded as a possible
+  tightening.
+- Entra diagnostic settings: "No diagnostic settings defined" (portal), so the AuditLogs export
+  is not enabled.
+- Script defects found by the operator run and fixed: under Windows PowerShell 5.1, JSON arrays
+  were printed as `System.Object[]`, and an empty diagnostic-settings list was reported as
+  `unverified` instead of `not_enabled`. Reproduced on Linux by emulating 5.1 JSON parsing, which
+  is now part of the tests. Prompts echoed the typed IDs into the shared output; a
+  copy-from-here marker now separates them.

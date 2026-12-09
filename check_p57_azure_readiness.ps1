@@ -55,6 +55,18 @@ function Invoke-Az([string[]]$Arguments) {
     try { return ($text | ConvertFrom-Json) } catch { return $null }
 }
 
+# Returns @() for an empty JSON list and $null only when the call failed.
+# Windows PowerShell 5.1 passes a parsed JSON array down the pipeline as ONE
+# object, and a function returning an empty array returns $null; both are
+# handled by unrolling through ForEach-Object and wrapping with the comma operator.
+function Invoke-AzList([string[]]$Arguments) {
+    $text = Invoke-AzText $Arguments
+    if ($null -eq $text -or $text -eq '') { return $null }
+    try { $parsed = $text | ConvertFrom-Json } catch { return $null }
+    $items = @($parsed | ForEach-Object { $_ } | Where-Object { $null -ne $_ })
+    return ,$items
+}
+
 # PowerShell 7 turns ISO strings in JSON into DateTime values; 5.1 keeps text.
 function ConvertTo-UtcTime($Value) {
     if ($Value -is [DateTime]) {
@@ -141,13 +153,20 @@ try {
         $results.sentinel_onboarding = if ($sentinel -and $sentinel.id -eq $sentinelPath) { 'verified' } else { 'unverified' }
 
         # 4. Entra diagnostic export to THIS workspace.
-        $settings = Get-Arm '/providers/microsoft.aadiam/diagnosticSettings' '2017-04-01-preview' 'value[].properties.{workspaceId:workspaceId,logs:logs[].{category:category,enabled:enabled}}'
+        $settings = Invoke-AzList @(
+            'rest', '--method', 'get', '--resource', 'https://management.azure.com/',
+            '--subscription', $script:Subscription,
+            '--url', 'https://management.azure.com/providers/microsoft.aadiam/diagnosticSettings?api-version=2017-04-01-preview',
+            '--query', 'value[].properties.{workspaceId:workspaceId,logs:logs[].{category:category,enabled:enabled}}',
+            '--output', 'json', '--only-show-errors'
+        )
         if ($null -eq $settings) {
             $results.auditlogs_export = 'unverified'
             $results.signinlogs_export = 'unverified'
         } else {
-            $enabled = @(@($settings) | Where-Object { "$($_.workspaceId)" -ieq $workspaceResource } |
-                ForEach-Object { @($_.logs) } | Where-Object { $_.enabled -eq $true } | ForEach-Object { $_.category })
+            $enabled = @($settings | Where-Object { "$($_.workspaceId)" -ieq $workspaceResource } |
+                ForEach-Object { $_.logs } | ForEach-Object { $_ } |
+                Where-Object { $_.enabled -eq $true } | ForEach-Object { "$($_.category)" })
             $results.auditlogs_export = if ('AuditLogs' -in $enabled) { 'enabled' } else { 'not_enabled' }
             $results.signinlogs_export = if ('SignInLogs' -in $enabled) { 'enabled' } else { 'not_enabled' }
         }
@@ -163,18 +182,15 @@ try {
         }
 
         # 6. Does the SOC app have a role that can query this workspace?
-        $rolesText = Invoke-AzText @(
+        $roles = Invoke-AzList @(
             'role', 'assignment', 'list', '--assignee', $ClientId, '--scope', $workspaceResource,
             '--include-inherited', '--subscription', $script:Subscription,
             '--query', '[].roleDefinitionName', '--output', 'json', '--only-show-errors'
         )
-        $roles = $null
-        if ($rolesText) { try { $roles = @($rolesText | ConvertFrom-Json) } catch { $roles = $null } }
-        if ($rolesText -eq '[]') { $roles = @() }
         if ($null -eq $roles) {
             $results.app_query_access = 'unverified'
         } else {
-            $names = @($roles | Where-Object { $_ } | Sort-Object -Unique)
+            $names = @($roles | ForEach-Object { "$_" } | Where-Object { $_ } | Sort-Object -Unique)
             $granting = @($names | Where-Object { $_ -in $QueryRoles })
             $results.app_roles_on_workspace = if ($names.Count) { $names -join ', ' } else { 'none' }
             if ($granting.Count) {
@@ -233,6 +249,7 @@ try {
     }
 
     ''
+    '----- COPY FROM HERE (no identifiers below this line) -----'
     foreach ($key in $results.Keys) { '{0}: {1}' -f $key, $results[$key] }
     ''
     if ($stops.Count) {
