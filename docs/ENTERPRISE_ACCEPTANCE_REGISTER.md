@@ -858,8 +858,8 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 
 | Requirement (items) | Implemented | Tested | Independent | Pending | Blocked |
 | --- | --- | --- | --- | --- | --- |
-| P5 completion batch and Windows regression | Yes, clock tolerance and the reviewer pack | L: 1,593 passed / 2 skipped, two clean runs | No | W regression and commit by the operator | - |
-| Historical Windows replay (P5 exit) | Yes, P4 replay verifier | Earlier P4 runs only | No | Operator: hash `SOC-LAB-001-observed.json`, run `verify_p4_multi_incident.py`, confirm the `historical-windows` row | - |
+| P5 completion batch and Windows regression | Yes, clock tolerance and the reviewer pack | L: 1,614 passed / 2 skipped; **W: 1,607 passed / 9 skipped at `1d7141b` (2026-12-09)** | No | - | - |
+| Historical Windows replay (P5 exit) | Yes, P4 replay verifier | **W 2026-12-09: snapshot hash matched; security 9/9, quality 3/3, `historical-windows` PASS (run `3f60dd268b73`)** | No; structural check, semantic review required | Semantic review of the replay report | - |
 | Checkpoint recovery: resume, rollback, leases (13, 16, 20) | Yes | L+W (part 2, 1,581 passed) | No | - | Production key custody and a restore drill (P6) |
 | Verification-driven investigation (2, 5) | Yes, `b50cd9a` | L+W 1,475; dev 8/8, 38 → 30 retrievals | No; dev cases are implementer-labelled | - | Independent holdout; live provider behaviour |
 | Hypothesis revision and semantic accuracy (3, 8) | Yes: ledger, transitions, validator for 11 claim classes, clock-tolerance uncertainty | L (+W except plan 1.1) | No | Model-backed multi-turn attacks on this path (assistant can build; operator runs with Ollama) | Blinded transition fixtures; precision and recall on unseen cases |

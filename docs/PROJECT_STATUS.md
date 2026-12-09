@@ -583,3 +583,10 @@ P5 is not complete. See the per-requirement table at the end of
 ENTERPRISE_ACCEPTANCE_REGISTER.md ("P5 outstanding requirement status").
 Added locally: Azure step A/D scripts with a step-by-step guide, and an
 executable analyst study protocol (evaluations/analyst_study).
+
+## P5 Windows verification (2026-12-09)
+
+Windows regression at `1d7141b`: 1,607 passed, 9 skipped. Historical Windows replay verified:
+security 9/9, quality 3/3, `historical-windows` PASS (structural; semantic review required).
+P5 is still not complete. Live Sentinel (Azure steps A-D), the independent holdout and the
+analyst study remain open, and the AI promotion gate remains failed.

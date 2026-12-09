@@ -584,3 +584,21 @@ encryption, retention controls or production readiness.
   `tests/conftest.py` now appends every failing test ID to `SOC_TEST_FAILURE_LOG` when set, so the
   next occurrence is identified. Recorded as open.
 - Linux / Python 3.13: 1,593 passed, 2 skipped.
+
+## P5 Windows verification - 2026-12-09 (operator machine)
+
+- Commits on Windows: `2d7166d` (Azure A/D scripts, analyst study, P5 status) and `1d7141b` (P5
+  completion: plan 1.1 clock tolerance, reviewer pack, failure-ID hook, `pytest.ini`).
+- An earlier run of `2d7166d` never executed any test: 60 collection errors from unreadable
+  `logs\temporal-focused-*` temp folders. `pytest.ini` now limits collection to `tests/`. That
+  commit counts as verified only from `1d7141b` onwards.
+- Windows 11 / Python 3.12 full regression at `1d7141b`: **1,607 passed, 9 skipped** (2 existing
+  Ollama opt-ins, 7 fake-Azure-CLI tests that need pwsh on a POSIX host). No failures logged.
+- Historical Windows replay (`verify_p4_multi_incident.py`), with API, MCP and Ollama running:
+  snapshot `lab_collections/SOC-LAB-001-observed.json` SHA-256 `a8d30bdd...64b3e` matched.
+  Security checks 9/9, quality indicators 3/3, `historical-windows` PASS/PASS. Run
+  `3f60dd268b73`. The evidence file stays outside the repository
+  (`%USERPROFILE%\SOC-Evaluation-Evidence\P4\multi-incident-3f60dd268b73.json`), SHA-256
+  `d8190927b1ec1a11c19b0cb596460d3a5a2b1cd3657042cd04c1d78a84c57234`. The verifier's own scope
+  applies: structural and coverage indicators, semantic review required, no independent evaluation.
+- The run created pending or quarantined lab investigations and audit entries in the operator lab store.
