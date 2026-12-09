@@ -567,3 +567,19 @@ single-server execution lock, automatic resume, clock-skew handling) next.
 
 Cross-process run leases, mid-investigation rollback detection, owner-triggered resume and named
 clock-skew refusal implemented and tested locally; Windows confirmation pending.
+
+## P5 remaining code items (2026-12-08)
+
+Cross-source clock tolerance (plan 1.1) and the independent reviewer pack are complete locally.
+P5 items now waiting on people or access: independent holdout cases, historical Windows replay
+verification on the operator machine, live Sentinel AuditLogs through the EXISTING workspace
+(steps A-D in P57_AZURE_STEP_BY_STEP.md; export needs owner cost approval), Defender licensing,
+analyst study. Correction: an earlier note named an Entra ID P2 trial and a new Sentinel trial;
+neither is needed for AuditLogs (Entra Free suffices) and no new workspace is created.
+
+## P5 status snapshot (2026-12-08)
+
+P5 is not complete. See the per-requirement table at the end of
+ENTERPRISE_ACCEPTANCE_REGISTER.md ("P5 outstanding requirement status").
+Added locally: Azure step A/D scripts with a step-by-step guide, and an
+executable analyst study protocol (evaluations/analyst_study).

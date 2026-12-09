@@ -1,5 +1,10 @@
 # P5.7 Azure Log Analytics and Microsoft Sentinel readiness
 
+> For the operator walkthrough, see [P57_AZURE_STEP_BY_STEP.md](P57_AZURE_STEP_BY_STEP.md).
+> It wraps the blocks below in `check_p57_azure_readiness.ps1` (step A) and
+> `invoke_p57_sentinel_audit.ps1` (step D), and adds a check of the SOC app's
+> workspace role before any billed export.
+
 This stage uses the existing Azure subscription, resource group
 `rg-secure-ai-soc`, and workspace `law-secure-ai-soc` in `westus2`. The
 expected daily ingestion cap is 0.1 GB. The `sentinel_role_changes`

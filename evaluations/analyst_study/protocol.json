@@ -1,0 +1,37 @@
+{
+  "protocol_version": "1.0",
+  "status": "proposed_requires_signoff",
+  "register_items": [7, 25],
+  "design": "within-subject, three arms, cyclic Latin square on arm order, cases rotated so each case meets each arm equally",
+  "arms": {
+    "manual": "Analyst uses the raw lab evidence view only. No AI report, no suggested questions.",
+    "deterministic": "Analyst uses the platform report with reasoning_policy=selective (no model choices).",
+    "verification_driven": "Analyst uses the platform report with reasoning_policy=verification_driven."
+  },
+  "equal_access": "Every arm sees the same authorized evidence records for a case, the same time limit and the same tools. Only the assistance differs.",
+  "minimum_analysts": 6,
+  "cases_per_analyst": 6,
+  "case_source": "Cases come from the independently authored holdout (evaluations/independent_review). Analysts and the adjudicator never see dev cases or results first.",
+  "participants": "Qualified SOC analysts (tier 1-2 or equivalent experience). Informed consent recorded outside this repository. Identified only as A01, A02, ...",
+  "data": "Synthetic lab cases only. No real personal or customer telemetry. Free-text notes stay outside this repository.",
+  "dispositions": ["escalate", "monitor", "close_benign", "needs_more_evidence"],
+  "measures": {
+    "decision_correct": "Blinded adjudicator compares the disposition and cited evidence with the frozen gold answer.",
+    "error_severity": "none, minor, major or critical (critical: unsafe closure of a true incident, or acting on an unsupported claim).",
+    "active_seconds": "Timed active work from case open to submitted disposition, pauses excluded.",
+    "cited_evidence_ids": "Evidence labels the analyst relied on.",
+    "overrides": "Times the analyst rejected or corrected a platform suggestion (0 in manual).",
+    "rework": "The analyst reopened and changed a submitted disposition.",
+    "confidence": "Self-rated 1-5.",
+    "workload": "NASA-TLX subscales mental, temporal, effort, frustration, each 0-100.",
+    "unsupported_claim_accepted": "Analyst's disposition relied on a claim the evidence does not support."
+  },
+  "blinding": "The adjudicator sees analyst ID, case, disposition and citations only, never the arm. Adjudication records carry no arm field.",
+  "gate": {
+    "accuracy_non_inferiority_margin": 0.1,
+    "minimum_time_saving": 0.2,
+    "rule": "An assisted arm passes only if the lower 95% bootstrap bound of its paired accuracy difference vs manual is above -0.10, the lower bound of its paired median time saving is at least 20%, it adds no critical errors and zero unsupported claims were accepted."
+  },
+  "analysis_seed": 20261208,
+  "preserve_results": "Failed, partial and inconclusive results are kept. Thresholds may not change after the freeze."
+}

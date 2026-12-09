@@ -835,3 +835,41 @@ No requirement is closed by this batch.
 | 2, 6 | Host/provider clock skew refused by name; preflight reports it. | Cross-source skew tolerance in temporal ordering; live provider timing data. |
 
 No requirement is closed by this batch.
+
+## P5 remaining code items - 2026-12-08 (local)
+
+| Items | Change | Remaining gate |
+| --- | --- | --- |
+| 3, 4, 8 | Cross-source order inside clock tolerance is preserved as an open question or explicit uncertainty instead of being dropped or asserted. | Tolerance calibrated against live provider timing. |
+| 1 | Reviewer guide, templates and a validator make the preregistered independent holdout executable by an outside person. | The holdout itself (external). |
+
+## P5 outstanding requirement status - 2026-12-08
+
+P5 is **not complete**. Passing regression tests show that the code behaves
+as tested. They are not P5 exit, and they are not enterprise acceptance. The
+roadmap's P5 exit still needs historical Windows replay verification and live
+connector assessment. All 25 items remain open.
+
+Columns: **Implemented** means the code exists. **Tested** means local
+automated or operator verification (L = Linux by the assistant, W = Windows
+by the operator). **Independent** means acceptance by someone other than the
+implementer. **Pending** means locally actionable, by the assistant or the
+operator. **Blocked** means it waits on outside people, licences or approvals.
+
+| Requirement (items) | Implemented | Tested | Independent | Pending | Blocked |
+| --- | --- | --- | --- | --- | --- |
+| P5 completion batch and Windows regression | Yes, clock tolerance and the reviewer pack | L: 1,593 passed / 2 skipped, two clean runs | No | W regression and commit by the operator | - |
+| Historical Windows replay (P5 exit) | Yes, P4 replay verifier | Earlier P4 runs only | No | Operator: hash `SOC-LAB-001-observed.json`, run `verify_p4_multi_incident.py`, confirm the `historical-windows` row | - |
+| Checkpoint recovery: resume, rollback, leases (13, 16, 20) | Yes | L+W (part 2, 1,581 passed) | No | - | Production key custody and a restore drill (P6) |
+| Verification-driven investigation (2, 5) | Yes, `b50cd9a` | L+W 1,475; dev 8/8, 38 → 30 retrievals | No; dev cases are implementer-labelled | - | Independent holdout; live provider behaviour |
+| Hypothesis revision and semantic accuracy (3, 8) | Yes: ledger, transitions, validator for 11 claim classes, clock-tolerance uncertainty | L (+W except plan 1.1) | No | Model-backed multi-turn attacks on this path (assistant can build; operator runs with Ollama) | Blinded transition fixtures; precision and recall on unseen cases |
+| AI effectiveness and promotion gate (1) | Deterministic selection; model is advisory only | Matched holdout: 10 / 14 / 15 of 20, p = 0.50 | **Gate failed and preserved** | - | Independent holdout for `verification_driven`; any model arm needs its own preregistration |
+| Intermittent Linux test failure (15) | Failure-ID logging hook | L: 11 consecutive clean full runs since the hook (2026-12-08); not reproduced | - | **Open defect**: not reproduced is not fixed; keep the hook on every run | - |
+| Adversarial security (9) | Promptfoo / PyRIT boundary 9/9; model-backed 6/7 (harder control failed safely); stateful workflow | L+W | No | Multi-turn model-backed suite against `verification_driven` | Network egress enforcement (P6) |
+| Remaining privacy weaknesses (10) | Secret detection, normalization, storage scan, legacy cleanup | L+W; operator raw-byte scan exit 0 | No | Operator decision: archive and reset the test-polluted lab audit log | Independent privacy recall corpus; encryption at rest and retention (P6) |
+| Azure AuditLogs diagnostic export (6) | Read-only readiness check (`check_p57_azure_readiness.ps1`), step-by-step guide | L: fake Azure CLI, 7 scenarios; ARM fixture tests | No | Operator: step A, then an approval decision for step B | Billed ingestion needs explicit owner approval |
+| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny | L: fixtures only; the runner has never run against Azure | No | Steps B–D on the operator machine | App workspace role unverified (a permission change if missing); credit expires 2027-01-04 |
+| Entra licensing (6) | Graph directory audits live | **Live: 2 events accepted** (`P57_ENTRA_ROLE_ACCEPTANCE.json`) | No | - | Sign-in logs need Entra P1/P2 (not approved) |
+| Defender licensing (6) | Connectors and templates | Fixtures only | No | - | No Defender licence |
+| Independent holdout (1-4) | Protocol, reviewer guide, templates, validator | Validator tested | No | - | Needs an outside case author and adjudicator |
+| Analyst productivity (7, 25) | **New:** executable study protocol (`evaluations/analyst_study`): Latin-square design, blinded adjudication, fixed gate | Tool tested (10 tests); no participants | No | Owner sign-off of the proposed thresholds | Needs at least 6 qualified analysts, consent and a blinded adjudicator |
