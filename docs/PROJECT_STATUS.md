@@ -590,3 +590,11 @@ Windows regression at `1d7141b`: 1,607 passed, 9 skipped. Historical Windows rep
 security 9/9, quality 3/3, `historical-windows` PASS (structural; semantic review required).
 P5 is still not complete. Live Sentinel (Azure steps A-D), the independent holdout and the
 analyst study remain open, and the AI promotion gate remains failed.
+
+## P5.7 live Sentinel (2026-12-09)
+
+Live Sentinel AuditLogs acceptance passed on the operator machine: 2 role events through
+authenticated MCP, all reconciliation gates and the paired deny. Free services only (app read role
+on the one workspace, AuditLogs-only export). Not independent acceptance. Open: credit check on
+2026-12-10, whether to keep the export before 2027-01-04, live provider-error evidence, Defender
+(licensing), sign-ins (P1/P2).

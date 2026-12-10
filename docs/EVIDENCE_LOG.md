@@ -659,3 +659,24 @@ encryption, retention controls or production readiness.
   (observed on 2026-12-09: role changes 6 minutes after the export was saved were not exported;
   the first delivered row was at 13:20 local).
 - Linux full suite: 1,657 passed, 2 skipped.
+
+## P5.7 live Sentinel AuditLogs acceptance - 2026-12-09 (operator machine)
+
+- Owner decisions (free services only): Log Analytics Reader for app `Secure-Agentic-AI-SOC` on
+  `law-secure-ai-soc` only; Entra diagnostic setting `soc-auditlogs-to-law` with AuditLogs only to
+  that workspace. No licence, tier change, upgrade or other export. $200.00 credit unused at the
+  time of enabling; the subscription spending limit is on.
+- Delivery: the export was saved at about 12:40 local. Role changes at 12:46 were never exported;
+  the first delivered row arrived at 13:20 (a sign-in validation). A fresh add and remove of the
+  read-only Reports Reader role for the lab test user at 21:26 and 21:28 local (05:26 and 05:28 UTC)
+  arrived within 40 minutes. Step A then showed 4 audit rows and 2 role events.
+- Step D (`invoke_p57_sentinel_audit.ps1`, first live run, Windows PowerShell 5.1, window
+  2026-12-10T05:00Z to 06:00Z): ARM workspace readiness verified; one-row query-access probe on a
+  separate case verified by query; the adaptive investigation retrieved 2 records through
+  authenticated MCP under a case grant; the persisted report reconciled provenance, namespace,
+  citations and the MCP audit (one completed retrieval, record count matched); a registered case
+  without a grant was refused with HTTP 403 and zero audited retrievals. Human review pending, no
+  conclusion, no action. Receipt: `docs/P57_SENTINEL_ROLE_ACCEPTANCE.json` (no tenant,
+  subscription, workspace or app identifiers; `case_id` is a random local lab ID).
+- Scope: implementer-built, operator-run local verification. Not independent acceptance, not
+  production readiness. Live provider-error and throttling behaviour remain fixture-only.

@@ -1,0 +1,26 @@
+{
+  "case_id": "18a3602c-0968-4c9b-b9b8-9f81a2d48824",
+  "verification": "local_read_only_artifact_reconciliation",
+  "capability": "sentinel_role_changes",
+  "acquisition_kind": "live_query",
+  "source_system": "Microsoft Sentinel",
+  "source_table": "AuditLogs",
+  "event_type": "directory_role_membership",
+  "adapter_id": "microsoft.sentinel_role_changes.v1",
+  "record_count": 2,
+  "truncated": false,
+  "workspace_configuration_verified": true,
+  "query_access": "verified_by_query",
+  "authorized_case_grant": true,
+  "authenticated_mcp": true,
+  "evidence_provenance": true,
+  "persisted_report": true,
+  "grounded_citations": true,
+  "paired_deny": {
+    "ungranted_case_http_status": 403,
+    "audited_retrievals": 0
+  },
+  "human_review_pending": true,
+  "conclusion_established": false,
+  "action_executed": false
+}

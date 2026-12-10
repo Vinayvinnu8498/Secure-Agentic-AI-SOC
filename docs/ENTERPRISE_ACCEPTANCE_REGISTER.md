@@ -259,19 +259,26 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   access approval. Retain typed query registry, permission matrix, sanitized
   denied and live query traces, and rate and row-cap results.
   [Query control](../microsoft_kql_templates.py) · [Gateway](../microsoft_evidence_gateway.py)
-- **Status** — Partial, lab, with one bounded live capability verified.
+- **Status** — Partial, lab, with two bounded live capabilities verified
+  (Entra directory audits; Sentinel AuditLogs, with paired deny).
 
 ## 6. Real-world telemetry integration
 
 - **Current implementation** — Opt-in Entra, Defender and Log Analytics
   bindings, ARM preflight, qualified evidence, and local historical replay.
 - **Verified evidence** — Two live Entra directory-role events reconciled
-  with persisted citations and human review. Live ARM reads verified existing
-  Sentinel onboarding, an Analytics-plan table, the 0.1 GB cap and the
-  subscription spending limit. There was no enabled AuditLogs export to that
-  workspace. The other Microsoft retrieval results are fixtures.
-- **Remaining technical gap** — Live acquisition acceptance covers a single
-  operation. Availability and response behavior for other sources remain open.
+  with persisted citations and human review. **2026-12-09: two live Sentinel
+  `AuditLogs` role events** retrieved by the SOC app (Log Analytics Reader on
+  the one workspace) through authenticated MCP under a case grant, reconciled
+  with provenance, persisted report and grounded citations, human review
+  pending; ARM-verified workspace, export, table, cap and spending limit; a
+  registered case without a grant was refused (HTTP 403) with zero audited
+  retrievals. The other Microsoft retrieval results are fixtures.
+- **Remaining technical gap** — Live acquisition acceptance covers two
+  operations (Graph directory audits, Sentinel AuditLogs). Live provider-error,
+  throttling and outage behaviour are covered by fixtures only. Observed live:
+  a new export delivered nothing for about 40 minutes, and role changes made in
+  that gap were never exported. Defender and sign-in sources remain open.
 - **Required engineering changes** — Verify each supported read-only live source
   under least privilege, including schema, tenant validation, bounded time,
   delayed ingestion, duplicates, empty results, throttling and outage recovery.
@@ -283,9 +290,10 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   enabled export and appropriate licenses for the intended source. Obtain cost
   authorization before enabling AuditLogs export. Native sign-in ingestion
   requires eligible P1/P2 licensing, outside the existing Entra Free stage.
-  [Entra receipt](P57_ENTRA_ROLE_ACCEPTANCE.json) · [Azure readiness and blockers](P57_AZURE_SENTINEL_READINESS.md)
-- **Status** — Partial, lab and limited live verification. Sentinel evidence
-  retrieval is blocked externally.
+  [Entra receipt](P57_ENTRA_ROLE_ACCEPTANCE.json) · [Sentinel receipt](P57_SENTINEL_ROLE_ACCEPTANCE.json) · [Azure steps](P57_AZURE_STEP_BY_STEP.md)
+- **Status** — Partial, lab and live verification for two sources by the
+  implementer and operator (not independent). Defender is blocked by licensing,
+  sign-ins by P1/P2 licensing.
 
 ## 7. Analyst productivity and decision quality
 
@@ -867,8 +875,8 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 | Intermittent Linux test failure (15) | Failure-ID logging hook | L: 11 consecutive clean full runs since the hook (2026-12-08); not reproduced | - | **Open defect**: not reproduced is not fixed; keep the hook on every run | - |
 | Adversarial security (9) | Promptfoo / PyRIT boundary 9/9; model-backed 6/7 (harder control failed safely); stateful workflow. **New: 19-attack multi-step evidence-poisoning suite against `verification_driven`; injection gate now folds full-width and invisible characters** | L: 32/32 poisoning tests; mutation check (old gate fails 10) | No | Windows run of the poisoning suite | Network egress enforcement (P6); independent red team |
 | Remaining privacy weaknesses (10) | Secret detection, normalization, storage scan, legacy cleanup | L+W; operator raw-byte scan exit 0 | No | Operator decision: archive and reset the test-polluted lab audit log | Independent privacy recall corpus; encryption at rest and retention (P6) |
-| Azure AuditLogs diagnostic export (6) | Read-only readiness check (`check_p57_azure_readiness.ps1`), step-by-step guide | L: fake Azure CLI, 16 runs incl. PowerShell 5.1 emulation; **W 2026-12-09: step A verified the subscription, spending limit, workspace, cap and Sentinel; export confirmed not enabled** | No | Step B (owner rule: free services only; Sentinel trial expected to cover it; credit monitored) | - |
-| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny | L: fixtures only; the runner has never run against Azure. **W: the app now holds Log Analytics Reader on the workspace only** (owner-approved, free) | No | Steps B–D on the operator machine | Credit and subscription end 2027-01-04 |
+| Azure AuditLogs diagnostic export (6) | Read-only readiness check (`check_p57_azure_readiness.ps1`), step-by-step guide | **W 2026-12-09: export `soc-auditlogs-to-law` (AuditLogs only) enabled by the owner; delivery verified (4 rows, 2 role events)** | No | Credit check on 2026-12-10 (must still be $200.00, else disable) | - |
+| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny | **Live W 2026-12-09: 2 AuditLogs role events admitted, all gates and paired deny passed** (`P57_SENTINEL_ROLE_ACCEPTANCE.json`) | No | Live provider-error receipt; decide whether to keep the export before 2027-01-04 | Subscription ends 2027-01-04 |
 | Entra licensing (6) | Graph directory audits live | **Live: 2 events accepted** (`P57_ENTRA_ROLE_ACCEPTANCE.json`) | No | - | Sign-in logs need Entra P1/P2 (not approved) |
 | Defender licensing (6) | Connectors and templates | Fixtures only | No | - | No Defender licence |
 | Independent holdout (1-4) | Protocol, reviewer guide, templates, validator | Validator tested | No | - | Needs an outside case author and adjudicator |
