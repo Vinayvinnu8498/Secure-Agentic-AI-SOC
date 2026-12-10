@@ -719,3 +719,44 @@ encryption, retention controls or production readiness.
 - Drill against real platform output (4 verification-driven lab investigations): 5 stores,
   4 threads loaded, 0 failed, audit lines parsed, passed. Linux full suite: 1,708 passed,
   2 skipped. Not yet run on the operator machine.
+
+## Operator restore drill and option B analyst brief - 2026-12-10
+
+- Operator machine, `backup_restore.py drill` on the real lab data: 13 stores (8 SQLite), 223 MB,
+  backup verified, restored copy verified, 4 checkpoint databases, 5,886 threads loaded, 0 failed,
+  3,518 audit lines parsed, 0 unparseable, 5.33 s in total, live data untouched. Set
+  `soc-backup-20261210T192028Z`. Measured restore time for current lab size: about 5 s.
+  Off-machine copy: owner action pending.
+- Owner question "is this an AI project": the answer recorded is that the AI policy did not beat
+  the deterministic one and the best mode makes no model call. Owner chose option B: give the model
+  a checked writing task and measure it.
+- `analyst_brief.py`, `llm_client.draft_analyst_brief_with_ollama` (structured output, privacy
+  audit workflow `analyst_brief`, `SOC_BRIEF_MODEL`, default `llama3.2:3b`), the evaluation
+  `evaluations/diagnostics/analyst_brief_eval.py` with its gate fixed before any live run, and 29
+  tests on real lab reports. Defects found while building: the template could fail its own
+  checker with more than 4 questions, and with no questions at all (found by the harness
+  re-check); an open question cited only in passing counted as mentioned (the rule now needs an
+  "open" sentence); the new privacy workflow was not registered, so the audit write failed closed;
+  the harness did not restore the audit path. Not yet run against a real model. Linux full suite:
+  1,737 passed, 2 skipped.
+
+## P5 completion items 2-4 - 2026-12-10
+
+- Owner rule: no new phase work until P5 is finished; P6 work paused (completed P6 pieces kept).
+  P5 items open: (1) analyst brief real-model run, operator; (2) live provider-error evidence;
+  (3) the intermittent test failure; (4) the reviewer outreach. Owner to choose afterwards between
+  waiting for external acceptance and closing P5 as engineering complete with acceptance pending.
+- Item 2: failed Microsoft retrievals previously audited only `failed`. Error types now carry a fixed
+  category (`provider_authorization_denied`, `provider_rejected`, `provider_throttled`,
+  `provider_unreachable`, `provider_clock_skew`, `invalid_provider_response`, `token_unavailable`,
+  `contract_violation`, `other`); the audit log requires it on failed events and accepts only that
+  list. Provider error text never reaches the audit. HTTP 429 is now its own category but is still
+  not retried: one throttle stops that retrieval (fail closed; recorded limitation). Fixture runs
+  through the platform for 403, 404, 429, 500, connection failure and malformed JSON: each stops as
+  `policy_rejected` with zero records and the expected category. `invoke_p57_sentinel_audit.ps1
+  -ProviderErrorProbe` does the same live against a freshly generated workspace ID, with the real
+  app credentials; not yet run.
+- Item 4: outreach drafts for an independent case author prepared in the conversation.
+- Item 3: ten further consecutive Linux full runs, all clean, no failure IDs logged (28 in a row
+  since the hook). Status changed from "open, not reproduced" to "not reproducible, cause unknown";
+  not declared fixed. The hook stays on and the item reopens on the first logged failure.

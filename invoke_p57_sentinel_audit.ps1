@@ -9,8 +9,15 @@
 #   - the full authenticated MCP investigation on the acceptance case
 #   - a paired deny: a registered case with no grant must be refused with no
 #     provider retrieval audited.
+#
+# -ProviderErrorProbe: live provider-error evidence instead. Uses the real app
+# credentials against a freshly generated workspace ID that cannot exist, so
+# Microsoft returns a genuine error. Passes only if no evidence is admitted, the
+# run stops as policy_rejected, and the audit shows exactly one provider
+# failure category and no completed retrieval. Needs no Azure CLI sign-in.
+#   & .\invoke_p57_sentinel_audit.ps1 -ProviderErrorProbe
 [CmdletBinding()]
-param()
+param([switch]$ProviderErrorProbe)
 
 $ErrorActionPreference = 'Stop'
 $stage = 'local_setup'
@@ -163,26 +170,37 @@ try {
         $stage = 'local_ollama_unavailable'
         throw 'Local Ollama is required.'
     }
-    if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
-        $cli = Join-Path $env:ProgramFiles 'Microsoft SDKs\Azure\CLI2\wbin\az.cmd'
-        if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
-            $stage = 'azure_cli_unavailable'
-            throw 'Azure CLI is required for the read-only workspace checks.'
+    if (-not $ProviderErrorProbe) {
+        if (-not (Get-Command az -ErrorAction SilentlyContinue)) {
+            $cli = Join-Path $env:ProgramFiles 'Microsoft SDKs\Azure\CLI2\wbin\az.cmd'
+            if (-not (Test-Path -LiteralPath $cli -PathType Leaf)) {
+                $stage = 'azure_cli_unavailable'
+                throw 'Azure CLI is required for the read-only workspace checks.'
+            }
+            $env:Path = "$(Split-Path -Parent $cli);$env:Path"
         }
-        $env:Path = "$(Split-Path -Parent $cli);$env:Path"
+        $az = (Get-Command az).Source
     }
-    $az = (Get-Command az).Source
     Push-Location -LiteralPath $PSScriptRoot
     $locationPushed = $true
 
     $stage = 'authorized_scope'
     $tenant = [guid]::Parse((Read-Host 'Directory (tenant) ID').Trim())
     $client = [guid]::Parse((Read-Host 'SOC app Application (client) ID').Trim())
-    $subscription = [guid]::Parse((Read-Host 'Free Trial subscription ID').Trim())
-    $workspace = [guid]::Parse((Read-Host 'Log Analytics Workspace ID').Trim())
+    if ($ProviderErrorProbe) {
+        # A brand-new random ID: no workspace exists for it, in any tenant.
+        $workspace = [guid]::NewGuid()
+        $subscription = [guid]::NewGuid()
+        $now = [DateTimeOffset]::UtcNow
+        $end = [DateTimeOffset]::new($now.Year, $now.Month, $now.Day, $now.Hour, $now.Minute, 0, [TimeSpan]::Zero).AddMinutes(-1)
+        $start = $end.AddHours(-1)
+    } else {
+        $subscription = [guid]::Parse((Read-Host 'Free Trial subscription ID').Trim())
+        $workspace = [guid]::Parse((Read-Host 'Log Analytics Workspace ID').Trim())
+        $start = ConvertFrom-ApprovedUtc (Read-Host 'UTC start from step A (suggested_step_d_start), e.g. 2026-12-10T18:00:00Z')
+        $end = ConvertFrom-ApprovedUtc (Read-Host 'UTC end from step A (suggested_step_d_end), e.g. 2026-12-10T19:00:00Z')
+    }
     if (@($tenant, $client, $subscription, $workspace) -contains [guid]::Empty) { throw 'Invalid scope.' }
-    $start = ConvertFrom-ApprovedUtc (Read-Host 'UTC start from step A (suggested_step_d_start), e.g. 2026-12-10T18:00:00Z')
-    $end = ConvertFrom-ApprovedUtc (Read-Host 'UTC end from step A (suggested_step_d_end), e.g. 2026-12-10T19:00:00Z')
     $now = [DateTimeOffset]::UtcNow
     if ($end -le $start -or ($end - $start).TotalHours -gt 24 -or $end -gt $now -or $start -lt $now.AddDays(-30)) {
         throw 'The window must end in the past, last at most 24 hours and start within the last 30 days.'
@@ -195,7 +213,7 @@ try {
     }
 
     $stage = 'azure_sign_in'
-    if ((Invoke-Native $az @('account', 'show', '--subscription', "$subscription", '--output', 'none', '--only-show-errors')).Code -ne 0) {
+    if (-not $ProviderErrorProbe -and (Invoke-Native $az @('account', 'show', '--subscription', "$subscription", '--output', 'none', '--only-show-errors')).Code -ne 0) {
         'Sign in to Azure in the browser window that opens...'
         if ((Invoke-Native $az @('login', '--tenant', "$tenant", '--output', 'none', '--only-show-errors')).Code -ne 0) {
             throw 'Azure operator sign-in failed.'
@@ -278,6 +296,7 @@ print(jwt.encode(claims, os.environ["SOC_JWT_SECRET"], algorithm=JWT_ALGORITHM))
             throw 'Local Sentinel grant was blocked.'
         }
 
+        if (-not $ProviderErrorProbe) {
         $stage = 'workspace_readiness'
         $ready = Invoke-Preflight (@('--case-id', $caseId) + $scope + $azureScope + @('--workspace-readiness'))
         if ($ready.status -cne 'workspace_configuration_verified') {
@@ -305,6 +324,7 @@ print(jwt.encode(claims, os.environ["SOC_JWT_SECRET"], algorithm=JWT_ALGORITHM))
         }
         if ($probed.telemetry -cne 'verified') { throw 'Probe evidence was not admitted.' }
         $diagnostics = $null
+        }
     } finally {
         Remove-Item Env:\SOC_PREFLIGHT_REVIEWER_TOKEN -ErrorAction SilentlyContinue
     }
@@ -343,6 +363,48 @@ print(jwt.encode(claims, os.environ["SOC_JWT_SECRET"], algorithm=JWT_ALGORITHM))
         $run.conclusion_established -ne $false -or $run.requires_human_review -ne $true) {
         throw 'Invalid execution result.'
     }
+    if ($ProviderErrorProbe) {
+        $stage = 'provider_error_verification'
+        $auditEvents = Get-CaseAudit $caseId
+        $failed = @($auditEvents | Where-Object { $_.outcome -ceq 'failed' })
+        $completedCount = @($auditEvents | Where-Object { $_.outcome -ceq 'completed' }).Count
+        $providerClasses = @('provider_authorization_denied', 'provider_rejected', 'provider_throttled', 'provider_unreachable')
+        $failureClass = $null
+        if ($failed.Count -ge 1) { $failureClass = $failed[$failed.Count - 1].failure_class }
+        $diagnostics = [ordered]@{
+            stop_reason = $run.stop_reason; record_count = $run.progress.record_count
+            failed_events = $failed.Count; completed_events = $completedCount; failure_class = $failureClass
+        }
+        if ($run.stop_reason -cne 'policy_rejected' -or $run.progress.record_count -ne 0 -or
+            $run.progress.retrieval_count -ne 1 -or $completedCount -ne 0 -or $failed.Count -ne 1 -or
+            $failureClass -cnotin $providerClasses) {
+            throw 'The provider error was not handled as a closed failure.'
+        }
+        $receipt = [ordered]@{
+            case_id = $caseId
+            verification = 'live_provider_error_fail_closed'
+            capability = $capability
+            acquisition_kind = 'live_query'
+            source_system = 'Microsoft Sentinel'
+            target = 'nonexistent_workspace_random_id'
+            failure_class = $failureClass
+            stop_reason = $run.stop_reason
+            records_admitted = 0
+            completed_retrievals = 0
+            failed_retrievals = 1
+            authenticated_mcp = $true
+            authorized_case_grant = $true
+            human_review_pending = $true
+            conclusion_established = $false
+            action_executed = $false
+        }
+        $receiptJson = $receipt | ConvertTo-Json -Depth 4
+        [IO.File]::WriteAllText((Join-Path $caseDirectory 'provider-error-receipt.json'), $receiptJson, [Text.UTF8Encoding]::new($false))
+        $diagnostics = $null
+        $stage = 'verified'
+        $receiptJson
+        $exitCode = 0
+    } else {
     if ($run.progress.retrieval_count -ne 1 -or
         $run.stop_reason -cin @('policy_rejected', 'planner_failure', 'evidence_unavailable')) {
         $stage = 'retrieval_incomplete'
@@ -435,6 +497,7 @@ print(jwt.encode(claims, os.environ["SOC_JWT_SECRET"], algorithm=JWT_ALGORITHM))
     $stage = 'verified'
     $receiptJson
     $exitCode = 0
+    }
 } catch {
     [ordered]@{status=$stage; case_id=$caseId; verified=$false; diagnostics=$diagnostics} | ConvertTo-Json -Depth 4
 } finally {

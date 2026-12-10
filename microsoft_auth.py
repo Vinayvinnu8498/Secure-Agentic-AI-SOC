@@ -12,7 +12,7 @@ ALLOWED_AUDIENCES = frozenset({
 
 
 class MicrosoftAuthenticationError(RuntimeError):
-    pass
+    failure_class = "token_unavailable"
 
 
 class MicrosoftTokenProvider:

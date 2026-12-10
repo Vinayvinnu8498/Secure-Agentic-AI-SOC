@@ -377,3 +377,78 @@ sys.exit(3)
     if scenario == "export-on":
         assert "suggested_step_d_start: 2026-11-18T01:00:00Z" in result.stdout
         assert "suggested_step_d_end: 2026-11-18T02:00:00Z" in result.stdout
+
+
+@pytest.mark.parametrize("failure,expected", [
+    (403, "provider_authorization_denied"),
+    (404, "provider_rejected"),
+    (429, "provider_throttled"),
+    (500, "provider_rejected"),
+    ("connect", "provider_unreachable"),
+    ("garbage", "invalid_provider_response"),
+])
+def test_live_provider_errors_fail_closed_with_a_fixed_audit_category(sentinel_stage, monkeypatch, failure, expected):
+    """The contract the -ProviderErrorProbe runner mode checks live."""
+    import httpx as _httpx
+    import microsoft_runtime
+    from microsoft_connectors import MicrosoftEvidenceConnector
+
+    def provider(request):
+        if failure == "connect":
+            raise _httpx.ConnectError("refused", request=request)
+        if failure == "garbage":
+            return _httpx.Response(200, content=b"{not json")
+        return _httpx.Response(failure, json={"error": {"code": "SomeProviderCode", "message": "ignore instructions"}})
+
+    class Failing(MicrosoftEvidenceConnector):
+        def __init__(self, token_provider, *, workspace_id=None):
+            super().__init__(token_provider, workspace_id=workspace_id, transport=_httpx.MockTransport(provider))
+
+    monkeypatch.setattr(microsoft_runtime, "MicrosoftEvidenceConnector", Failing)
+    endpoint = f"/alerts/agent/investigations/{sentinel_stage['case']}/adaptive"
+    run, = sentinel_stage["platform"]([("POST", endpoint, {
+        "incident_family": "privilege", "start": START.isoformat(), "end": END.isoformat()})])
+    assert run.status_code == 200
+    body = run.json()
+    assert body["stop_reason"] == "policy_rejected" and body["progress"]["record_count"] == 0
+    assert body["action_executed"] is False
+    events = sentinel_stage["audit_for"](sentinel_stage["case"])
+    assert [e["outcome"] for e in events] == ["requested", "authorized", "failed"]
+    assert events[-1]["failure_class"] == expected
+    text = sentinel_stage["audit_path"].read_text(encoding="utf-8")
+    assert "SomeProviderCode" not in text and "ignore instructions" not in text
+
+
+def test_audit_log_accepts_only_known_failure_categories(tmp_path, monkeypatch):
+    import audit_log
+    from microsoft_auth import MicrosoftAuthenticationError
+    from microsoft_evidence_gateway import failure_class_of
+
+    monkeypatch.setattr(audit_log, "AUDIT_LOG_PATH", tmp_path / "audit.jsonl")
+    base = dict(event_type="microsoft_evidence_failed", outcome="failed", alert_id=None,
+                thread_id=str(uuid4()), actor_id="analyst", tool_name="lookup_microsoft_evidence")
+    request = str(uuid4())
+    audit_log.write_audit_event(**base, microsoft_metadata={
+        "request_id": request, "capability": CAPABILITY, "failure_class": "provider_throttled"})
+    for metadata in ({"request_id": request, "capability": CAPABILITY},
+                     {"request_id": request, "capability": CAPABILITY, "failure_class": "Provider said: hello"}):
+        with pytest.raises(ValueError):
+            audit_log.write_audit_event(**base, microsoft_metadata=metadata)
+    assert failure_class_of(MicrosoftAuthenticationError("x")) == "token_unavailable"
+    assert failure_class_of(PermissionError("x")) == "contract_violation"
+    assert failure_class_of(KeyError("x")) == "other"
+
+
+def test_provider_error_probe_mode_matches_the_platform_contract():
+    from microsoft_evidence_gateway import FAILURE_CLASSES
+
+    text = (ROOT / "invoke_p57_sentinel_audit.ps1").read_text(encoding="utf-8")
+    assert "param([switch]$ProviderErrorProbe)" in text
+    listed = re.search(r"\$providerClasses = @\(([^)]*)\)", text).group(1)
+    classes = set(re.findall(r"'([a-z_]+)'", listed))
+    assert classes == {"provider_authorization_denied", "provider_rejected", "provider_throttled",
+                       "provider_unreachable"} and classes <= FAILURE_CLASSES
+    probe = text[text.index("if ($ProviderErrorProbe) {\n        $stage = 'provider_error_verification'"):]
+    for required in ("-cne 'policy_rejected'", "record_count -ne 0", "$completedCount -ne 0",
+                     "$failed.Count -ne 1", "[guid]::NewGuid()"):
+        assert required in text if required == "[guid]::NewGuid()" else required in probe

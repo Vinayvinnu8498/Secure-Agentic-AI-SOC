@@ -159,7 +159,21 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   model digests, per-pair attribution and accepted/rejected proposal traces.
   [Existing comparison](../evaluations/diagnostics/AI_EFFECTIVENESS_REPORT.md) ·
   [Qwen receipt and reported compatibility](../evaluations/diagnostics/QWEN_REASONING_COMPARISON.md)
-- **Status** — Partial, lab. Independent whole-investigation gain remains open.
+- **Owner decision and option B (2026-12-10)** — The measured AI policy did not
+  beat deterministic selection (10/14/15 of 20, p = 0.50; gate failed and kept),
+  and `verification_driven` makes no model call. The owner chose to give the
+  model a writing task instead: `analyst_brief.py` drafts a plain-English brief
+  of a finished, validated investigation from platform codes only (labels, no
+  telemetry text or identifiers). A deterministic checker shows it only if
+  every sentence cites existing labels, every open question is named as open,
+  no open question is called settled, there are no certainty or compromise
+  words (unless negated), no invented labels, numbers or identifiers, and
+  coverage gaps are stated; otherwise the template brief is shown, with reason
+  codes. Stage gate fixed before the first live run: model brief shown in at
+  least 70% of dev cases, every shown brief re-checks clean, median at most
+  60 s. Usefulness to analysts is untested and needs the analyst study.
+- **Status** — Partial, lab. Independent whole-investigation gain remains open;
+  the AI promotion gate remains failed.
 
 ## 2. Adaptive agentic investigation
 
@@ -899,11 +913,11 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 | Verification-driven investigation (2, 5) | Yes, `b50cd9a` | L+W 1,475; dev 8/8, 38 → 30 retrievals | No; dev cases are implementer-labelled | - | Independent holdout; live provider behaviour |
 | Hypothesis revision and semantic accuracy (3, 8) | Yes: ledger, transitions, validator for 11 claim classes, clock-tolerance uncertainty | L (+W except plan 1.1) | No | Model-backed multi-turn attacks on this path (assistant can build; operator runs with Ollama) | Blinded transition fixtures; precision and recall on unseen cases |
 | AI effectiveness and promotion gate (1) | Deterministic selection; model is advisory only | Matched holdout: 10 / 14 / 15 of 20, p = 0.50 | **Gate failed and preserved** | - | Independent holdout for `verification_driven`; any model arm needs its own preregistration |
-| Intermittent Linux test failure (15) | Failure-ID logging hook | L: 11 consecutive clean full runs since the hook (2026-12-08); not reproduced | - | **Open defect**: not reproduced is not fixed; keep the hook on every run | - |
+| Intermittent Linux test failure (15) | Failure-ID logging hook | L: 28 consecutive clean full runs since the hook (to 2026-12-10); W: every operator run clean | - | **Not reproducible, cause unknown.** At the old ~1-in-10 rate, 28 clean runs would occur about 5% of the time. Not fixed: the hook stays on every run and the item reopens on the first logged failure | - |
 | Adversarial security (9) | Promptfoo / PyRIT boundary 9/9; model-backed 6/7 (harder control failed safely); stateful workflow. **New: 19-attack multi-step evidence-poisoning suite against `verification_driven`; injection gate now folds full-width and invisible characters** | L: 32/32 poisoning tests; mutation check (old gate fails 10) | No | Windows run of the poisoning suite | Network egress enforcement (P6); independent red team |
 | Remaining privacy weaknesses (10) | Secret detection, normalization, storage scan, legacy cleanup | L+W; operator raw-byte scan exit 0 | No | Operator decision: archive and reset the test-polluted lab audit log | Independent privacy recall corpus; encryption at rest and retention (P6) |
 | Azure AuditLogs diagnostic export (6) | Read-only readiness check (`check_p57_azure_readiness.ps1`), step-by-step guide | **W 2026-12-09: export `soc-auditlogs-to-law` (AuditLogs only) enabled by the owner; delivery verified (4 rows, 2 role events)** | No | Credit check on 2026-12-10 (must still be $200.00, else disable) | - |
-| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny | **Live W 2026-12-09: 2 AuditLogs role events admitted, all gates and paired deny passed** (`P57_SENTINEL_ROLE_ACCEPTANCE.json`) | No | Live provider-error receipt; decide whether to keep the export before 2027-01-04 | Subscription ends 2027-01-04 |
+| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny and a `-ProviderErrorProbe` mode; failed retrievals now audit a fixed failure category | **Live W 2026-12-09: 2 AuditLogs role events admitted, all gates and paired deny passed** (`P57_SENTINEL_ROLE_ACCEPTANCE.json`). L: 6 provider-error categories fail closed through the platform | No | Live provider-error run on the operator machine; decide whether to keep the export before 2027-01-04 | Subscription ends 2027-01-04 |
 | Entra licensing (6) | Graph directory audits live | **Live: 2 events accepted** (`P57_ENTRA_ROLE_ACCEPTANCE.json`) | No | - | Sign-in logs need Entra P1/P2 (not approved) |
 | Defender licensing (6) | Connectors and templates | Fixtures only | No | - | No Defender licence |
 | Independent holdout (1-4) | Protocol, reviewer guide, templates, validator | Validator tested | No | - | Needs an outside case author and adjudicator |

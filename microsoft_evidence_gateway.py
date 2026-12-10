@@ -6,6 +6,23 @@ from uuid import uuid4
 from review_service import ReviewerContext
 
 
+FAILURE_CLASSES = frozenset({
+    "provider_authorization_denied", "provider_rejected", "provider_throttled",
+    "provider_unreachable", "provider_clock_skew", "invalid_provider_response",
+    "token_unavailable", "contract_violation", "other",
+})
+
+
+def failure_class_of(error):
+    """A fixed category for a failed retrieval; never the provider's own message."""
+    category = getattr(type(error), "failure_class", None)
+    if category in FAILURE_CLASSES:
+        return category
+    if isinstance(error, (PermissionError, ValueError)):
+        return "contract_violation"
+    return "other"
+
+
 @dataclass(frozen=True)
 class EvidenceGrant:
     case_id: str
@@ -39,7 +56,7 @@ class MicrosoftEvidenceGateway:
         self._grant_lookup = grant_lookup
         self._audit_writer = audit_writer
 
-    def _audit(self, request_id, capability, outcome, count=None):
+    def _audit(self, request_id, capability, outcome, count=None, failure_class=None):
         event = {
             "event_type": "microsoft_evidence_retrieval",
             "request_id": request_id,
@@ -51,6 +68,9 @@ class MicrosoftEvidenceGateway:
 
         if count is not None:
             event["record_count"] = count
+
+        if failure_class is not None:
+            event["failure_class"] = failure_class
 
         if self._audit_writer(event) is not True:
             raise PermissionError("Evidence audit unavailable")
@@ -138,8 +158,8 @@ class MicrosoftEvidenceGateway:
             if result.get("capability") != capability:
                 raise ValueError("Capability mismatch")
 
-        except Exception:
-            self._audit(request_id, safe_capability, "failed")
+        except Exception as error:
+            self._audit(request_id, safe_capability, "failed", failure_class=failure_class_of(error))
             raise
 
         self._audit(

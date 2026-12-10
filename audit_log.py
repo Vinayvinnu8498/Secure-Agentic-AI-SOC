@@ -215,6 +215,9 @@ def write_audit_event(
         if outcome == "completed":
             expected_fields.add("record_count")
 
+        if outcome == "failed":
+            expected_fields.add("failure_class")
+
         if (
             type(microsoft_metadata) is not dict
             or set(microsoft_metadata) != expected_fields
@@ -244,6 +247,12 @@ def write_audit_event(
             "unsupported",
         }:
             raise ValueError("Invalid audit capability")
+
+        if outcome == "failed":
+            from microsoft_evidence_gateway import FAILURE_CLASSES
+
+            if microsoft_metadata["failure_class"] not in FAILURE_CLASSES:
+                raise ValueError("Invalid Microsoft failure class")
 
         if outcome == "completed":
             count = microsoft_metadata["record_count"]
@@ -293,7 +302,7 @@ _AUDIT_TOOL_NAMES = _AUDIT_TOOL_NAMES | {'lookup_microsoft_evidence'}
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",
-    "structured_evidence", "standalone_baseline", "alert_ingress", "adaptive_synthesis",
+    "structured_evidence", "standalone_baseline", "alert_ingress", "adaptive_synthesis", "analyst_brief",
 })
 _PRIVACY_ENTITIES = frozenset({
     "EMAIL_ADDRESS", "PHONE_NUMBER", "US_SSN", "CREDIT_CARD",

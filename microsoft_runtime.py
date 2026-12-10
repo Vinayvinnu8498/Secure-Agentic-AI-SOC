@@ -94,6 +94,7 @@ def build_microsoft_gateway(actor, thread_id):
                     "request_id",
                     "capability",
                     "record_count",
+                    "failure_class",
                 )
                 if key in event
             },

@@ -16,15 +16,29 @@ from microsoft_kql_templates import (
 
 
 class ConnectorError(RuntimeError):
-    pass
+    # Fixed audit category; never the provider's own error text.
+    failure_class = "invalid_provider_response"
 
 
 class ConnectorAuthorizationError(ConnectorError):
-    pass
+    failure_class = "provider_authorization_denied"
+
+
+class ProviderRejectedError(ConnectorError):
+    failure_class = "provider_rejected"
+
+
+class ProviderThrottledError(ProviderRejectedError):
+    failure_class = "provider_throttled"
+
+
+class ProviderUnreachableError(ConnectorError):
+    failure_class = "provider_unreachable"
 
 
 class ClockSkewError(ConnectorError):
     """This host's clock disagrees with the evidence provider beyond tolerance."""
+    failure_class = "provider_clock_skew"
 
 
 def max_clock_skew_seconds():
@@ -163,8 +177,12 @@ class MicrosoftEvidenceConnector:
                         raise ConnectorAuthorizationError(
                             "Evidence provider authorization denied"
                         )
+                    if response.status_code == 429:
+                        raise ProviderThrottledError(
+                            "Evidence provider throttled request"
+                        )
                     if response.status_code != 200:
-                        raise ConnectorError(
+                        raise ProviderRejectedError(
                             "Evidence provider rejected request"
                         )
 
@@ -188,7 +206,9 @@ class MicrosoftEvidenceConnector:
                     else:
                         payload = json.loads(content)
 
-        except (httpx.HTTPError, ValueError):
+        except httpx.HTTPError:
+            raise ProviderUnreachableError("Evidence retrieval failed") from None
+        except ValueError:
             raise ConnectorError("Evidence retrieval failed") from None
 
         if (
