@@ -707,3 +707,15 @@ encryption, retention controls or production readiness.
   markers, keeping exact-value and Azure-shape checks strict. Two detector-test fixtures reviewed and
   allowlisted by exact blob id. My copy (19 commits, 448 file versions): clean. The operator's longer
   history has not been scanned yet. Linux full suite: 1,696 passed, 2 skipped.
+
+## P6 backup and restore drill - 2026-12-10
+
+- `backup_restore.py` and 12 tests (real LangGraph checkpoints, WAL database with uncheckpointed
+  writes, tamper, missing, extra and manifest edits, refusals, untouched live data).
+- Defects found by tests while building: verifying a WAL-mode copy created side files that looked
+  like tampering (copies now converted to single-file mode and opened immutable); corrupted
+  checkpoint bytes still decoded to a non-checkpoint value (the check now requires an id and
+  channel values); an audit log inside the state folder was copied twice.
+- Drill against real platform output (4 verification-driven lab investigations): 5 stores,
+  4 threads loaded, 0 failed, audit lines parsed, passed. Linux full suite: 1,708 passed,
+  2 skipped. Not yet run on the operator machine.

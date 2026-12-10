@@ -662,7 +662,19 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
 - **Dependencies and artifacts** — Entries 10–14 and 17–19. Retain backup
   policy, isolated restore logs and signed RPO/RTO and reconciliation results.
   [Persistence tests](../tests/test_investigation_persistence.py)
-- **Status** — Partial, lab persistence.
+- **P6 backup and restore drill (2026-12-10, local)** — `backup_restore.py`
+  backs up every lab store (state folder incl. acceptance case folders,
+  remediation lab, managed exports and freshness/progress authorities when
+  configured, audit log) into one set with a hashed manifest, using SQLite's
+  online-backup API (consistent while the API runs, includes uncheckpointed WAL
+  writes). Restore goes only into a new empty folder, never over live data.
+  `drill` restores into a scratch folder and loads every LangGraph checkpoint
+  thread, requiring a structurally valid checkpoint, and parses every audit
+  line. Tamper, missing, extra-file and manifest-edit cases are rejected.
+  Not covered: audit-integrity stores (refused explicitly), backup encryption,
+  off-machine copies, scheduling, platform-level revalidation of restored
+  investigations, measured RPO.
+- **Status** — Partial, lab persistence and a local restore drill.
 
 ## 21. Model lifecycle governance
 
