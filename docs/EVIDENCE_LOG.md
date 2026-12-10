@@ -691,3 +691,19 @@ encryption, retention controls or production readiness.
   20 tests with an in-memory store; a real bug was caught by them (the off switch read the process
   environment instead of the one passed in). Linux full suite: 1,677 passed, 2 skipped.
   Not yet run on Windows Credential Manager.
+
+## P6: Windows credential store verified; pre-push history scan - 2026-12-10
+
+- Windows Credential Manager verified on the operator machine: `SOC_JWT_SECRET` imported from the
+  only window that held it, `SOC_CORRELATION_KEY` generated (none existed), the app secret stored.
+  With `SOC_JWT_SECRET` removed from the window, the API, MCP and replay verifier each loaded it from
+  the store: replay security 9/9, quality 3/3 (run `c8f07b6df72c`). An earlier run in the original
+  window was invalid as a store test (the variable was still set) and is not counted.
+- Finding: the repository has no remote (`git remote -v` empty); the laptop holds the only copy.
+- `scripts/prepush_scan.py` scans every blob in all history: forbidden files and folders, files over
+  5 MB, platform detector shapes, Azure client-secret shape, random-looking secret assignments, and
+  exact operator values (hidden prompts plus Credential Manager secrets), printing no values. First
+  version flagged 52 files (fixture names and code); calibrated to skip code expressions and fixture
+  markers, keeping exact-value and Azure-shape checks strict. Two detector-test fixtures reviewed and
+  allowlisted by exact blob id. My copy (19 commits, 448 file versions): clean. The operator's longer
+  history has not been scanned yet. Linux full suite: 1,696 passed, 2 skipped.

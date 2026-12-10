@@ -1,0 +1,11 @@
+{
+  "comment": "Reviewed findings, pinned to exact file versions (git blob ids). Any edit to a listed file produces a new blob id and is flagged again. Add entries only after review.",
+  "entries": [
+    {"path": "tests/test_p3_privacy_hardening.py", "categories": ["SOC_CLOUD_CREDENTIAL", "SOC_PRIVATE_KEY"],
+     "blobs": ["39b269834e9962faf65b65b30ac1cd60ce2a3d51", "9d4d5b8be823fbb470d6a4e793ed13409f152377", "d6a78e08a7fa51ddf7837a07a866e7abf5e93f55"],
+     "reason": "Detector test fixtures: AKIAVLABEXAMPLEKEY01, ghp_Vlab..., MIIBVlabNotARealKey, AccountKey=AAA...Vlab. Not real credentials. Reviewed 2026-12-10."},
+    {"path": "tests/test_p5_storage_and_read_audit.py", "categories": ["SOC_CLOUD_CREDENTIAL"],
+     "blobs": ["2238e48fa140b084994016b130e33be8e6e108b6", "32362fe5659f1ab7267f4c62b3159535a496e6e6"],
+     "reason": "Storage-scan fixture AKIAVLABSTOREDKEY001. Not a real credential. Reviewed 2026-12-10."}
+  ]
+}
