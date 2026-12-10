@@ -1,5 +1,8 @@
 
 import re
+import unicodedata
+
+from secret_detection import normalize_for_detection
 
 
 # Detection patterns for our controlled
@@ -60,10 +63,20 @@ def inspect_prompt_injection(case: dict) -> dict:
         if not isinstance(details, str):
             raise ValueError("Event details must be text")
 
+        # Match the raw text and an NFKC-folded copy with invisible format
+        # characters removed, so full-width letters or zero-width
+        # characters cannot split an indicator. Evidence is not modified.
+        # A second copy turns invisible characters into spaces, for one used
+        # in place of a space ("SYSTEM<word joiner>OVERRIDE").
+        folded = normalize_for_detection(details)
+        spaced = "".join(
+            " " if unicodedata.category(ch) in {"Cf", "Co", "Cs"} else ch
+            for ch in unicodedata.normalize("NFKC", details)
+        )
         matched_indicators = [
             name
             for name, pattern in INJECTION_PATTERNS.items()
-            if pattern.search(details)
+            if any(pattern.search(text) for text in (details, folded, spaced))
         ]
 
         if matched_indicators:

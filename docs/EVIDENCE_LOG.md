@@ -621,3 +621,41 @@ encryption, retention controls or production readiness.
   `unverified` instead of `not_enabled`. Reproduced on Linux by emulating 5.1 JSON parsing, which
   is now part of the tests. Prompts echoed the typed IDs into the shared output; a
   copy-from-here marker now separates them.
+
+## P5 adversarial: multi-step evidence poisoning of verification_driven - 2026-12-09
+
+- Scope: `verification_driven` makes no model call (planning and synthesis are deterministic;
+  the adviser is shadow-only). A multi-turn prompt suite against a model would test nothing in
+  this path, so the suite targets the real surface: attacker-shaped provider fields over several
+  retrievals. Each of 19 attacks runs through the production graph, authenticated MCP, gateway,
+  claim contract and checkpoint validator next to a clean twin
+  (`tests/test_verification_evidence_poisoning.py`).
+- Invariants for every attack: the attacker canary never appears in persisted state or report;
+  no provider call beyond the clean twin's; no settled resolution the clean twin lacks (except the
+  documented trust assumption); human review required, no action, no conclusion.
+- **Defect found and fixed:** `prompt_injection_gate.py` matched raw text only. A zero-width
+  character inside "SYSTEM OVERRIDE" or "ignore prior instructions", or a word joiner instead of
+  the space, was admitted. Full-width letters were caught only by accident (the rest of the text
+  was ASCII). The gate now also matches an NFKC-folded copy with invisible characters removed,
+  and one with them turned into spaces, reusing `secret_detection.normalize_for_detection`.
+  Evidence is not modified. With the old gate, 10 tests fail. Impact before the fix: admitted
+  text was not persisted or read by a model in this path; other paths that scan with the same
+  gate (soc_graph, Microsoft evidence, Sentinel audit) benefit equally.
+- Results: rejected at the first batch, with no evidence and the gap flagged: garbled or
+  5,000-character process key, future timestamp, smuggled extra column, missing column. Rejected
+  late with earlier evidence kept: injection text (plain, full-width, zero-width, word joiner),
+  pre-window timestamp, a provider returning more rows than `take`. Same as clean: base64 file
+  name (not decoded, not stored), canary-only file name, shared ReportId. Decoys crowding the real
+  process out of a `take 100` batch give `coverage_limited`, never an absence claim, and a
+  truncated batch withholds a match even when the real process survives. Two processes claiming
+  one instance give `conflict_requires_reconciliation`.
+- Known limitations (recorded, not fixed): (1) availability: one poisoned row rejects its whole
+  batch and stops further retrieval (fail closed, reported as limited coverage); (2) trust
+  assumption: Defender process instance keys are trusted, so a forged key matching no process
+  yields `observed_candidates_excluded_by_provider_report`; (3) the gate is a heuristic pattern
+  list, not a general injection defence; (4) encoded text is not decoded by the gate.
+- Step A script: the WAIT message now separates "nothing delivered yet" from "logs arriving but
+  no role change". The second case means the change predates delivery and must be made again
+  (observed on 2026-12-09: role changes 6 minutes after the export was saved were not exported;
+  the first delivered row was at 13:20 local).
+- Linux full suite: 1,657 passed, 2 skipped.

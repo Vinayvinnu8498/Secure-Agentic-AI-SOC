@@ -294,7 +294,8 @@ exit $LASTEXITCODE
     ("", "READY FOR STEP B", 0),
     ("no-settings", "READY FOR STEP B", 0),
     ("export-on", "READY FOR STEP D", 0),
-    ("export-on,no-events", "WAIT.", 2),
+    ("export-on,no-events", "Audit logs are arriving, but no role change yet", 2),
+    ("export-on,no-rows", "nothing has been delivered yet", 2),
     ("no-role", "BLOCKED before step B", 2),
     ("disabled", "STOP: Subscription is not Enabled", 2),
     ("nolimit", "STOP: Spending limit is not On.", 2),
@@ -324,7 +325,8 @@ if a[:2] == ["rest", "--method"] and "aadiam/diagnosticSettings" in a[a.index("-
 if a[:2] == ["rest", "--method"]:
     url = a[a.index("--url") + 1]
     if a[2] == "post":
-        rows = [[40, 0, None]] if "no-events" in sc else [[57, 2, "2026-11-18T01:07:00Z"]]
+        rows = ([[0, 0, None]] if "no-rows" in sc else [[40, 0, None]] if "no-events" in sc
+                else [[57, 2, "2026-11-18T01:07:00Z"]])
         out({{"tables": [{{"rows": rows}}]}})
     if url.startswith("https://management.azure.com/subscriptions/{subscription}?"):
         out({{"id": "/subscriptions/{subscription}", "tenant": {tenant!r},

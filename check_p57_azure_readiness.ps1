@@ -278,7 +278,13 @@ try {
         'NEXT: READY FOR STEP D. Use the suggested start and end above.'
         exit 0
     }
-    'NEXT: WAIT. Export is on but no role-change events have arrived yet. Do step C, wait 30 minutes, run this again.'
+    if ($results.ingested_audit_rows_7d -is [long] -and $results.ingested_audit_rows_7d -gt 0) {
+        'NEXT: WAIT. Audit logs are arriving, but no role change yet. If your role change (step C) was made'
+        '      before the first logs arrived, it was not exported: make a fresh one, then run this in 30-60 minutes.'
+    } else {
+        'NEXT: WAIT. Export is on but nothing has been delivered yet (a new export can take 1-2 hours).'
+        '      Do not repeat step C yet. Run this again in 30-60 minutes.'
+    }
     exit 2
 } catch {
     "ERROR: $($_.Exception.Message)"

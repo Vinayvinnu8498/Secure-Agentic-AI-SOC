@@ -75,6 +75,10 @@ def project_row(event, *, native):
         raise ValueError("Unsupported synthetic event kind")
     if native and kind in {"process", "network"}:
         row["ProcessInstanceKey"] = _instance_key(event.get("instance"))
+    # Adversarial cases: raw provider fields as an attacker could shape them.
+    row.update(event.get("raw", {}))
+    for name in event.get("drop", ()):
+        row.pop(name, None)
     return row
 
 
@@ -125,10 +129,19 @@ class SyntheticProvider:
         if operation in self.failing:
             return httpx.Response(503)
         native = self.native and operation in {"defender_process_events", "defender_network_events"}
-        columns = (DEFENDER_NATIVE_HUNTING_COLUMNS if native else DEFENDER_HUNTING_COLUMNS)[operation]
+        columns = dict((DEFENDER_NATIVE_HUNTING_COLUMNS if native else DEFENDER_HUNTING_COLUMNS)[operation])
+        columns.update(self.case.get("schema_extra", {}).get(operation, {}))
+        rows = self.rows[operation]
+        if self.case.get("honour_take"):
+            # Like the real service: `take N` returns at most N rows, in no
+            # guaranteed order. Case event order decides which rows survive.
+            import re
+            take = re.search(r"\| take (\d+)", query)
+            if take:
+                rows = rows[:int(take.group(1))]
         return httpx.Response(200, json={
             "schema": [{"name": name, "type": kind} for name, kind in columns.items()],
-            "results": self.rows[operation],
+            "results": rows,
         })
 
 
