@@ -1,3 +1,7 @@
+import secret_store
+
+secret_store.load_into_environment()  # OS credential store; set variables win
+
 from collections.abc import Mapping
 
 from pydantic import AnyHttpUrl

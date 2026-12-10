@@ -579,6 +579,12 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   [Deployment phase](PROJECT_ROADMAP.md) · [Setup and limitations](../README.md)
 - **Status** — Open.
 
+- **Owner decision (2026-12-09)** — Infrastructure as code with Terraform
+  (importing the existing Azure resources, plan-only) was considered and
+  deferred by the owner. The Azure configuration is recorded in the step guide
+  and readiness receipts, not in code; drift detection and reproducible rebuild
+  remain open.
+
 ## 18. Centralized secrets management
 
 - **Current implementation** — Local process configuration supplies JWT
@@ -600,7 +606,16 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   management service and bootstrap policy. Retain credential inventory,
   access/rotation evidence and redacted scans.
   [Environment example](../.env.example) · [OAuth provider](../microsoft_auth.py)
-- **Status** — Open.
+- **P6 step 1 (2026-12-10, local)** — `secret_store.py` loads nine managed
+  secrets from the OS credential store (Windows Credential Manager, encrypted
+  with the operator's login) when they are not already set; set variables win;
+  integrity keys load only with their companion settings; values are never
+  printed. `scripts/soc_secrets.py` stores, imports, generates (refusing silent
+  rotation) and deletes them. The test suite cannot read the real store
+  (`SOC_SECRET_STORE=off`). This is a single-machine store: not centralized, no
+  service identities, no rotation audit, no revocation evidence.
+- **Status** — Open (local credential store implemented; centralized
+  management not started).
 
 ## 19. Operational observability
 

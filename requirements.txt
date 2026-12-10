@@ -5,6 +5,7 @@ uvicorn==0.54.0
 pydantic==2.14.3
 PyJWT==2.15.1
 cryptography==50.0.2
+keyring==25.6.0
 
 # Agent orchestration and persistence
 langgraph==1.2.22

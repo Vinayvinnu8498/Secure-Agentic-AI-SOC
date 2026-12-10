@@ -2,6 +2,10 @@
 No production changes, automatic reviews, new evidence registrations or remediation.
 The run creates pending or quarantined investigations on the local lab server.
 """
+import secret_store
+
+secret_store.load_into_environment()  # OS credential store; set variables win
+
 import hashlib
 import json
 import os

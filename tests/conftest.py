@@ -21,6 +21,8 @@ TEST_STORAGE_ROOT = Path(tempfile.mkdtemp(prefix="soc-test-storage-"))
 os.environ["SOC_STATE_DB_PATH"] = str(TEST_STORAGE_ROOT / "state" / "investigations.sqlite3")
 os.environ["SOC_REMEDIATION_DB_PATH"] = str(TEST_STORAGE_ROOT / "state" / "lab_remediation.sqlite3")
 os.environ["LOCALAPPDATA"] = str(TEST_STORAGE_ROOT / "localappdata")
+# Never read the operator's real credential store during tests.
+os.environ["SOC_SECRET_STORE"] = "off"
 
 import audit_log  # noqa: E402  (must follow the environment redirect)
 

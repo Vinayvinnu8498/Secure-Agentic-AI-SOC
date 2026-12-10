@@ -1,4 +1,8 @@
 """Read-only P5.7 checks using an existing Microsoft evidence grant."""
+import secret_store
+
+secret_store.load_into_environment()  # OS credential store; set variables win
+
 
 import argparse
 import asyncio

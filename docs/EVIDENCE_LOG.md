@@ -680,3 +680,14 @@ encryption, retention controls or production readiness.
   subscription, workspace or app identifiers; `case_id` is a random local lab ID).
 - Scope: implementer-built, operator-run local verification. Not independent acceptance, not
   production readiness. Live provider-error and throttling behaviour remain fixture-only.
+
+## P6 step 1: local credential store - 2026-12-10
+
+- Owner credit check 2026-12-10 10:23 local: $200.00 remaining after the AuditLogs export, the app
+  role and live acceptance (billing can lag about 24 hours; recheck at the weekend).
+- Owner decisions: Terraform considered and deferred. Defaults applied while decisions are pending:
+  export kept until 2026-12-31, lab logs kept as is, analyst thresholds still proposed.
+- `secret_store.py`, `scripts/soc_secrets.py`, loader first in five entry points, `keyring==25.6.0`.
+  20 tests with an in-memory store; a real bug was caught by them (the off switch read the process
+  environment instead of the one passed in). Linux full suite: 1,677 passed, 2 skipped.
+  Not yet run on Windows Credential Manager.

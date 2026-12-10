@@ -1,3 +1,7 @@
+import secret_store
+
+secret_store.load_into_environment()  # OS credential store; set variables win
+
 import asyncio
 import sqlite3
 import hashlib

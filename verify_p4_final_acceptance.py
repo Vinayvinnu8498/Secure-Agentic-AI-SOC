@@ -2,6 +2,10 @@
 Run from repository root with the configured JWT secret. Creates four synthetic
 pending investigations; reads the existing approved case without modifying it.
 """
+import secret_store
+
+secret_store.load_into_environment()  # OS credential store; set variables win
+
 import hashlib
 import json
 import os
