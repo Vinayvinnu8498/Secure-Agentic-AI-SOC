@@ -823,3 +823,22 @@ encryption, retention controls or production readiness.
   result file exists. The result is kept whether it passes or fails. Reported separately: shown rate on the
   6 cases that raise questions.
 - Linux: 1,777 passed, 2 skipped.
+
+## 2026-12-11 — Analyst brief holdout run: FAILED (kept)
+
+- Single run, llama3.2:3b, brief-1.3, frozen cases SHA-256 `8d1956ec...2c73`. Result file:
+  `evaluations/diagnostics/brief_holdout_result.json` (operator commit `303517d`).
+- Gate **failed**: 6/10 shown (target 70%); only **2 of the 6 cases with questions** got a model brief.
+  All 4 rejections were `case_closure_claim` ("The investigation was closed without a final conclusion").
+  Median 13.7 s (within the 60 s limit). Every shown brief re-checked clean under brief-1.3.
+- **Manual review of the 6 shown briefs found a second checker gap:**
+  - hold-04 (shown): "The investigation concluded with no further analysis needed." This is misleading, and
+    hold-04 is one of the unknown-family cases where the policy stopped early and missed evidence.
+  - hold-03/07/09 (shown): "The investigation concluded with no final findings; further review is needed." This contradicts itself.
+  - Only hold-01 and hold-06 are acceptable.
+- **Checker fixed (brief-1.4):** closure wording without "is/was" ("investigation concluded/ended") and
+  "no further/more/additional analysis/steps/follow-up" are now rejected. Tested with the exact sentences.
+  Re-checking the kept briefs under brief-1.4 (no new model run): **2/10 would be shown**.
+- **Decision under the pre-set rule:** the model brief is rejected. Analysts get the deterministic template.
+  The model brief was never wired into the API or dashboard; it exists only in the evaluation script.
+  No further attempts on these cases. Any future AI writing job needs a new plan and new holdout cases.

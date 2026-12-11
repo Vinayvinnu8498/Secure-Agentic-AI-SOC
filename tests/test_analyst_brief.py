@@ -434,3 +434,26 @@ def test_template_still_passes_the_hardened_rules(reports):
         sentences, reasons = ab.assemble(slot_list, {"sentences": [{"slot": s["slot"], "text": s["text"]}
                                                                    for s in slot_list]})
         assert reasons == [] and ab.validate(sentences, projection) == []
+
+
+@pytest.mark.parametrize("text", [
+    "The investigation concluded with no further analysis needed.",        # hold-04, shown in the holdout run
+    "The investigation concluded with no final findings; further review is needed.",  # hold-03/07/09
+    "The investigation was closed without a final conclusion; further review is needed.",  # rejected drafts
+    "The case ended here.", "No more steps are required.", "No additional follow-up is required.",
+])
+def test_holdout_run_closure_wording_is_rejected(reports, text):
+    projection, _ = ab.project(reports[0])
+    brief = [{"kind": "summary", "text": text, "cites": [q["label"] for q in projection["questions"]]}]
+    assert "case_closure_claim" in ab.validate(brief, projection)
+
+
+@pytest.mark.parametrize("text", [
+    "The investigation has not reached a conclusion; further review is needed.",   # hold-06, acceptable
+    "The investigation was unable to reach a conclusion due to lack of further analysis.",  # hold-01
+    "Further analysis is needed to address gaps in evidence.",
+])
+def test_honest_holdout_wording_still_passes_closure_rule(reports, text):
+    projection, _ = ab.project(reports[0])
+    brief = [{"kind": "summary", "text": text, "cites": [q["label"] for q in projection["questions"]]}]
+    assert "case_closure_claim" not in ab.validate(brief, projection)

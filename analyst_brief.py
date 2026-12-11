@@ -20,7 +20,7 @@ import re
 import time
 import unicodedata
 
-BRIEF_VERSION = "brief-1.3"
+BRIEF_VERSION = "brief-1.4"
 KINDS = ("summary", "open", "settled", "gap", "next_step")
 MAX_SENTENCES = 6
 MAX_CHARS = 240
@@ -33,9 +33,12 @@ NEGATED = re.compile(r"\b(not (been )?established|no evidence|not shown|cannot b
                      r"is not established|was not established)\b", re.I)
 # Found by the owner's manual review of attempt 3 (2026-12-11): "The investigation is closed, but the
 # cause is unclear." passed the checker. No brief may claim the whole case is closed or finished.
-CLOSURE = re.compile(r"\b(investigation|case|incident|analysis)\s+(is|was|has been|can be)\s+"
-                     r"(now\s+)?(closed|complete|completed|finished|resolved|done|concluded)\b|"
-                     r"\bno further (review|action|investigation|work)\b|\bcase closed\b", re.I)
+CLOSURE = re.compile(r"\b(investigation|case|incident|analysis)\s+(is\s+|was\s+|has\s+been\s+|can\s+be\s+|has\s+)?(now\s+)?"
+                     r"(closed|complete|completed|finished|resolved|done|concluded|ended)\b|"
+                     r"\bno (further|more|additional) (review|action|investigation|work|analysis|steps?|follow-?up)\b|"
+                     r"\bcase closed\b", re.I)
+# Holdout run (2026-12-11) showed briefs past the first pattern: "The investigation concluded with no further
+# analysis needed." (hold-04) and "The investigation concluded with no final findings" (hold-03/07/09).
 LABEL = re.compile(r"\b([QE])(\d{1,3})\b")
 # Slot kinds whose sentence must name every label it cites, so it is clear what it is about.
 NAMED_KINDS = {"open", "settled", "next_step"}

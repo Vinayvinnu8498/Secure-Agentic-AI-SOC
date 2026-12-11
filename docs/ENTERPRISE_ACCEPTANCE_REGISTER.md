@@ -952,7 +952,8 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 - Owner review found a misleading attempt 3 brief (dev-02: "The investigation is closed, but the cause is unclear.") that the checker accepted.
 - Checker hardened to brief-1.3 (`slot_label_missing`, `case_closure_claim`). Attempt 3's 9/10 is recorded as measured under brief-1.2 rules only.
 - Status: **Open.** A fresh score requires independent holdout cases, not the 10 dev cases.
-- 2026-12-11: holdout prepared (10 frozen implementer-generated cases, one run allowed). Status stays **Open** until the run is recorded.
+- 2026-12-11: holdout prepared (10 frozen implementer-generated cases, one run allowed).
+- 2026-12-11: **holdout run failed** (6/10 shown; 2/6 on cases with questions; 2/10 under the brief-1.4 checker, which closed a second closure-wording gap found by manual review). **Model brief rejected; deterministic template only.** Negative result kept. Status: **Closed — rejected** (not accepted).
 
 ### Verification policy — unknown-family early stop (found 2026-12-11)
 
