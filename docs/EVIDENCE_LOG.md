@@ -802,3 +802,24 @@ encryption, retention controls or production readiness.
   Linux: 1,765 passed, 2 skipped.
 - **Not done:** no new model attempt on the same 10 dev cases (that would be tuning to them). The attempt 3 score is not
   re-claimed under the new rules; any new score needs independent holdout cases.
+
+## 2026-12-11 — Analyst brief holdout prepared (P5), before any model run
+
+- **Frozen cases:** `evaluations/diagnostics/brief_holdout_cases.json`, seed 20261211, 10 cases,
+  SHA-256 `8d1956ec3318c85d2a05eb5e6254de74d04b88af01b4d68c1974394b383f2c73` (LF form).
+  Implementer-generated: unseen during brief design, but **not independent acceptance cases**.
+- **Generator v1 discarded (same seed), before any model run:** a harness dry run showed 7 of 10 cases raised
+  no question, so it could not test the brief. v2 places 1-3 process candidates inside the 10-minute window of
+  each network anchor. No model output was seen for either version.
+- **Template bug found by the dry run and fixed:** with coverage limited and no questions at all, the template's
+  uncited gap sentence failed its own checker (`missing_citation`). Uncited summary/gap sentences are now allowed
+  only when nothing can be cited.
+- **Policy finding (open, not fixed):** for the `unknown` incident family, `verification_driven` retrieves one
+  source; when it returns 0 records it stops with `stop_reason = sufficient_evidence`, without retrieving the
+  authorized process and network sources that hold events (holdout cases 03, 04, 07, 09; status stays
+  `unverified`, so no false conclusion is claimed). The stop label is misleading and evidence is missed.
+- **Run rule:** `analyst_brief_eval --holdout` runs once on all 10 cases with the real model, same gate
+  (shown ≥70%, all shown briefs re-check clean, median ≤60 s). It refuses to run if the cases changed or the
+  result file exists. The result is kept whether it passes or fails. Reported separately: shown rate on the
+  6 cases that raise questions.
+- Linux: 1,777 passed, 2 skipped.

@@ -1,0 +1,552 @@
+{
+  "schema_version": "1.0",
+  "corpus_role": "brief_holdout_implementer_generated",
+  "seed": 20261211,
+  "warning": "Generated once by a seeded script written by the implementer. Unseen during brief wording and checker design, but not independent acceptance cases. Never tune on these.",
+  "cases": [
+    {
+      "id": "hold-01",
+      "family": "unknown",
+      "native_process_links": true,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 133,
+          "instance": "k1"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 137,
+          "instance": "k2"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "minute": 139,
+          "instance": "k3"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 140,
+          "instance": "k2"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "minute": 178,
+          "instance": "k4"
+        },
+        {
+          "id": "n2",
+          "kind": "network",
+          "minute": 180,
+          "instance": "k4"
+        },
+        {
+          "id": "s1",
+          "kind": "signin",
+          "minute": 27,
+          "account": "hold01@example.test"
+        },
+        {
+          "id": "a1",
+          "kind": "alert",
+          "minute": 320,
+          "account": "hold01@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-02",
+      "family": "identity",
+      "native_process_links": false,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 153,
+          "instance": "k1"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 155,
+          "instance": "k2"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 160,
+          "instance": "k1"
+        },
+        {
+          "id": "s1",
+          "kind": "signin",
+          "minute": 15,
+          "account": "hold02@example.test"
+        },
+        {
+          "id": "a1",
+          "kind": "alert",
+          "minute": 329,
+          "account": "hold02@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-03",
+      "family": "unknown",
+      "native_process_links": true,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 72,
+          "instance": "k1"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 75,
+          "instance": "k2"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "minute": 78,
+          "instance": "k3"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 80,
+          "instance": "k2"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "minute": 252,
+          "instance": "k4"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "minute": 255,
+          "instance": "k5"
+        },
+        {
+          "id": "n2",
+          "kind": "network",
+          "minute": 260,
+          "instance": "k99",
+          "account": "hold03@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-04",
+      "family": "unknown",
+      "native_process_links": false,
+      "authorized_capabilities": [
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 197,
+          "instance": "k1"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 200,
+          "instance": null
+        },
+        {
+          "id": "f1",
+          "kind": "file",
+          "minute": 309
+        }
+      ]
+    },
+    {
+      "id": "hold-05",
+      "family": "identity",
+      "native_process_links": false,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 54,
+          "instance": "k1"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 60,
+          "instance": null
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 212,
+          "instance": "k2"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "minute": 214,
+          "instance": "k3"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "minute": 219,
+          "instance": "k4"
+        },
+        {
+          "id": "n2",
+          "kind": "network",
+          "minute": 220,
+          "instance": "k99",
+          "account": "hold05@example.test"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "minute": 254,
+          "instance": "k5"
+        },
+        {
+          "id": "p6",
+          "kind": "process",
+          "minute": 255,
+          "instance": "k6"
+        },
+        {
+          "id": "p7",
+          "kind": "process",
+          "minute": 259,
+          "instance": "k7"
+        },
+        {
+          "id": "n3",
+          "kind": "network",
+          "minute": 260,
+          "instance": "k6"
+        },
+        {
+          "id": "s1",
+          "kind": "signin",
+          "minute": 27,
+          "account": "hold05@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-06",
+      "family": "endpoint",
+      "native_process_links": false,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 132,
+          "instance": "k1"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 133,
+          "instance": "k1"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 140,
+          "instance": "k1"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "minute": 174,
+          "instance": "k3"
+        },
+        {
+          "id": "n2",
+          "kind": "network",
+          "minute": 180,
+          "instance": "k3",
+          "account": "hold06@example.test"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "minute": 251,
+          "instance": "k4"
+        },
+        {
+          "id": "n3",
+          "kind": "network",
+          "minute": 260,
+          "instance": null,
+          "account": "hold06@example.test"
+        },
+        {
+          "id": "a1",
+          "kind": "alert",
+          "minute": 322,
+          "account": "hold06@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-07",
+      "family": "unknown",
+      "native_process_links": true,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 156,
+          "instance": "k1"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 160,
+          "instance": null,
+          "account": "hold07@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-08",
+      "family": "identity",
+      "native_process_links": true,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 238,
+          "instance": "k1"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 239,
+          "instance": "k2"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 240,
+          "instance": "k2"
+        },
+        {
+          "id": "s1",
+          "kind": "signin",
+          "minute": 27,
+          "account": "hold08@example.test"
+        },
+        {
+          "id": "f1",
+          "kind": "file",
+          "minute": 304
+        }
+      ]
+    },
+    {
+      "id": "hold-09",
+      "family": "unknown",
+      "native_process_links": false,
+      "authorized_capabilities": [
+        "identity_signins",
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 71,
+          "instance": "k1"
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 73,
+          "instance": "k2"
+        },
+        {
+          "id": "p3",
+          "kind": "process",
+          "minute": 79,
+          "instance": "k3"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 80,
+          "instance": "k99"
+        },
+        {
+          "id": "p4",
+          "kind": "process",
+          "minute": 152,
+          "instance": "k4"
+        },
+        {
+          "id": "p5",
+          "kind": "process",
+          "minute": 153,
+          "instance": "k5"
+        },
+        {
+          "id": "p6",
+          "kind": "process",
+          "minute": 157,
+          "instance": "k6"
+        },
+        {
+          "id": "n2",
+          "kind": "network",
+          "minute": 160,
+          "instance": "k6"
+        },
+        {
+          "id": "p7",
+          "kind": "process",
+          "minute": 237,
+          "instance": "k7"
+        },
+        {
+          "id": "p8",
+          "kind": "process",
+          "minute": 239,
+          "instance": "k8"
+        },
+        {
+          "id": "n3",
+          "kind": "network",
+          "minute": 240,
+          "instance": "k8",
+          "account": "hold09@example.test"
+        },
+        {
+          "id": "a1",
+          "kind": "alert",
+          "minute": 315,
+          "account": "hold09@example.test"
+        }
+      ]
+    },
+    {
+      "id": "hold-10",
+      "family": "identity",
+      "native_process_links": true,
+      "authorized_capabilities": [
+        "endpoint_alerts",
+        "endpoint_processes",
+        "network_activity",
+        "file_activity"
+      ],
+      "events": [
+        {
+          "id": "p1",
+          "kind": "process",
+          "minute": 151,
+          "instance": "k1"
+        },
+        {
+          "id": "n1",
+          "kind": "network",
+          "minute": 160,
+          "instance": null
+        },
+        {
+          "id": "p2",
+          "kind": "process",
+          "minute": 176,
+          "instance": "k2"
+        },
+        {
+          "id": "n2",
+          "kind": "network",
+          "minute": 180,
+          "instance": "k99"
+        },
+        {
+          "id": "s1",
+          "kind": "signin",
+          "minute": 10,
+          "account": "hold10@example.test"
+        },
+        {
+          "id": "a1",
+          "kind": "alert",
+          "minute": 326,
+          "account": "hold10@example.test"
+        }
+      ]
+    }
+  ]
+}

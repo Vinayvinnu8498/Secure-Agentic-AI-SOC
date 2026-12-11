@@ -161,8 +161,9 @@ def validate(sentences, projection):
         folded = unicodedata.normalize("NFKC", text)
         if any(unicodedata.category(ch) in {"Cf", "Co", "Cs", "Cc"} for ch in folded):
             reasons.add("control_characters")
-        # A summary may cite nothing only when the investigation has nothing to cite.
-        uncitable = not labels and kind == "summary" and cites == []
+        # Summary and gap sentences may cite nothing only when the investigation has nothing to cite
+        # (holdout dry run 2026-12-11: a rejected-coverage case with no questions failed its own template).
+        uncitable = not labels and kind in {"summary", "gap"} and cites == []
         if not isinstance(cites, list) or (not cites and not uncitable) or not all(isinstance(c, str) for c in cites):
             reasons.add("missing_citation")
             continue
