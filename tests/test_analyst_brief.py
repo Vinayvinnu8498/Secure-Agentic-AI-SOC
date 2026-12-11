@@ -216,10 +216,11 @@ def test_random_model_text_never_reaches_the_analyst_unchecked(reports):
             assert result["sentences"] == brief["sentences"]
 
 
-def test_ollama_call_sends_only_the_projection_and_parses_strictly(reports, monkeypatch):
+def test_ollama_call_sends_slots_and_parses_strictly(reports, monkeypatch):
     import llm_client
 
     projection, _ = ab.project(reports[0])
+    slot_list = ab.slots(projection)
     sent = {}
 
     class Response(io.BytesIO):
@@ -231,20 +232,23 @@ def test_ollama_call_sends_only_the_projection_and_parses_strictly(reports, monk
 
     def fake_urlopen(request, timeout):
         sent.update(json.loads(request.data))
-        body = {"done": True, "done_reason": "stop",
-                "message": {"content": json.dumps(_good_brief(projection))}}
-        return Response(json.dumps(body).encode())
+        content = {"sentences": [{"slot": s["slot"], "text": "Plainly: " + s["text"]} for s in slot_list]}
+        return Response(json.dumps({"done": True, "done_reason": "stop",
+                                    "message": {"content": json.dumps(content)}}).encode())
 
     monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
     monkeypatch.setenv("SOC_BRIEF_MODEL", "llama3.2:3b")
     result = ab.generate(reports[0], draft=llm_client.draft_analyst_brief_with_ollama)
-    assert result["source"] == "model"
+    assert result["source"] == "model", result["rejection_reasons"]
+    assert [(x["kind"], x["cites"]) for x in result["sentences"]] == [(s["kind"], s["cites"]) for s in slot_list]
     assert sent["model"] == "llama3.2:3b" and sent["options"]["temperature"] == 0
-    assert json.loads(sent["messages"][1]["content"]) == projection
-    assert sent["format"]["properties"]["sentences"]["maxItems"] == ab.MAX_SENTENCES
-    # Constrained decoding: only existing labels can be written as citations.
-    cites = sent["format"]["properties"]["sentences"]["items"]["properties"]["cites"]
-    assert cites["items"]["enum"] == ab.allowed_labels(projection)
+    user = json.loads(sent["messages"][1]["content"])
+    assert user["slots"] == [{"slot": s["slot"], "kind": s["kind"], "cites": s["cites"], "draft": s["text"]}
+                             for s in slot_list]
+    schema = sent["format"]["properties"]["sentences"]
+    assert schema["minItems"] == schema["maxItems"] == len(slot_list)
+    assert schema["items"]["properties"]["slot"]["enum"] == [s["slot"] for s in slot_list]
+    assert set(schema["items"]["properties"]) == {"slot", "text"}
 
     def truncated(request, timeout):
         return Response(json.dumps({"done": True, "done_reason": "length",
@@ -253,7 +257,6 @@ def test_ollama_call_sends_only_the_projection_and_parses_strictly(reports, monk
     monkeypatch.setattr(llm_client, "urlopen", truncated)
     result = ab.generate(reports[0], draft=llm_client.draft_analyst_brief_with_ollama)
     assert result["source"] == "template" and result["rejection_reasons"] == ["model_output_unusable"]
-
 
 def test_template_handles_many_open_questions():
     questions = [{"label": f"Q{i}", "basis": "b", "state": "open", "resolution": "coverage_limited",
@@ -304,33 +307,12 @@ def test_attempt_two_input_lists_states_and_omits_severity_codes(reports):
         assert labels == sorted(set(labels), key=lambda l: (l[0], int(l[1:])))
 
 
-def test_no_label_projection_forbids_citations_in_the_schema(monkeypatch):
+def test_ollama_call_refuses_a_projection_without_slots():
     import llm_client
 
-    projection = {"questions": [], "stop_reason": "capabilities_exhausted", "coverage_limited": False,
-                  "unresolved": [], "out_of_scope": [], "open_questions": [], "settled_questions": [],
-                  "gap_questions": [], "conclusion_established": False}
-    sent = {}
-
-    class Response(io.BytesIO):
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *exc):
-            return False
-
-    def fake_urlopen(request, timeout):
-        sent.update(json.loads(request.data))
-        content = {"sentences": [{"kind": "summary", "cites": [], "text": "Nothing was found to review here."}]}
-        return Response(json.dumps({"done": True, "done_reason": "stop",
-                                    "message": {"content": json.dumps(content)}}).encode())
-
-    monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
-    with llm_client.privacy_audit_context():
-        draft = llm_client.draft_analyst_brief_with_ollama(projection)
-    assert sent["format"]["properties"]["sentences"]["items"]["properties"]["cites"]["maxItems"] == 0
-    assert ab.validate(draft["sentences"], projection) == []
-
+    with pytest.raises(ValueError, match="slots"):
+        with llm_client.privacy_audit_context():
+            llm_client.draft_analyst_brief_with_ollama({"questions": [], "conclusion_established": False})
 
 def test_evaluation_keeps_rejected_drafts_and_the_attempt_number(monkeypatch):
     from evaluations.diagnostics import analyst_brief_eval
@@ -343,3 +325,60 @@ def test_evaluation_keeps_rejected_drafts_and_the_attempt_number(monkeypatch):
     rejected = [row for row in result["rows"] if row["source"] == "template"]
     assert rejected and all(row["rejected_draft"] for row in rejected)
     assert all(row["recheck_clean"] for row in result["rows"])
+
+
+def _slot_draft(rewrite):
+    return lambda p: {"sentences": [{"slot": slot["slot"], "text": rewrite(slot)} for slot in p["slots"]]}
+
+
+def test_slot_mode_fixes_kind_and_citations(reports):
+    for report in reports:
+        projection, _ = ab.project(report)
+        result = ab.generate(report, draft=_slot_draft(lambda s: "For the analyst: " + s["draft"]))
+        assert result["source"] == "model", result["rejection_reasons"]
+        assert [(x["kind"], x["cites"]) for x in result["sentences"]] == \
+            [(s["kind"], s["cites"]) for s in ab.slots(projection)]
+
+
+@pytest.mark.parametrize("rewrite,reason", [
+    (lambda s: s["draft"] + (" Q99 also matters." if s["kind"] == "summary" else ""), "label_outside_slot"),
+    (lambda s: "This question is settled now and needs no review." if s["kind"] == "open" else s["draft"],
+     "state_word_conflict"),
+    (lambda s: "This was confirmed by the provider report for review." if s["kind"] == "summary" else s["draft"],
+     "certainty_overclaim"),
+    (lambda s: "The host was compromised during this period of time." if s["kind"] == "summary" else s["draft"],
+     "severity_overclaim"),
+])
+def test_slot_guards_and_the_checker_reject_bad_wording(reports, rewrite, reason):
+    report = next(r for r in reports if any(q["state"] == "open" for q in ab.project(r)[0]["questions"]))
+    result = ab.generate(report, draft=_slot_draft(rewrite))
+    assert result["source"] == "template" and reason in result["rejection_reasons"]
+
+
+@pytest.mark.parametrize("candidate,reason", [
+    ({"sentences": [{"slot": 1, "text": "Only one slot was written here."}]}, "slot_count"),
+    ({"sentences": "x"}, "sentence_count"),
+])
+def test_slot_count_and_shape_are_enforced(reports, candidate, reason):
+    projection, _ = ab.project(reports[0])
+    if len(ab.slots(projection)) == 1 and reason == "slot_count":
+        pytest.skip("single-slot report")
+    result = ab.generate(reports[0], draft=lambda p: candidate)
+    assert result["source"] == "template" and reason in result["rejection_reasons"]
+
+
+def test_duplicate_or_foreign_slot_numbers_are_refused(reports):
+    projection, _ = ab.project(reports[0])
+    slot_list = ab.slots(projection)
+    duplicate = {"sentences": [{"slot": 1, "text": "A clear sentence for the analyst."}] * len(slot_list)}
+    foreign = {"sentences": [{"slot": s["slot"] + 100, "text": "A clear sentence for review."} for s in slot_list]}
+    for candidate in (duplicate, foreign):
+        assert ab.assemble(slot_list, candidate)[1] == ["slot_shape"]
+
+
+def test_copying_the_template_is_reported_as_not_rewritten(monkeypatch):
+    from evaluations.diagnostics import analyst_brief_eval
+
+    monkeypatch.setattr(analyst_brief_eval, "_fake_draft", _slot_draft(lambda s: s["draft"]))
+    summary = analyst_brief_eval.evaluate(fake=True, limit=3, attempt=3)["summary"]
+    assert summary["model_brief_shown"] == 3 and summary["shown_and_rewritten"] == 0

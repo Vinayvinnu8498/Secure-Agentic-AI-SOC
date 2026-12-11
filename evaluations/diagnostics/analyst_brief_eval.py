@@ -45,15 +45,9 @@ CASES = ROOT / "evaluations" / "diagnostics" / "verification_investigation_dev_c
 
 
 def _fake_draft(projection):
-    open_q = [q["label"] for q in projection["questions"] if q["state"] == "open"]
-    sentences = [{"kind": "summary", "cites": [q["label"] for q in projection["questions"]] or ["Q1"],
-                  "text": "The run ended without a conclusion; an analyst should review it."}]
-    if open_q:
-        sentences.append({"kind": "open", "cites": open_q, "text": "These questions remain open for review."})
-    if projection["coverage_limited"]:
-        sentences.append({"kind": "gap", "cites": sentences[0]["cites"][:1],
-                          "text": "Coverage was limited, so some evidence is missing."})
-    return {"sentences": sentences}
+    """Offline stand-in: rewords each slot a little, keeping its labels."""
+    return {"sentences": [{"slot": slot["slot"], "text": "In short: " + slot["draft"]}
+                          for slot in projection.get("slots", [])]}
 
 
 async def _reports(cases, directory):
@@ -106,12 +100,15 @@ def _evaluate(cases, directory, model, fake):
         result = ab.generate(report, draft=draft)
         seconds = round(time.monotonic() - started, 2)
         projection, _ = ab.project(report)
+        template = [sentence["text"] for sentence in ab.template_brief(projection)]
+        rewritten = result["source"] == "model" and [x["text"] for x in result["sentences"]] != template
         rows.append({
             "case": case_id,
             "source": result["source"],
             "rejection_reasons": result["rejection_reasons"],
             "recheck_clean": ab.validate(result["sentences"], projection) == [],
             "sentences": len(result["sentences"]),
+            "rewritten": rewritten,
             "open_questions": sum(q["state"] == "open" for q in projection["questions"]),
             "seconds": seconds,
             "brief": [s["text"] for s in result["sentences"]] if result["source"] == "model" else None,
@@ -125,6 +122,8 @@ def _evaluate(cases, directory, model, fake):
         "cases": len(rows),
         "model_brief_shown": shown,
         "shown_rate": round(shown / len(rows), 3) if rows else 0.0,
+        # Honesty metric: a shown brief identical to the template adds nothing.
+        "shown_and_rewritten": sum(r["rewritten"] for r in rows),
         "rejection_reasons": dict(Counter(reason for r in rows for reason in r["rejection_reasons"])),
         "all_shown_briefs_recheck_clean": all(r["recheck_clean"] for r in rows),
         "median_seconds": median,

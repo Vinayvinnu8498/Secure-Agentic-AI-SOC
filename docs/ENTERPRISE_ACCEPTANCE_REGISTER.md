@@ -182,6 +182,20 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   does not change. brief-1.1 for attempt 2 constrains citations to existing labels
   at generation time, lists open/settled/gap questions explicitly, and stops sending
   `*_not_established` codes (the likely source of copied severity words).
+- **Analyst brief attempt 2 (2026-12-10, operator machine, llama3.2:3b, brief-1.1)** —
+  **Gate failed**: 2 of 10 shown; median 36.7 s; all shown briefs re-checked clean.
+  Constrained citations removed unknown_citation (9 to 0) and severity copies (4 to
+  0). Remaining: open_question_called_settled 3, open_without_open_question 3,
+  certainty_overclaim 2, gap_called_settled 1, missing_citation 1: the model could
+  not keep open and settled apart even when they were listed in its input.
+- **Owner decision for attempt 3 (final), brief-1.2** — The model's role is reduced to
+  wording: the code fixes each sentence's kind and citations (slots built from the
+  template), and the model rewrites each slot's sentence. Before the unchanged
+  checker, assembly rejects text naming labels outside its slot and state words
+  that contradict the slot. The harness also reports how many shown briefs differ
+  from the template, because a copied template would pass while adding nothing. A
+  pass would mean "AI improves wording, code controls meaning"; it would not show
+  that the model can summarize investigations unaided.
 - **Status** — Partial, lab. Independent whole-investigation gain remains open;
   the AI promotion gate remains failed.
 

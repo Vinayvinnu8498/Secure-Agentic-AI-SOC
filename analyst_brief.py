@@ -20,7 +20,7 @@ import re
 import time
 import unicodedata
 
-BRIEF_VERSION = "brief-1.1"
+BRIEF_VERSION = "brief-1.2"
 KINDS = ("summary", "open", "settled", "gap", "next_step")
 MAX_SENTENCES = 6
 MAX_CHARS = 240
@@ -191,6 +191,48 @@ def validate(sentences, projection):
     return sorted(reasons)
 
 
+# brief-1.2 (attempt 3): the code fixes each sentence's kind and citations ("slots"); the model
+# only rewrites the wording. Two guards run before the unchanged checker.
+STATE_WORDS = {
+    "open": re.compile(r"\b(settled|resolved|closed|answered|established that)\b", re.I),
+    "gap": re.compile(r"\b(settled|resolved|closed|answered|complete coverage|fully covered)\b", re.I),
+    "settled": re.compile(r"\b(still open|unresolved|unanswered|undetermined)\b", re.I),
+    "summary": re.compile(r"\b(all (questions )?(are )?(settled|resolved))\b", re.I),
+    "next_step": re.compile(r"\b(no further|nothing (more|else) (is )?needed)\b", re.I),
+}
+
+
+def slots(projection):
+    """Fixed slots: the deterministic template sentences, numbered from 1."""
+    return [dict(sentence, slot=index) for index, sentence in enumerate(template_brief(projection), 1)]
+
+
+def assemble(slot_list, candidate):
+    """Combine model wording with fixed slots. Returns (sentences, reason codes)."""
+    items = candidate.get("sentences") if isinstance(candidate, dict) else None
+    if not isinstance(items, list) or len(items) != len(slot_list):
+        return None, ["slot_count"]
+    by_slot = {}
+    for item in items:
+        if not isinstance(item, dict) or set(item) != {"slot", "text"} or type(item["slot"]) is not int \
+                or not isinstance(item["text"], str) or item["slot"] in by_slot:
+            return None, ["slot_shape"]
+        by_slot[item["slot"]] = item["text"].strip()
+    if set(by_slot) != {slot["slot"] for slot in slot_list}:
+        return None, ["slot_shape"]
+    reasons, sentences = set(), []
+    for slot in slot_list:
+        text = by_slot[slot["slot"]]
+        folded = unicodedata.normalize("NFKC", text)
+        mentioned = {f"{m.group(1)}{m.group(2)}" for m in LABEL.finditer(folded)}
+        if mentioned - set(slot["cites"]):
+            reasons.add("label_outside_slot")
+        if STATE_WORDS[slot["kind"]].search(folded):
+            reasons.add("state_word_conflict")
+        sentences.append({"kind": slot["kind"], "text": text, "cites": list(slot["cites"])})
+    return sentences, sorted(reasons)
+
+
 def generate(report, draft=None):
     """Brief for an analyst. `draft(projection)` returns model sentences or raises."""
     projection, mapping = project(report)
@@ -198,9 +240,17 @@ def generate(report, draft=None):
     reasons, sentences, source = [], None, "template"
     if draft is not None:
         try:
-            candidate = draft(projection)
-            sentences = candidate.get("sentences") if isinstance(candidate, dict) else None
-            reasons = validate(sentences, projection)
+            slot_list = slots(projection)
+            candidate = draft(dict(projection, slots=[
+                {"slot": s["slot"], "kind": s["kind"], "cites": s["cites"], "draft": s["text"]} for s in slot_list]))
+            items = candidate.get("sentences") if isinstance(candidate, dict) else None
+            if isinstance(items, list) and items and all(isinstance(i, dict) and "slot" in i for i in items):
+                sentences, reasons = assemble(slot_list, candidate)
+                if sentences is not None and not reasons:
+                    reasons = validate(sentences, projection)
+            else:  # free-form drafts (brief-1.0/1.1 behaviour) still go through the same checker
+                sentences = items
+                reasons = validate(sentences, projection)
         except Exception as error:  # the model is optional; failure falls back
             reasons = ["model_unavailable" if isinstance(error, OSError) else "model_output_unusable"]
         source = "model" if not reasons else "template"

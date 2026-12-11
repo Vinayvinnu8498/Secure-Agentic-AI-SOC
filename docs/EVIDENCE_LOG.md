@@ -780,3 +780,10 @@ encryption, retention controls or production readiness.
   still need the independent holdout. brief-1.1: label-constrained citations (structured-output
   enum), explicit open/settled/gap lists, no `*_not_established` codes in the model input; the
   harness now keeps rejected drafts (never shown to analysts) and quiets log output.
+- Analyst brief attempt 2 (operator machine, brief-1.1): gate failed, 2/10 shown, median 36.7 s, all
+  shown briefs re-checked clean. unknown_citation and severity copies eliminated; the remaining
+  rejections are open/settled confusion (7), certainty words (2) and one missing citation.
+- Owner chose option B for the final attempt 3 (brief-1.2): slot-based briefs. The code fixes kind
+  and citations per sentence; the model only rewords. Slot guards (label outside slot, contradicting
+  state words) run before the unchanged checker; the harness reports `shown_and_rewritten`. Linux
+  full suite at this change: 1,757 passed, 2 skipped.
