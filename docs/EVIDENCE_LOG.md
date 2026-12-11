@@ -842,3 +842,23 @@ encryption, retention controls or production readiness.
 - **Decision under the pre-set rule:** the model brief is rejected. Analysts get the deterministic template.
   The model brief was never wired into the API or dashboard; it exists only in the evaluation script.
   No further attempts on these cases. Any future AI writing job needs a new plan and new holdout cases.
+
+## 2026-12-11 — Verification plan 1.2: empty sources no longer end an investigation (P5)
+
+- **Bug (found by the brief holdout dry run):** an unknown-family run read one source, got 0 records and stopped
+  as `sufficient_evidence` without reading authorized process/network sources (hold-03, 04, 07, 09). In hold-04
+  the AI brief then said "no further analysis needed".
+- **Fix (plan 1.2, versioned):** an objective counts as covered only after one of its sources returned a record;
+  a planner stop with zero admitted records is labelled `no_evidence_found`, never `sufficient_evidence`.
+  Runs stored under plans 1.0/1.1 keep their behaviour and still recompute exactly (tested).
+- **Before/after on 20 cases (Linux):**
+  - all 10 dev cases are unchanged (same requests, stops and resolutions);
+  - hold-03, 04 and 07 now read process/network sources and form questions (hold-04: 0 → 2 records; hold-07: 0 → 2);
+  - hold-05 and 08 read one more source;
+  - hold-01, 02, 06 and 10 are unchanged.
+- **Remaining limit (open, by design):** the unknown family's only objective is "validate alert". In hold-09,
+  once the alert itself is found, the run stops (`sufficient_evidence`, 1 record) without reading endpoint activity
+  that is not linked to the alert. Pursuing unlinked activity would need a plan change, not a bug fix.
+- In practice a zero-record run now reaches a mandatory limit first (all relevant sources tried);
+  `no_evidence_found` is the planner's guard.
+- Linux: 1,792 passed, 2 skipped.

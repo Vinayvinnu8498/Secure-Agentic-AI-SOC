@@ -44,10 +44,14 @@ from safe_evidence import QualifiedEvidenceBatch
 
 POLICY = "verification_driven"
 TRACE_VERSION = "4.0-verification-driven"
-PLAN_VERSION = "1.1"
-# 1.0: original ledger. 1.1 adds cross-source clock tolerance. Each run keeps
-# the version it started with, so stored snapshots always recompute exactly.
-SUPPORTED_PLAN_VERSIONS = ("1.0", "1.1")
+PLAN_VERSION = "1.2"
+# 1.0: original ledger. 1.1 adds cross-source clock tolerance. 1.2 (2026-12-11):
+# an objective counts as covered only once one of its sources returned a record,
+# and a run that found no record at all stops as no_evidence_found, never as
+# sufficient_evidence (unknown-family runs stopped after one empty source).
+# Each run keeps the version it started with, so stored snapshots always
+# recompute exactly.
+SUPPORTED_PLAN_VERSIONS = ("1.0", "1.1", "1.2")
 # Events from different source systems (Entra, Defender, Sentinel) carry
 # different clocks. Within this window their order is not treated as known.
 CLOCK_TOLERANCE_SECONDS = 120
@@ -67,7 +71,7 @@ FALLBACK_ORDER = (
     "file_activity", "privilege_activity", "email_activity",
 )
 SELECTION_BASES = ("source_native_discrimination", "evidence_question", "counterpart_linkage", "objective_coverage")
-POLICY_STOPS = ("sufficient_evidence", "discrimination_exhausted")
+POLICY_STOPS = ("sufficient_evidence", "discrimination_exhausted", "no_evidence_found")
 MAX_ANCHORS = 50
 MAX_QUESTIONS = 128
 
@@ -484,6 +488,9 @@ def plan_step(state, choices, *, native_enabled, version=None):
                               "evidence_question": capability == rule, "linkage_questions": linkage}
     authorized = frozenset(capability.value for capability in plan.authorized_capabilities)
     attempted = set(ledger["attempted_capabilities"])
+    if version not in ("1.0", "1.1"):
+        # An empty source does not cover an objective; keep trying its other sources.
+        attempted = {item.capability.value for item in observations if item.record_count > 0}
     uncovered = [objective.value for objective in plan.objectives
                  if {c.value for c in OBJECTIVE_CAPABILITIES[objective]} & authorized
                  and not {c.value for c in OBJECTIVE_CAPABILITIES[objective]} & attempted]
@@ -515,6 +522,8 @@ def plan_step(state, choices, *, native_enabled, version=None):
         if retrieval_count == 0:
             raise ValueError("Verification planner has no authorized starting retrieval")
         stop = "discrimination_exhausted" if unresolved else "sufficient_evidence"
+        if version not in ("1.0", "1.1") and not ledger["evidence_ids"]:
+            stop = "no_evidence_found"
     selected = tied[0] if tied else None
     snapshot = {
         "version": version, "retrieval_count": retrieval_count,
@@ -703,6 +712,7 @@ def verification_report(state, *, investigation_id):
         "out_of_scope_question_ids": out_of_scope,
         "basis": ("no_remaining_authorized_retrieval_can_discriminate_open_explanations" if stop == "discrimination_exhausted"
                   else "bounded_verification_questions_answered_conclusion_not_established" if stop == "sufficient_evidence"
+                  else "every_relevant_authorized_source_returned_no_records" if stop == "no_evidence_found"
                   else "mandatory_limit_or_failure_before_discrimination_completed"),
     }
     return {

@@ -30,7 +30,7 @@ def test_alert_stamped_before_its_signin_within_tolerance_is_kept_as_open_questi
     state = execute(case, "verification_driven", tmp_path)["state"]
     ids = evidence_index(case, state)
     vi = _ledger(state)
-    assert vi["plan_version"] == "1.1"
+    assert vi["plan_version"] == "1.2"
     question = next(q for q in vi["hypothesis_ledger"] if q["origin"] == "clock_tolerance")
     assert question["question_id"] == f"clock_tolerance:account_auth_alert:{ids['a1']}"
     assert question["resolution"] == "order_not_established_within_clock_tolerance" and question["decisive"]

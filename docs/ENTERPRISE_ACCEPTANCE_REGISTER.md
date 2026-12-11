@@ -958,4 +958,5 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 ### Verification policy — unknown-family early stop (found 2026-12-11)
 
 - `verification_driven` stops with `sufficient_evidence` after one empty retrieval for `unknown`-family incidents, leaving authorized process/network sources unread.
-- Status: **Open.** Not fixed; to be decided after the brief holdout run.
+- 2026-12-11: **fixed in verification plan 1.2** (an empty source no longer covers an objective; zero-record planner stops are `no_evidence_found`). Dev cases unchanged; holdout cases 03/04/07 now collect the missed evidence. Locally verified only.
+- Still open: unknown-family runs stop once the alert is found and do not pursue unlinked endpoint activity (hold-09). Plan design question, not a defect fix.

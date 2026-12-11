@@ -39,6 +39,9 @@ class StopReason(str, Enum):
     # Verification-driven policy: open explanations remain, and no remaining
     # authorized retrieval can discriminate them.
     DISCRIMINATION_EXHAUSTED = "discrimination_exhausted"
+    # Verification-driven policy (plan 1.2): every relevant authorized source
+    # was tried and none returned a record. Never reported as sufficient.
+    NO_EVIDENCE_FOUND = "no_evidence_found"
 
 
 OBJECTIVE_CAPABILITIES = {
