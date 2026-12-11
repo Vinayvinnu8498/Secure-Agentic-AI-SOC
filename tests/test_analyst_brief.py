@@ -382,3 +382,55 @@ def test_copying_the_template_is_reported_as_not_rewritten(monkeypatch):
     monkeypatch.setattr(analyst_brief_eval, "_fake_draft", _slot_draft(lambda s: s["draft"]))
     summary = analyst_brief_eval.evaluate(fake=True, limit=3, attempt=3)["summary"]
     assert summary["model_brief_shown"] == 3 and summary["shown_and_rewritten"] == 0
+
+
+# Owner's manual review of attempt 3 (2026-12-11): two real model briefs.
+DEV02_MISLEADING = "The investigation is closed, but the cause is unclear."
+DEV01_GOOD = ["The investigation was unable to draw a conclusion; further review is needed.",
+              "Q1 remains unresolved due to uncertainty about entity and time proximity.",
+              "Q2 was resolved by provider reports, but causation was not established."]
+
+
+@pytest.mark.parametrize("text", [
+    DEV02_MISLEADING, "The case is complete and needs no action.", "This incident has been resolved.",
+    "Case closed: the analysis was finished.", "No further review is required for this.",
+])
+def test_whole_case_closure_claims_are_rejected(reports, text):
+    projection, _ = ab.project(reports[0])
+    brief = {"sentences": [{"kind": "summary", "text": text, "cites": [q["label"] for q in projection["questions"]]}]}
+    assert "case_closure_claim" in ab.validate(brief["sentences"], projection)
+
+
+def test_the_misleading_attempt_three_sentence_is_now_rejected(reports):
+    report = next(r for r in reports if ab.project(r)[0]["settled_questions"])
+    def draft(p):
+        return {"sentences": [{"slot": s["slot"], "text": DEV02_MISLEADING if s["kind"] == "settled" else s["draft"]}
+                              for s in p["slots"]]}
+    result = ab.generate(report, draft=draft)
+    assert result["source"] == "template"
+    assert {"case_closure_claim", "slot_label_missing"} <= set(result["rejection_reasons"])
+
+
+def test_good_attempt_three_wording_still_passes():
+    projection = {"questions": [
+        {"label": "Q1", "basis": "b", "state": "open", "resolution": "unresolved_without_source_native_verifier",
+         "uncertainty": "entity_and_time_proximity_is_not_identity", "limit": "l", "anchors": [], "hypotheses": []},
+        {"label": "Q2", "basis": "b", "state": "settled", "resolution": "discriminated_by_provider_report",
+         "uncertainty": "u", "limit": "l", "anchors": [], "hypotheses": []}],
+        "stop_reason": "capabilities_exhausted", "coverage_limited": False, "unresolved": ["Q1"], "out_of_scope": [],
+        "open_questions": ["Q1"], "settled_questions": ["Q2"], "gap_questions": [], "conclusion_established": False}
+    slot_list = ab.slots(projection)
+    texts = {"summary": DEV01_GOOD[0], "open": DEV01_GOOD[1], "settled": DEV01_GOOD[2],
+             "next_step": "Next steps should focus on obtaining authorized evidence to verify Q1."}
+    sentences, reasons = ab.assemble(slot_list, {"sentences": [{"slot": s["slot"], "text": texts[s["kind"]]}
+                                                               for s in slot_list]})
+    assert reasons == [] and ab.validate(sentences, projection) == []
+
+
+def test_template_still_passes_the_hardened_rules(reports):
+    for report in reports:
+        projection, _ = ab.project(report)
+        slot_list = ab.slots(projection)
+        sentences, reasons = ab.assemble(slot_list, {"sentences": [{"slot": s["slot"], "text": s["text"]}
+                                                                   for s in slot_list]})
+        assert reasons == [] and ab.validate(sentences, projection) == []

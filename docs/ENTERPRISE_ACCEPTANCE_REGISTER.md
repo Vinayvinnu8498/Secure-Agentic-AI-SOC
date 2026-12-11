@@ -946,3 +946,9 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 | Defender licensing (6) | Connectors and templates | Fixtures only | No | - | No Defender licence |
 | Independent holdout (1-4) | Protocol, reviewer guide, templates, validator | Validator tested | No | - | Needs an outside case author and adjudicator |
 | Analyst productivity (7, 25) | **New:** executable study protocol (`evaluations/analyst_study`): Latin-square design, blinded adjudication, fixed gate | Tool tested (10 tests); no participants | No | Owner sign-off of the proposed thresholds | Needs at least 6 qualified analysts, consent and a blinded adjudicator |
+
+### Analyst brief — post-attempt-3 finding (2026-12-11)
+
+- Owner review found a misleading attempt 3 brief (dev-02: "The investigation is closed, but the cause is unclear.") that the checker accepted.
+- Checker hardened to brief-1.3 (`slot_label_missing`, `case_closure_claim`). Attempt 3's 9/10 is recorded as measured under brief-1.2 rules only.
+- Status: **Open.** A fresh score requires independent holdout cases, not the 10 dev cases.

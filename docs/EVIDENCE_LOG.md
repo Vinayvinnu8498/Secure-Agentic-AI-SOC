@@ -787,3 +787,18 @@ encryption, retention controls or production readiness.
   and citations per sentence; the model only rewords. Slot guards (label outside slot, contradicting
   state words) run before the unchanged checker; the harness reports `shown_and_rewritten`. Linux
   full suite at this change: 1,757 passed, 2 skipped.
+
+## 2026-12-11 — Analyst brief: misleading-summary finding and checker fix (P5)
+
+- **Finding (owner's manual review of attempt 3):** the brief for dev-02 passed the checker but was misleading:
+  "The investigation is incomplete and requires further review. | The investigation is closed, but the cause is unclear."
+  The settled sentence dropped its question label and claimed the whole case was closed. The 9/10 gate result therefore
+  overstated quality: the checker had a gap. This negative result is kept.
+- **Fix (brief-1.3, code only, no model change):**
+  - `slot_label_missing`: open, settled and next-step sentences must name every question label they cite.
+  - `case_closure_claim`: no sentence may say the investigation/case is closed, complete, resolved, or needs no further review.
+  - A rejected draft now reports every reason found, not only the first stage's.
+- **Tests:** the exact dev-02 sentence is rejected; dev-01-style wording still passes; the template passes on every fixture.
+  Linux: 1,765 passed, 2 skipped.
+- **Not done:** no new model attempt on the same 10 dev cases (that would be tuning to them). The attempt 3 score is not
+  re-claimed under the new rules; any new score needs independent holdout cases.

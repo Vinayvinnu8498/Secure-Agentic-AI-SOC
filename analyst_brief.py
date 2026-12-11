@@ -20,7 +20,7 @@ import re
 import time
 import unicodedata
 
-BRIEF_VERSION = "brief-1.2"
+BRIEF_VERSION = "brief-1.3"
 KINDS = ("summary", "open", "settled", "gap", "next_step")
 MAX_SENTENCES = 6
 MAX_CHARS = 240
@@ -31,7 +31,14 @@ CERTAINTY = re.compile(r"\b(confirm(ed|s)?|prove[ns]?|proven|definite(ly)?|certa
 SEVERE = re.compile(r"\b(compromis\w*|malicious|exfiltrat\w*|lateral movement|breach\w*|intrusion)\b", re.I)
 NEGATED = re.compile(r"\b(not (been )?established|no evidence|not shown|cannot be (determined|established)|"
                      r"is not established|was not established)\b", re.I)
+# Found by the owner's manual review of attempt 3 (2026-12-11): "The investigation is closed, but the
+# cause is unclear." passed the checker. No brief may claim the whole case is closed or finished.
+CLOSURE = re.compile(r"\b(investigation|case|incident|analysis)\s+(is|was|has been|can be)\s+"
+                     r"(now\s+)?(closed|complete|completed|finished|resolved|done|concluded)\b|"
+                     r"\bno further (review|action|investigation|work)\b|\bcase closed\b", re.I)
 LABEL = re.compile(r"\b([QE])(\d{1,3})\b")
+# Slot kinds whose sentence must name every label it cites, so it is clear what it is about.
+NAMED_KINDS = {"open", "settled", "next_step"}
 DIGIT = re.compile(r"\d")
 IDENTIFIER_LIKE = re.compile(r"[0-9a-f]{8,}|@|\b\d{1,3}(\.\d{1,3}){3}\b", re.I)
 
@@ -170,6 +177,8 @@ def validate(sentences, projection):
             reasons.add("identifier_in_text")
         if CERTAINTY.search(folded):
             reasons.add("certainty_overclaim")
+        if CLOSURE.search(folded):
+            reasons.add("case_closure_claim")
         if SEVERE.search(folded) and not NEGATED.search(folded):
             reasons.add("severity_overclaim")
         question_cites = [questions[c] for c in cites if c in questions]
@@ -229,6 +238,8 @@ def assemble(slot_list, candidate):
             reasons.add("label_outside_slot")
         if STATE_WORDS[slot["kind"]].search(folded):
             reasons.add("state_word_conflict")
+        if slot["kind"] in NAMED_KINDS and set(slot["cites"]) - mentioned:
+            reasons.add("slot_label_missing")
         sentences.append({"kind": slot["kind"], "text": text, "cites": list(slot["cites"])})
     return sentences, sorted(reasons)
 
@@ -246,8 +257,8 @@ def generate(report, draft=None):
             items = candidate.get("sentences") if isinstance(candidate, dict) else None
             if isinstance(items, list) and items and all(isinstance(i, dict) and "slot" in i for i in items):
                 sentences, reasons = assemble(slot_list, candidate)
-                if sentences is not None and not reasons:
-                    reasons = validate(sentences, projection)
+                if sentences is not None:  # report every problem, not only the first stage's
+                    reasons = sorted(set(reasons) | set(validate(sentences, projection)))
             else:  # free-form drafts (brief-1.0/1.1 behaviour) still go through the same checker
                 sentences = items
                 reasons = validate(sentences, projection)
