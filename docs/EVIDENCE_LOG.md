@@ -760,3 +760,23 @@ encryption, retention controls or production readiness.
 - Item 3: ten further consecutive Linux full runs, all clean, no failure IDs logged (28 in a row
   since the hook). Status changed from "open, not reproduced" to "not reproducible, cause unknown";
   not declared fixed. The hook stays on and the item reopens on the first logged failure.
+
+## P5 operator results and analyst brief attempt rule - 2026-12-10
+
+- Commit `6670623` on Windows: 1,727 passed, 20 skipped. Code bundle `SOC-code-20261210.bundle`
+  verified by the operator.
+- Live provider-error probe (`invoke_p57_sentinel_audit.ps1 -ProviderErrorProbe`, real app
+  credentials, freshly generated workspace ID): `provider_rejected`, stop `policy_rejected`,
+  0 records admitted, 0 completed and 1 failed retrieval, no action, review pending. Receipt
+  `docs/P57_SENTINEL_PROVIDER_ERROR.json`. With the 2026-12-09 acceptance this gives live
+  admission, paired deny and provider-error evidence for Sentinel AuditLogs (implementer-built,
+  operator-run; not independent).
+- Analyst brief attempt 1 with `llama3.2:3b` on the 10 dev cases: gate failed, 1/10 shown, median
+  44.7 s, all shown briefs re-checked clean. Rejection counts: unknown_citation 9,
+  severity_overclaim 4, open_without_open_question 4, open_question_omitted 2. Rejected drafts
+  were not kept by this version of the harness.
+- Attempt rule (fixed before attempt 2): at most two further attempts on the same dev cases, each
+  recorded; otherwise the model brief is rejected and analysts get the template. A dev pass would
+  still need the independent holdout. brief-1.1: label-constrained citations (structured-output
+  enum), explicit open/settled/gap lists, no `*_not_established` codes in the model input; the
+  harness now keeps rejected drafts (never shown to analysts) and quiets log output.

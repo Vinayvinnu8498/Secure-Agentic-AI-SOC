@@ -1,0 +1,18 @@
+{
+  "case_id": "cdd23bb3-55c1-4441-ab67-312fc7e08d34",
+  "verification": "live_provider_error_fail_closed",
+  "capability": "sentinel_role_changes",
+  "acquisition_kind": "live_query",
+  "source_system": "Microsoft Sentinel",
+  "target": "nonexistent_workspace_random_id",
+  "failure_class": "provider_rejected",
+  "stop_reason": "policy_rejected",
+  "records_admitted": 0,
+  "completed_retrievals": 0,
+  "failed_retrievals": 1,
+  "authenticated_mcp": true,
+  "authorized_case_grant": true,
+  "human_review_pending": true,
+  "conclusion_established": false,
+  "action_executed": false
+}

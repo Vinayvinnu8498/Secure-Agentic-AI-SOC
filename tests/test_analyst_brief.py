@@ -242,6 +242,9 @@ def test_ollama_call_sends_only_the_projection_and_parses_strictly(reports, monk
     assert sent["model"] == "llama3.2:3b" and sent["options"]["temperature"] == 0
     assert json.loads(sent["messages"][1]["content"]) == projection
     assert sent["format"]["properties"]["sentences"]["maxItems"] == ab.MAX_SENTENCES
+    # Constrained decoding: only existing labels can be written as citations.
+    cites = sent["format"]["properties"]["sentences"]["items"]["properties"]["cites"]
+    assert cites["items"]["enum"] == ab.allowed_labels(projection)
 
     def truncated(request, timeout):
         return Response(json.dumps({"done": True, "done_reason": "length",
@@ -285,4 +288,58 @@ def test_evaluation_harness_runs_offline_and_rechecks_everything():
     assert summary["cases"] == 3 and summary["all_shown_briefs_recheck_clean"] is True
     assert summary["gate"] == {"min_shown_rate": 0.70, "max_median_seconds": 60}
     assert "usefulness is untested" in summary["scope"]
+    assert all(row["recheck_clean"] for row in result["rows"])
+
+
+def test_attempt_two_input_lists_states_and_omits_severity_codes(reports):
+    for report in reports:
+        projection, _ = ab.project(report)
+        text = json.dumps(projection)
+        assert "not_established" not in text and "compromise" not in text
+        assert projection["open_questions"] == [q["label"] for q in projection["questions"] if q["state"] == "open"]
+        for label in projection["settled_questions"]:
+            assert next(q for q in projection["questions"] if q["label"] == label)["state"] == "settled"
+        assert set(projection["gap_questions"]) <= {q["label"] for q in projection["questions"]}
+        labels = ab.allowed_labels(projection)
+        assert labels == sorted(set(labels), key=lambda l: (l[0], int(l[1:])))
+
+
+def test_no_label_projection_forbids_citations_in_the_schema(monkeypatch):
+    import llm_client
+
+    projection = {"questions": [], "stop_reason": "capabilities_exhausted", "coverage_limited": False,
+                  "unresolved": [], "out_of_scope": [], "open_questions": [], "settled_questions": [],
+                  "gap_questions": [], "conclusion_established": False}
+    sent = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout):
+        sent.update(json.loads(request.data))
+        content = {"sentences": [{"kind": "summary", "cites": [], "text": "Nothing was found to review here."}]}
+        return Response(json.dumps({"done": True, "done_reason": "stop",
+                                    "message": {"content": json.dumps(content)}}).encode())
+
+    monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
+    with llm_client.privacy_audit_context():
+        draft = llm_client.draft_analyst_brief_with_ollama(projection)
+    assert sent["format"]["properties"]["sentences"]["items"]["properties"]["cites"]["maxItems"] == 0
+    assert ab.validate(draft["sentences"], projection) == []
+
+
+def test_evaluation_keeps_rejected_drafts_and_the_attempt_number(monkeypatch):
+    from evaluations.diagnostics import analyst_brief_eval
+
+    monkeypatch.setattr(analyst_brief_eval, "_fake_draft",
+                        lambda p: {"sentences": [{"kind": "summary", "text": "The host was compromised badly.",
+                                                  "cites": ["Q1"]}]})
+    result = analyst_brief_eval.evaluate(fake=True, limit=2, attempt=2)
+    assert result["summary"]["attempt"] == 2 and result["summary"]["brief_version"] == ab.BRIEF_VERSION
+    rejected = [row for row in result["rows"] if row["source"] == "template"]
+    assert rejected and all(row["rejected_draft"] for row in rejected)
     assert all(row["recheck_clean"] for row in result["rows"])

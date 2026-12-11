@@ -20,7 +20,7 @@ import re
 import time
 import unicodedata
 
-BRIEF_VERSION = "brief-1.0"
+BRIEF_VERSION = "brief-1.1"
 KINDS = ("summary", "open", "settled", "gap", "next_step")
 MAX_SENTENCES = 6
 MAX_CHARS = 240
@@ -75,10 +75,24 @@ def project(report):
         "coverage_limited": bool(verification["coverage_limited"]),
         "unresolved": [question_labels[q] for q in stop["unresolved_question_ids"] if q in question_labels],
         "out_of_scope": [question_labels[q] for q in stop["out_of_scope_question_ids"] if q in question_labels],
-        "not_established": sorted(report.get("missing_evidence", [])),
+        "open_questions": [q["label"] for q in questions if q["state"] == "open"],
+        "settled_questions": [q["label"] for q in questions
+                              if q["state"] == "settled" and q["resolution"] not in OUT_OF_SCOPE],
+        "gap_questions": [q["label"] for q in questions if q["resolution"] in OUT_OF_SCOPE],
+        # Attempt 1 (2026-12-10) passed "*_not_established" codes here; the model copied words such
+        # as "compromise" from them. The brief does not need them, so they are not sent.
         "conclusion_established": False,
     }
     return projection, mapping
+
+
+def allowed_labels(projection):
+    """Every label a brief may cite; used to constrain the model's output."""
+    labels = [q["label"] for q in projection["questions"]]
+    for q in projection["questions"]:
+        labels.extend(e for e in q["anchors"] if e)
+        labels.extend(h["evidence"] for h in q["hypotheses"] if h["evidence"])
+    return sorted(set(labels), key=lambda label: (label[0], int(label[1:])))
 
 
 def template_brief(projection):

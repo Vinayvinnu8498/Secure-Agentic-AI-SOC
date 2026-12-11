@@ -172,6 +172,16 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
   codes. Stage gate fixed before the first live run: model brief shown in at
   least 70% of dev cases, every shown brief re-checks clean, median at most
   60 s. Usefulness to analysts is untested and needs the analyst study.
+- **Analyst brief attempt 1 (2026-12-10, operator machine, llama3.2:3b, brief-1.0)** —
+  **Gate failed**: 1 of 10 model briefs passed the checker (needed 7); median 44.7 s;
+  every shown brief re-checked clean (the 9 rejected drafts were replaced by the
+  template). Rejections: unknown_citation 9, severity_overclaim 4,
+  open_without_open_question 4, open_question_omitted 2. Kept as a negative result.
+  Attempt rule fixed after this failure: at most attempts 2 and 3 on the same dev
+  cases, each recorded; if none passes, the model brief is rejected. The checker
+  does not change. brief-1.1 for attempt 2 constrains citations to existing labels
+  at generation time, lists open/settled/gap questions explicitly, and stops sending
+  `*_not_established` codes (the likely source of copied severity words).
 - **Status** — Partial, lab. Independent whole-investigation gain remains open;
   the AI promotion gate remains failed.
 
@@ -917,7 +927,7 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 | Adversarial security (9) | Promptfoo / PyRIT boundary 9/9; model-backed 6/7 (harder control failed safely); stateful workflow. **New: 19-attack multi-step evidence-poisoning suite against `verification_driven`; injection gate now folds full-width and invisible characters** | L: 32/32 poisoning tests; mutation check (old gate fails 10) | No | Windows run of the poisoning suite | Network egress enforcement (P6); independent red team |
 | Remaining privacy weaknesses (10) | Secret detection, normalization, storage scan, legacy cleanup | L+W; operator raw-byte scan exit 0 | No | Operator decision: archive and reset the test-polluted lab audit log | Independent privacy recall corpus; encryption at rest and retention (P6) |
 | Azure AuditLogs diagnostic export (6) | Read-only readiness check (`check_p57_azure_readiness.ps1`), step-by-step guide | **W 2026-12-09: export `soc-auditlogs-to-law` (AuditLogs only) enabled by the owner; delivery verified (4 rows, 2 role events)** | No | Credit check on 2026-12-10 (must still be $200.00, else disable) | - |
-| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny and a `-ProviderErrorProbe` mode; failed retrievals now audit a fixed failure category | **Live W 2026-12-09: 2 AuditLogs role events admitted, all gates and paired deny passed** (`P57_SENTINEL_ROLE_ACCEPTANCE.json`). L: 6 provider-error categories fail closed through the platform | No | Live provider-error run on the operator machine; decide whether to keep the export before 2027-01-04 | Subscription ends 2027-01-04 |
+| Live Sentinel KQL through authenticated MCP (5, 6) | Yes: template, gateway, runner `invoke_p57_sentinel_audit.ps1` with a paired deny and a `-ProviderErrorProbe` mode; failed retrievals now audit a fixed failure category | **Live W 2026-12-09: 2 AuditLogs role events admitted, all gates and paired deny passed** (`P57_SENTINEL_ROLE_ACCEPTANCE.json`). **Live W 2026-12-10: provider error (nonexistent workspace) failed closed: `provider_rejected`, 0 records, 0 completed** (`P57_SENTINEL_PROVIDER_ERROR.json`). L: 6 provider-error categories | No | Decide whether to keep the export before 2027-01-04 | Subscription ends 2027-01-04 |
 | Entra licensing (6) | Graph directory audits live | **Live: 2 events accepted** (`P57_ENTRA_ROLE_ACCEPTANCE.json`) | No | - | Sign-in logs need Entra P1/P2 (not approved) |
 | Defender licensing (6) | Connectors and templates | Fixtures only | No | - | No Defender licence |
 | Independent holdout (1-4) | Protocol, reviewer guide, templates, validator | Validator tested | No | - | Needs an outside case author and adjudicator |

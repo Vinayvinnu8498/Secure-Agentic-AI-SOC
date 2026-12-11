@@ -37,6 +37,10 @@ import audit_log  # noqa: E402
 from evaluations.diagnostics.verification_investigation_lab import run_policy  # noqa: E402
 
 GATE = {"min_shown_rate": 0.70, "max_median_seconds": 60}
+# Attempt rule fixed 2026-12-10 after attempt 1 failed (1/10 shown): at most attempts 2 and 3 on
+# these dev cases, each recorded. If none passes, the model brief is rejected and analysts always
+# get the template. The checker never changes between attempts.
+MAX_ATTEMPT = 3
 CASES = ROOT / "evaluations" / "diagnostics" / "verification_investigation_dev_cases.json"
 
 
@@ -63,7 +67,7 @@ async def _reports(cases, directory):
     return out
 
 
-def evaluate(model=None, fake=False, limit=None):
+def evaluate(model=None, fake=False, limit=None, attempt=None):
     import llm_client
 
     data = json.loads(CASES.read_text(encoding="utf-8"))
@@ -72,7 +76,10 @@ def evaluate(model=None, fake=False, limit=None):
     previous = audit_log.AUDIT_LOG_PATH
     audit_log.AUDIT_LOG_PATH = Path(directory) / "audit.jsonl"  # keep the real lab log clean
     try:
-        return _evaluate(cases, directory, model, fake)
+        result = _evaluate(cases, directory, model, fake)
+        result["summary"]["attempt"] = attempt
+        result["summary"]["brief_version"] = ab.BRIEF_VERSION
+        return result
     finally:
         audit_log.AUDIT_LOG_PATH = previous
 
@@ -82,14 +89,19 @@ def _evaluate(cases, directory, model, fake):
 
     reports = asyncio.run(_reports(cases, directory))
 
+    captured = {}
+
     def draft(projection):
         if fake:
-            return _fake_draft(projection)
-        with llm_client.privacy_audit_context(thread_id=None):
-            return llm_client.draft_analyst_brief_with_ollama(projection, model=model)
+            captured["draft"] = _fake_draft(projection)
+        else:
+            with llm_client.privacy_audit_context(thread_id=None):
+                captured["draft"] = llm_client.draft_analyst_brief_with_ollama(projection, model=model)
+        return captured["draft"]
 
     rows = []
     for case_id, report in reports:
+        captured.clear()
         started = time.monotonic()
         result = ab.generate(report, draft=draft)
         seconds = round(time.monotonic() - started, 2)
@@ -103,6 +115,8 @@ def _evaluate(cases, directory, model, fake):
             "open_questions": sum(q["state"] == "open" for q in projection["questions"]),
             "seconds": seconds,
             "brief": [s["text"] for s in result["sentences"]] if result["source"] == "model" else None,
+            # Rejected model drafts, kept for diagnosis only; never shown to analysts.
+            "rejected_draft": captured.get("draft") if result["source"] != "model" else None,
         })
     shown = sum(r["source"] == "model" for r in rows)
     median = statistics.median(r["seconds"] for r in rows) if rows else None
@@ -128,10 +142,12 @@ def main(argv=None):
     parser.add_argument("--model")
     parser.add_argument("--fake", action="store_true")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--attempt", type=int, choices=range(1, MAX_ATTEMPT + 1), help="attempt number (1-3)")
     parser.add_argument("--out", help="write full results JSON here (default: print summary only)")
     args = parser.parse_args(argv)
-    logging.getLogger("presidio-analyzer").setLevel(logging.ERROR)
-    result = evaluate(model=args.model, fake=args.fake, limit=args.limit)
+    # The MCP server reconfigures loggers on import; silence INFO and WARNING for this CLI run (errors still show).
+    logging.disable(logging.WARNING)
+    result = evaluate(model=args.model, fake=args.fake, limit=args.limit, attempt=args.attempt)
     if args.out:
         Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
     print(json.dumps(result["summary"], indent=2))
