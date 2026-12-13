@@ -31,9 +31,12 @@ def _verification(state):
 def test_empty_first_source_does_not_stop_the_investigation(tmp_path):
     run = execute(unknown_case("empty-first", ENDPOINT_ONLY), "verification_driven", tmp_path)
     state = run["state"]
-    assert "defender_process_events" in run["requests"] and "defender_network_events" in run["requests"]
-    assert state["synthesis_report"]["evidence_record_count"] >= 2
-    assert state["stop_reason"] != "sufficient_evidence" or _verification(state)["hypothesis_ledger"]
+    assert run["requests"] == ["entra_signins", "defender_alerts", "defender_process_events",
+                               "defender_network_events"]
+    assert state["synthesis_report"]["evidence_record_count"] == 2
+    # The network event is now examined, and the provider link to its process is used.
+    assert [q["resolution"] for q in _verification(state)["hypothesis_ledger"]] == ["discriminated_by_provider_report"]
+    assert state["stop_reason"] == "budget_exhausted"
     assert _verification(state)["plan_version"] == "1.2"
 
 
@@ -53,13 +56,13 @@ def test_nothing_found_anywhere_is_never_labelled_sufficient(tmp_path):
 
 
 def test_policy_never_reports_sufficient_evidence_with_zero_records(tmp_path):
-    # Identity family with only identity sources authorized: the planner, not a
-    # mandatory limit, decides the stop.
+    # Identity family with only identity sources authorized. The mandatory
+    # "all sources tried" limit ends this run; the label must still not be "sufficient".
     case = {"id": "identity-empty", "family": "identity", "native_process_links": False,
             "authorized_capabilities": ["identity_signins"], "events": []}
     state = execute(case, "verification_driven", tmp_path)["state"]
     assert state["synthesis_report"]["evidence_record_count"] == 0
-    assert state["stop_reason"] != "sufficient_evidence"
+    assert state["stop_reason"] == "capabilities_exhausted"
 
 
 def test_runs_started_under_plan_1_1_keep_their_old_behaviour_and_still_validate(tmp_path):
@@ -77,8 +80,13 @@ def test_no_evidence_found_is_a_recognised_policy_stop():
     assert "1.2" in discrimination.SUPPORTED_PLAN_VERSIONS and discrimination.PLAN_VERSION == "1.2"
 
 
-def test_planner_guard_labels_a_zero_record_stop_no_evidence_found():
-    # Direct check of the guard: a planner stop with nothing admitted is never "sufficient".
-    import inspect
-    source = inspect.getsource(discrimination.plan_step)
-    assert 'stop = "no_evidence_found"' in source and 'not ledger["evidence_ids"]' in source
+def test_planner_guard_labels_a_zero_record_stop_no_evidence_found(tmp_path):
+    # Run the guard itself: the planner is asked to decide with no source left to try
+    # after only empty retrievals. Plan 1.2 says no_evidence_found; plan 1.1 said sufficient_evidence.
+    state = execute(unknown_case("guard", []), "verification_driven", tmp_path)["state"]
+    for count in (1, 2, 3):
+        prefix = {**state, "observations": state["observations"][:count]}
+        assert discrimination.plan_step(prefix, [], native_enabled=True, version="1.2")["stop_reason"] == \
+            "no_evidence_found"
+        assert discrimination.plan_step(prefix, [], native_enabled=True, version="1.1")["stop_reason"] == \
+            "sufficient_evidence"

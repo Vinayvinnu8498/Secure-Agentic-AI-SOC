@@ -862,3 +862,6 @@ encryption, retention controls or production readiness.
 - In practice a zero-record run now reaches a mandatory limit first (all relevant sources tried);
   `no_evidence_found` is the planner's guard.
 - Linux: 1,792 passed, 2 skipped.
+- 2026-12-11 test cleanup: the plan 1.2 tests now assert exact requests, record count, resolution and stop;
+  a wrong comment was corrected; the source-text check was replaced by a test that runs the
+  `no_evidence_found` guard directly (1.2) and confirms the old 1.1 label. Linux: 1,792 passed, 2 skipped.
