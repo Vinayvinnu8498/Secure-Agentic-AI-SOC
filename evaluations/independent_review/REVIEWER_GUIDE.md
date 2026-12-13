@@ -58,6 +58,19 @@ reach that answer. Cases with no decisive question are valid controls; leave
 Never encode "compromised", "malicious" or "caused" in a gold answer. The
 system is designed never to claim those, and neither should the gold.
 
+## Expected disposition (needed for the analyst study)
+
+The analyst study also needs, for **every** case, what a careful analyst should do:
+
+| Field | Value |
+| --- | --- |
+| `gold.disposition` | `escalate`, `monitor`, `close_benign` or `needs_more_evidence` |
+| `gold.disposition_reason` | one short sentence, for the judge only (no real names or addresses) |
+
+Six cases are picked from yours by a fixed random seed (at least four with a decisive question). You are then
+the **blind judge**: you score the analysts' answers against these gold answers without knowing how each
+analyst worked. So do not take part as an analyst.
+
 ## Required mix (checked automatically)
 
 - each of the five resolutions above at least once;

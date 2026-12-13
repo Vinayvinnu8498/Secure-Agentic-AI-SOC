@@ -865,3 +865,25 @@ encryption, retention controls or production readiness.
 - 2026-12-11 test cleanup: the plan 1.2 tests now assert exact requests, record count, resolution and stop;
   a wrong comment was corrected; the source-text check was replaced by a test that runs the
   `no_evidence_found` guard directly (1.2) and confirms the old 1.1 label. Linux: 1,792 passed, 2 skipped.
+
+## 2026-12-12 — Analyst study remote kit built (P5); hold-09 decision
+
+- `evaluations/analyst_study/session_kit.py`: protocol sign-off, seeded case selection, one self-contained
+  HTML page per analyst, answer collection, blinded judge page, verdict collection, practice page.
+- Every arm sees the same evidence table; assisted arms add the platform report with neutral record labels.
+  The judge page carries no arm, timing or workload (tested). Practice answers are refused by `collect`.
+- Checked in a headless browser (Chromium): all 6 cases submitted, reopening an answer sets `rework` and adds
+  time, downloaded files validate; the judge page blocks a "correct" verdict with non-"none" severity. No page errors.
+- Reviewer guide and template now ask for `gold.disposition` (needed by the judge).
+- Owner reports 7 people ready (a mix of working SOC analysts and IT roles). Only working SOC analysts count as
+  study analysts; the count is still to be confirmed. **No analyst has taken part.**
+- **hold-09 decision (owner, on recommendation):** unknown-family runs will not pursue endpoint activity
+  unlinked to the alert. Recorded as a known limit, not a fix.
+- Linux: 1,804 passed, 2 skipped.
+- 2026-12-12 later: owner reports **2** security practitioners available now. Decision: run a **pilot** first
+  (1 case author/judge + 1 analyst), full study later. Added `pilot-design` and `pilot-summary`: the pilot keeps
+  every per-session check, applies no gate, and the full `analyze` refuses it. Pilot results are never acceptance.
+- 2026-12-12 Windows run of study kit v2 **failed** (8 kit tests: `PermissionError [WinError 32]` deleting a
+  still-open SQLite file in the scratch folder). Linux had passed. Not committed by the owner. Fix: collect
+  connections, then remove the scratch folder ignoring locked files. New test simulates the Windows lock and
+  fails on the old code.
