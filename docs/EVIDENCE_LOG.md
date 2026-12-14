@@ -957,3 +957,15 @@ encryption, retention controls or production readiness.
   versions are pinned as reviewed; a new test checks the scanner's own files contain no secret shapes; findings now
   list the file versions (short blob ids) behind them. Linux history scan after the fix: CLEAN.
 - Linux: 1,847 passed, 2 skipped.
+
+## 2026-12-14 — Pre-push scan CLEAN on the owner's history; P6 task 4 (CI) written, not yet run
+
+- Owner's laptop after commit `e212449`: 88 commits, 984 file versions, 3 stored secret values checked,
+  1 author email, 6 reviewed fixture versions, **0 findings: RESULT CLEAN**.
+- `.github/workflows/ci.yml`: history scan then full suite on Python 3.12, and a Docker build that checks the
+  image user. Read-only permissions, no secrets, Linux runners only, cancel-in-progress, job time limits.
+  Actions pinned to major tags v6 (checkout, setup-python).
+- **Not yet run on GitHub** (project not pushed). Verified locally: a fresh `git clone` passes the scan (CLEAN) and
+  the full suite (1,847 passed, 2 skipped), so CI does not depend on untracked local files.
+- `.github` excluded from the Docker build context.
+- Linux: 1,851 passed, 2 skipped.
