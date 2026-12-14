@@ -25,18 +25,20 @@ independent certification.
 
 | Item | Value |
 | --- | --- |
-| Roadmap phase | P5 (SOC and cloud integration) in progress; P1-P4 complete for lab scope |
-| Latest verified checkpoint | `b50cd9a`, Windows 11 / Python 3.12: 1,475 passed, 2 skipped |
+| Roadmap phase | P6 (deployment readiness) nearly complete; P5 closed 2026-12-14 as engineering complete with the human analyst study open |
+| Latest verified checkpoint | `ccb3e24`, Windows 11 / Python 3.12: 1,823 passed, 30 skipped |
 | Enterprise acceptance | 25 requirements, **all still open** - see the register |
 | AI effectiveness | Model-assisted planning has **not** shown reliable superiority over deterministic reasoning (latest frozen result p = 0.50) |
-| Live sources verified | One Entra capability; other sources use fixtures |
+| AI analyst summary | Tested on a frozen holdout and **rejected** (2/10 shown under the final checker); reports use the deterministic template |
+| Live sources verified | Entra directory role changes through Sentinel, plus a provider-error probe (Free Trial, Dec 2026); other sources use fixtures |
 
 Authoritative documents:
 [roadmap](docs/PROJECT_ROADMAP.md) ·
 [status](docs/PROJECT_STATUS.md) ·
 [architecture](docs/ARCHITECTURE.md) ·
 [acceptance register](docs/ENTERPRISE_ACCEPTANCE_REGISTER.md) ·
-[evidence log](docs/EVIDENCE_LOG.md)
+[evidence log](docs/EVIDENCE_LOG.md) ·
+[deployment guide](docs/DEPLOYMENT.md)
 
 ## Requirements
 

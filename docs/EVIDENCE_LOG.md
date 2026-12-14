@@ -969,3 +969,14 @@ encryption, retention controls or production readiness.
   the full suite (1,847 passed, 2 skipped), so CI does not depend on untracked local files.
 - `.github` excluded from the Docker build context.
 - Linux: 1,851 passed, 2 skipped.
+
+## 2026-12-14 — P6 task 5: deployment guide; README status corrected
+
+- `docs/DEPLOYMENT.md`: one page for install, secrets, run, health, backup, update, sharing, Azure end-of-trial,
+  troubleshooting and limits, linking the detailed P6 guides. A test checks that every linked document, script and
+  subcommand it names exists, and that ports and service commands match the code and compose file.
+- README "Current status" was stale (said P5 in progress, checkpoint `b50cd9a`, 1,475 passed). Corrected to the
+  verified checkpoint `ccb3e24` (1,823 passed, 30 skipped on Windows), and a row now states the AI analyst summary
+  was rejected.
+- Owner's Windows run of task 4: 1,823 passed, 30 skipped; commit `ccb3e24`.
+- Linux: 1,855 passed, 2 skipped.
