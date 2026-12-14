@@ -254,7 +254,7 @@ Current checkpoint: P4 evaluation/regression complete within tested scope; 128C 
 
 Project: Secure Agentic AI SOC Platform
 
-Current phase: P5 - SOC and cloud integrations (latest checkpoint b50cd9a; see the dated sections at the end of this file).
+Current phase: P6 - Deployment readiness (next). P5 closed 2026-12-14 as engineering complete with the human analyst study open; see "P5 closing record" at the end of this file.
 Earlier sections are retained as dated history and are not the current state.
 
 Environment: Local security engineering lab.
@@ -275,7 +275,7 @@ This is not a production SOC deployment.
 | P2 | Agentic AI and authenticated MCP | Committed f4690d4; verified within scope |
 | P3 | AI red teaming and data protection | Complete for lab scope; carried privacy items tracked in the acceptance register |
 | P4 | Security evaluation and measurable results | Complete for lab scope; independent validation outstanding |
-| P5 | SOC and cloud integrations | In progress (b50cd9a) |
+| P5 | SOC and cloud integrations | Engineering complete 2026-12-14; human analyst study open (people unavailable) |
 | P6 | Deployment readiness | Pending |
 | P7 | Enterprise dashboard refinement | Pending |
 | P8 | Portfolio delivery | Pending |
@@ -598,3 +598,33 @@ authenticated MCP, all reconciliation gates and the paired deny. Free services o
 on the one workspace, AuditLogs-only export). Not independent acceptance. Open: credit check on
 2026-12-10, whether to keep the export before 2027-01-04, live provider-error evidence, Defender
 (licensing), sign-ins (P1/P2).
+
+## P5 closing record (2026-12-14)
+
+**Decision (owner):** close P5 as **engineering complete, human analyst study open**. The study is blocked by
+people's availability, not by code. Per the project rules it stays open and visible, and independent work continues in P6.
+This is not a claim that P5's acceptance requirements passed.
+
+**Verified (locally or live, with records in the evidence log):**
+- Live Azure Sentinel directory audit (step D) and the paired deny passed; the live provider-error probe passed.
+- Microsoft retrieval failures are classified and audited; secret store, pre-push scan and backup/restore drill
+  (real data, 13 stores, 0 failed) work locally.
+- Verification plan 1.2: an empty source no longer ends an investigation (dev cases unchanged; missed holdout
+  evidence now collected).
+- Analyst study kit: remote pages, blinded judge page, pilot mode; browser-checked; works on Windows.
+- Windows suite at the last applied commit: 1,789 passed, 20 skipped.
+
+**Negative results kept:**
+- AI analyst brief: attempts 1-2 failed; attempt 3 passed under a checker later shown to be too weak; the one
+  holdout run **failed** (6/10, 2/6 on cases with questions; 2/10 under brief-1.4). The model brief is rejected;
+  analysts get the deterministic template.
+- The adviser still shows no positive net model contribution (earlier matched holdout).
+
+**Open (not passed):**
+- Items 7 and 25: no analyst has taken part. The case files received so far were AI-generated (one states
+  "prior project knowledge") and were **not used**. A human-written or clearly labelled AI-assisted case set, and
+  practitioners' time, are still needed.
+- Independent holdout effectiveness evaluation: no independently written case set yet.
+- Known limit (owner decision): unknown-family runs do not pursue endpoint activity unlinked to the alert (hold-09).
+- Remaining register items stay at their recorded status; none is promoted by this closing record.
+

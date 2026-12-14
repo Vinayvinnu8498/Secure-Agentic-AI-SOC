@@ -97,6 +97,67 @@ REQUIRED_RESOLUTIONS = (
 )
 
 
+KINDS = {"signin", "alert", "process", "network", "file"}
+DISPOSITIONS = {"escalate", "monitor", "close_benign", "needs_more_evidence"}
+
+
+def explain_case_problems(cases):
+    """Plain-language problems for a case author, one line each (validate_cases only names the case)."""
+    problems = []
+    if not isinstance(cases, list) or not cases:
+        return ["the file needs a \"cases\" list with at least one case"]
+    seen = set()
+    for number, case in enumerate(cases, 1):
+        name = case.get("id") or f"case number {number}"
+        where = f"case {name}"
+        for field in ("id", "family", "native_process_links", "authorized_capabilities", "events", "gold"):
+            if field not in case:
+                problems.append(f"{where}: add the \"{field}\" field")
+        if name in seen:
+            problems.append(f"{where}: this id is used twice; every case needs its own id")
+        seen.add(name)
+        events = case.get("events") or []
+        ids = [e.get("id") for e in events]
+        if len(set(ids)) != len(ids):
+            problems.append(f"{where}: two events share an id; every event needs its own id")
+        pairs = [(e.get("kind"), e.get("minute")) for e in events]
+        if len(set(pairs)) != len(pairs):
+            problems.append(f"{where}: two events of the same kind have the same minute; change one minute")
+        for event in events:
+            if event.get("kind") not in KINDS:
+                problems.append(f"{where}, event {event.get('id')}: kind must be one of {sorted(KINDS)}")
+            if not isinstance(event.get("minute"), (int, float)):
+                problems.append(f"{where}, event {event.get('id')}: minute must be a number")
+        unknown = set(case.get("authorized_capabilities") or []) - CAPABILITIES
+        if unknown:
+            problems.append(f"{where}: unknown source(s) {sorted(unknown)}; use only {sorted(CAPABILITIES)}")
+        gold = case.get("gold") or {}
+        for field in ("decisive", "required_capabilities"):
+            if field not in gold:
+                problems.append(f"{where}: add \"gold\": {{\"{field}\": ...}} (use [] if there is none)")
+        extra = set(gold.get("required_capabilities") or []) - set(case.get("authorized_capabilities") or [])
+        if extra:
+            problems.append(f"{where}: required source(s) {sorted(extra)} are not in authorized_capabilities")
+        for index, item in enumerate(gold.get("decisive") or [], 1):
+            spot = f"{where}, decisive item {index}"
+            if item.get("anchor") not in ids:
+                problems.append(f"{spot}: \"anchor\" must be the id of an event in this case")
+            if item.get("resolution") not in RESOLUTIONS:
+                problems.append(f"{spot}: \"resolution\" must be one of the five values in the guide")
+            if "match" not in item:
+                problems.append(f"{spot}: add \"match\": null (or the matching process id for "
+                                f"discriminated_by_provider_report)")
+            elif item["match"] is not None and item["match"] not in ids:
+                problems.append(f"{spot}: \"match\" must be null or the id of an event in this case")
+    return problems
+
+
+def study_problems(cases):
+    """Extra fields the analyst study needs (not needed by the effectiveness evaluation)."""
+    return [f"case {c.get('id')}: add \"gold\": {{\"disposition\": one of {sorted(DISPOSITIONS)}}}"
+            for c in cases if (c.get("gold") or {}).get("disposition") not in DISPOSITIONS]
+
+
 def holdout_readiness(data, minimum):
     """Format and coverage check for an independently authored holdout (no evaluation run)."""
     from adaptive_investigation import OBJECTIVE_CAPABILITIES
@@ -104,10 +165,13 @@ def holdout_readiness(data, minimum):
     from investigation_capabilities import INCIDENT_OBJECTIVES as FAMILY_OBJECTIVES
 
     errors, notes = [], {}
+    problems = explain_case_problems(data.get("cases", []))
+    if problems:
+        return {"valid": False, "errors": problems, "coverage": {}}
     try:
         cases = validate_cases(data.get("cases", []))
     except (KeyError, TypeError, ValueError) as exc:
-        return {"valid": False, "errors": [str(exc)], "coverage": {}}
+        return {"valid": False, "errors": [f"format problem: {exc}"], "coverage": {}}
     if data.get("corpus_role") != "independent_holdout":
         errors.append("corpus_role must be independent_holdout")
     if len(cases) < minimum:
@@ -138,7 +202,9 @@ def holdout_readiness(data, minimum):
         errors.append(f"at least 5 budget-pressure cases required, found {pressure}")
     if long_running < 1:
         errors.append("at least one long-running process case required")
+    study = study_problems(cases)
     return {"valid": not errors, "errors": errors,
+            "study_ready": not study, "study_problems": study,
             "coverage": {"cases": len(cases), "controls": controls, "budget_pressure_cases": pressure,
                          "long_running_cases": long_running, "resolutions_present": sorted(resolutions)}}
 

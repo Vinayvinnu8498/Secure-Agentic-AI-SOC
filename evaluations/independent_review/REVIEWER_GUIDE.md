@@ -51,6 +51,14 @@ analyst could truthfully conclude about which process started it:
 | `unresolved_native_fields_unavailable` | native keys are enabled but the connection's key is missing |
 | `unresolved_without_source_native_verifier` | native keys are disabled: only time and name (within 10 minutes) link them |
 
+Every decisive item needs three fields: `anchor`, `resolution` and `match`. `match` is the id of the
+matching process **only** for `discriminated_by_provider_report`; for every other resolution write
+`"match": null`. For example:
+
+```json
+{"anchor": "n1", "resolution": "observed_candidates_excluded_by_provider_report", "match": null}
+```
+
 `required_capabilities` lists the sources a competent analyst *must* query to
 reach that answer. Cases with no decisive question are valid controls; leave
 `decisive` empty.

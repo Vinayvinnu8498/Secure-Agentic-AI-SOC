@@ -964,3 +964,9 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 ### Analyst study kit (2026-12-12)
 
 - Remote session kit built and browser-checked (`evaluations/analyst_study/session_kit.py`). Items 7 and 25 stay **Open**: no analyst has taken part, independent cases are not yet written, and thresholds are not yet signed off.
+
+### P5 closing record (2026-12-14)
+
+- Owner decision: P5 closed as **engineering complete, human analyst study open**. No item's status is promoted by
+  this record. Items 7 and 25 remain **Blocked, external** (no analyst participation; no human-written case set).
+  The AI analyst brief remains **Closed - rejected**. Work continues in P6 with these items visibly open.

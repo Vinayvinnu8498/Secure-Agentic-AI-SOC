@@ -887,3 +887,32 @@ encryption, retention controls or production readiness.
   still-open SQLite file in the scratch folder). Linux had passed. Not committed by the owner. Fix: collect
   connections, then remove the scratch folder ignoring locked files. New test simulates the Windows lock and
   fails on the old code.
+
+## 2026-12-12 — Case-author guide fix after an AI-generated rehearsal file
+
+- The owner shared a case file whose header says "Simulated Person 1 (AI-generated rehearsal; NOT an independent
+  reviewer)". It was **not used** for selection, freezing or any page, and is not stored in the repository.
+- Running the format check on it as a rehearsal found a real gap: decisive items without `"match"` failed with a
+  bare `'match'` error. The guide now states that `match` is required (`null` unless discriminated), and the check
+  returns one plain instruction per problem, plus a separate `study_ready` flag for `gold.disposition`.
+- Linux: 1,811 passed, 2 skipped.
+
+## 2026-12-14 — P5 closing record (owner request)
+
+- Owner: "p5 completed", after the recommendation to close P5 as engineering complete with the human study open.
+  Recorded as **engineering complete, human analyst study open**. Not recorded as acceptance.
+- A second case file from the intended case author states `"corpus_role": "ai_assisted_internal"` and
+  `"case_author": "ChatGPT simulated reviewer (prior project knowledge; not independent)"`. Its format is valid
+  apart from the role (22 cases, all resolutions covered, study-ready). **Not used**, not stored in the repository.
+- Participants are currently unavailable. The kit stays ready; items 7 and 25 stay open.
+
+## 2026-12-14 — P6 task 1: Azure end-of-trial plan (prepared, not yet run)
+
+- Microsoft disables a Free Trial subscription at the end of its 30 days and later deletes it; Entra ID objects
+  (the app registration, its client secret, the tenant-level diagnostic setting) are not part of the subscription
+  and stay. Plan: let the trial expire (free), remove everything by hand first (`docs/P6_AZURE_TRIAL_END.md`).
+- `check_p6_azure_trial_end.ps1`: read-only before/after check (subscription state, resource group, Entra
+  diagnostic setting, app registration and secret count/expiry, app roles). No identifiers below the copy marker.
+  Tested against a fake Azure CLI under PowerShell 7 and the 5.1 JSON behaviour (10 scenarios) plus static checks.
+- Nothing has been removed yet. The owner runs the steps between 2026-12-28 and 2027-01-02.
+- Linux: 1,823 passed, 2 skipped.
