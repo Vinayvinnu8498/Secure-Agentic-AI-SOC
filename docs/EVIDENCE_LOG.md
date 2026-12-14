@@ -916,3 +916,12 @@ encryption, retention controls or production readiness.
   Tested against a fake Azure CLI under PowerShell 7 and the 5.1 JSON behaviour (10 scenarios) plus static checks.
 - Nothing has been removed yet. The owner runs the steps between 2026-12-28 and 2027-01-02.
 - Linux: 1,823 passed, 2 skipped.
+
+## 2026-12-14 — P6 task 2: readiness check
+
+- `health.py` and `GET /health/ready`: four required checks (state stores open read-only, audit folder writable,
+  signing secret length, free disk) and one optional (local Ollama). Not ready returns HTTP 503. The response
+  carries check names and ok/failed only; a crashing check counts as failed. `/health` (liveness) is unchanged.
+- Linux run of `python health.py` on the lab state: `degraded` (Ollama not running here), all required checks ok.
+- Repository hygiene test required documenting `SOC_HEALTH_MIN_FREE_MB` in `.env.example`; done.
+- Linux: 1,836 passed, 2 skipped.

@@ -147,11 +147,21 @@ def serve_dashboard():
 
 @app.get("/health")
 def health_check():
+    """Liveness only: the process answers. Use /health/ready for dependencies."""
     return {
         "status": "healthy",
         "service": "Secure Agentic AI SOC Platform",
         "version": "0.1.0",
     }
+
+
+@app.get("/health/ready")
+def readiness_check():
+    """Readiness: names and ok/failed only (no paths, versions or error text). 503 when not ready."""
+    import health
+
+    result = health.readiness()
+    return JSONResponse(result, status_code=503 if result["status"] == "not_ready" else 200)
 
 
 # --------------------------------------------------
