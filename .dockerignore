@@ -1,0 +1,38 @@
+# Only code, synthetic Data and the dashboard go into the image.
+.git
+.gitignore
+.gitattributes
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.pytest_cache
+.vscode
+
+# Secrets and local settings (never in an image)
+.env
+.env.*
+!.env.example
+
+# Private evidence, screenshots, logs and local state
+lab_collections
+SS
+logs
+*.log
+*.sqlite3
+*.sqlite3-*
+*.db
+backups
+soc-backup-*
+
+# Not needed at run time
+tests
+docs
+evaluations
+node_modules
+*.zip
+*.bak
+**/*.ps1
+Dockerfile
+docker-compose.yml
+.dockerignore

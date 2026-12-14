@@ -1,0 +1,46 @@
+# Two processes, one network namespace: the API reaches the MCP gateway on
+# 127.0.0.1:8766 exactly as on Windows. Only the API port is published, and only
+# on this computer (127.0.0.1), never on the local network.
+name: secure-ai-soc
+
+services:
+  mcp:
+    build: .
+    image: secure-ai-soc:local
+    command: ["python", "-m", "uvicorn", "mcp_server:mcp.streamable_http_app", "--factory",
+              "--host", "127.0.0.1", "--port", "8766"]
+    env_file: .env.docker
+    ports:
+      - "127.0.0.1:8765:8765"
+    volumes:
+      - soc-data:/data
+      - soc-logs:/app/logs
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/soc
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      disable: true
+    restart: unless-stopped
+
+  api:
+    image: secure-ai-soc:local
+    depends_on: [mcp]
+    network_mode: "service:mcp"
+    env_file: .env.docker
+    volumes:
+      - soc-data:/data
+      - soc-logs:/app/logs
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/soc
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  soc-data:
+  soc-logs:

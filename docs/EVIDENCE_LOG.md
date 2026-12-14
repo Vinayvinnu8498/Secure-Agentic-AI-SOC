@@ -925,3 +925,21 @@ encryption, retention controls or production readiness.
 - Linux run of `python health.py` on the lab state: `degraded` (Ollama not running here), all required checks ok.
 - Repository hygiene test required documenting `SOC_HEALTH_MIN_FREE_MB` in `.env.example`; done.
 - Linux: 1,836 passed, 2 skipped.
+
+## 2026-12-14 — P6 task 3: Docker (definition tested; image not built here)
+
+- `Dockerfile`, `.dockerignore`, `docker-compose.yml`, `docs/P6_DOCKER.md`. Two containers from one image share a
+  network namespace so the API reaches the MCP gateway on 127.0.0.1:8766 unchanged. Only 127.0.0.1:8765 is
+  published. Non-root uid 10001, read-only root filesystem, all capabilities dropped, no-new-privileges.
+  Secrets come from an untracked `.env.docker` at run time.
+- **Not verified here:** the image itself. This workspace cannot reach Docker Hub (proxy refused
+  registry-1.docker.io), so the first real build happens on the owner's laptop (Docker 29.4.1).
+- **Verified here:** (1) a `FROM scratch` build with the real `.dockerignore` listed exactly what enters the image:
+  code, synthetic `Data`, dashboard, `.env.example`, README; a planted `.env.docker`, `lab_collections` file and
+  log were excluded; subfolder `.ps1` scripts leaked and the pattern was fixed. (2) That file set, read-only, run
+  as uid 10001 with state in a separate folder: API and MCP gateway started, `/health/ready` returned `degraded`
+  (no Ollama) with `mcp_gateway: ok`, and an authenticated `/alerts/agent/investigate` call returned HTTP 200
+  (`awaiting_human_review`); the audit log and checkpoints were written only to the writable folders.
+- Readiness gained an optional `mcp_gateway` check (failure: degraded).
+- Known limit: no local model inside the container (Ollama URL is fixed to the container's own loopback).
+- Linux: 1,845 passed, 2 skipped.

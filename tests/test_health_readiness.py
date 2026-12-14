@@ -24,12 +24,13 @@ def healthy(tmp_path, monkeypatch):
     monkeypatch.setenv("SOC_JWT_SECRET", SECRET)
     monkeypatch.setenv("SOC_HEALTH_MIN_FREE_MB", "1")
     monkeypatch.setitem(health.CHECKS, "local_model", lambda: True)
+    monkeypatch.setitem(health.CHECKS, "mcp_gateway", lambda: True)
     return state
 
 
 def test_all_checks_pass_means_ready(healthy):
     assert health.readiness() == {"status": "ready", "checks": dict.fromkeys(
-        ("state_store", "audit_log", "signing_secret", "disk_space", "local_model"), "ok")}
+        ("state_store", "audit_log", "signing_secret", "disk_space", "local_model", "mcp_gateway"), "ok")}
 
 
 def test_missing_model_only_degrades(healthy, monkeypatch):
@@ -103,3 +104,24 @@ def test_command_line_prints_hints_and_exit_code(healthy, monkeypatch, capsys):
 
 def test_model_probe_uses_only_the_fixed_loopback_url():
     assert health.OLLAMA_TAGS == "http://127.0.0.1:11434/api/tags"
+
+
+def test_missing_mcp_gateway_only_degrades(healthy, monkeypatch):
+    monkeypatch.setitem(health.CHECKS, "mcp_gateway", lambda: False)
+    result = health.readiness()
+    assert result["status"] == "degraded" and result["checks"]["mcp_gateway"] == "failed"
+
+
+def test_mcp_probe_connects_to_the_loopback_gateway_only():
+    import socket
+
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        original = health.MCP_ADDRESS
+        try:
+            health.MCP_ADDRESS = server.getsockname()
+            assert health.check_mcp_gateway() is True
+        finally:
+            health.MCP_ADDRESS = original
+    assert original == ("127.0.0.1", 8766)

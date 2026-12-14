@@ -10,12 +10,13 @@ Required checks (any failure: not ready): `state_store` (state folder writable, 
 read-only), `audit_log` (audit folder writable), `signing_secret` (`SOC_JWT_SECRET` at least 32 bytes),
 `disk_space` (`SOC_HEALTH_MIN_FREE_MB`, default 500 MB, free beside the state).
 
-Optional check (failure: degraded): `local_model` (Ollama on 127.0.0.1:11434). The default
-`verification_driven` policy makes no model call.
+Optional checks (failure: degraded): `local_model` (Ollama on 127.0.0.1:11434; the default
+`verification_driven` policy makes no model call) and `mcp_gateway` (127.0.0.1:8766; agent investigations need
+it, the API itself still answers).
 
 The HTTP response never contains paths, sizes, versions, secret names or error text; a check that crashes is
 reported as `failed`. Readiness is not a security control and is not authenticated; it reveals only which
-of five fixed checks pass.
+of six fixed checks pass.
 
 Run it on Windows (project folder, virtual environment active):
 

@@ -9,6 +9,8 @@ answers "can this instance do its job right now?":
   required  disk_space      at least SOC_HEALTH_MIN_FREE_MB free (default 500) beside the state
   optional  local_model     Ollama answers on 127.0.0.1:11434 (the deterministic policy
                             makes no model call, so a missing model only degrades)
+  optional  mcp_gateway     the MCP gateway accepts connections on 127.0.0.1:8766 (needed by
+                            agent investigations; the API itself still answers without it)
 
 The HTTP view returns check names and ok/failed only: no paths, sizes, versions
 or error text. The command line adds a short local hint for each failure.
@@ -29,8 +31,9 @@ import audit_log
 from persistent_state import state_database_path
 
 REQUIRED = ("state_store", "audit_log", "signing_secret", "disk_space")
-OPTIONAL = ("local_model",)
+OPTIONAL = ("local_model", "mcp_gateway")
 OLLAMA_TAGS = "http://127.0.0.1:11434/api/tags"
+MCP_ADDRESS = ("127.0.0.1", 8766)
 SQLITE_HEADER = b"SQLite format 3\x00"
 SKIP_SUFFIXES = ("-wal", "-shm", "-journal")
 MAX_STORES = 64
@@ -42,6 +45,7 @@ HINTS = {
     "signing_secret": "SOC_JWT_SECRET is missing or shorter than 32 bytes. "
                       "Run 'python scripts\\soc_secrets.py status'.",
     "disk_space": "Free disk space beside the state folder is below the minimum.",
+    "mcp_gateway": "The MCP gateway is not running. Start it (README) or use docker compose, which starts both.",
     "local_model": "Ollama is not answering. Start it with 'ollama serve' (optional for the default policy).",
 }
 
@@ -104,12 +108,23 @@ def check_local_model(timeout=1.5):
         return False
 
 
+def check_mcp_gateway(timeout=1.0):
+    import socket
+
+    try:
+        with socket.create_connection(MCP_ADDRESS, timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 CHECKS = {
     "state_store": check_state_store,
     "audit_log": check_audit_log,
     "signing_secret": check_signing_secret,
     "disk_space": check_disk_space,
     "local_model": check_local_model,
+    "mcp_gateway": check_mcp_gateway,
 }
 
 
