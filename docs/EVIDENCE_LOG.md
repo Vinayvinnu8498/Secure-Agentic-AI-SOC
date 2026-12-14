@@ -943,3 +943,17 @@ encryption, retention controls or production readiness.
 - Readiness gained an optional `mcp_gateway` check (failure: degraded).
 - Known limit: no local model inside the container (Ollama URL is fixed to the container's own loopback).
 - Linux: 1,845 passed, 2 skipped.
+
+## 2026-12-14 — P6 task 3 verified on the owner's laptop; pre-push scan findings fixed
+
+- **Docker on Windows (Docker Desktop 29.x):** `docker compose build` built `secure-ai-soc:local` in 60 s with no
+  errors; `docker compose up -d` started both containers; the API container reported `(healthy)`; only
+  `127.0.0.1:8765` was published; `/health/ready` returned `degraded` with only `local_model: failed` and
+  `mcp_gateway: ok`; startup logs showed no errors. Stopped with `docker compose down` (volumes kept).
+- **First pre-push scan on the owner's history** (87 commits, 980 file versions, 3 stored secret values checked,
+  1 author email): no real secret, no stored value found. Two **self-inflicted false positives**: the allowlist's
+  reason text quoted a fake fixture key, and `tests/test_prepush_scan.py` held a fake private key as one literal.
+  Fixed: reasons now describe fixtures in words; the test assembles its fixture at run time; the two exact old
+  versions are pinned as reviewed; a new test checks the scanner's own files contain no secret shapes; findings now
+  list the file versions (short blob ids) behind them. Linux history scan after the fix: CLEAN.
+- Linux: 1,847 passed, 2 skipped.

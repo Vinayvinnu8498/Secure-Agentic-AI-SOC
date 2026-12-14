@@ -117,7 +117,9 @@ def test_exact_values_and_stored_secrets_match_without_echo(tmp_path, monkeypatc
 
 
 def test_allowlist_is_pinned_to_exact_contents(tmp_path, monkeypatch, capsys):
-    fixture = 'key = "-----BEGIN PRIVATE KEY-----\\nMIIBVlabNotARealKey\\n-----END PRIVATE KEY-----"\n'
+    # Assembled at run time so this file never holds a key-shaped string itself.
+    marker = "PRIVATE" + " KEY"
+    fixture = f'key = "-----BEGIN {marker}-----\\nMIIBVlabNotARealKey\\n-----END {marker}-----"\n'
     repo = make_repo(tmp_path, [{"tests/t.py": fixture}])
     module = scanner(monkeypatch, repo)
     blob = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD:tests/t.py"],
@@ -136,7 +138,9 @@ def test_allowlist_is_pinned_to_exact_contents(tmp_path, monkeypatch, capsys):
 def test_allowlist_entries_are_well_formed():
     data = json.loads((ROOT / "scripts" / "prepush_allowlist.json").read_text(encoding="utf-8"))
     for entry in data["entries"]:
-        assert (ROOT / entry["path"]).is_file() and entry["path"].startswith("tests/")
+        # Test fixtures only, plus earlier versions of the allowlist itself (which once quoted a fixture).
+        assert (ROOT / entry["path"]).is_file()
+        assert entry["path"].startswith("tests/") or entry["path"] == "scripts/prepush_allowlist.json"
         assert entry["blobs"] and all(len(blob) == 40 for blob in entry["blobs"])
         assert entry["categories"] and entry["reason"]
         assert not any(category.startswith("exact:") for category in entry["categories"])
@@ -149,3 +153,28 @@ def test_stored_secrets_respect_the_off_switch(monkeypatch):
     spec.loader.exec_module(module)
     assert os.environ["SOC_SECRET_STORE"] == "off"
     assert module.stored_secrets() == {}
+
+
+def test_scanner_files_hold_no_secret_shapes_themselves():
+    """The allowlist and this test once quoted fixture keys and flagged themselves (2026-12-14)."""
+    import importlib.util
+
+    root = Path(__file__).resolve().parents[1]
+    spec = importlib.util.spec_from_file_location("prepush_scan_self", root / "scripts" / "prepush_scan.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    for relative in ("scripts/prepush_allowlist.json", "tests/test_prepush_scan.py", "scripts/prepush_scan.py"):
+        assert module.text_findings((root / relative).read_text(encoding="utf-8"), {}) == set(), relative
+
+
+def test_findings_name_the_file_versions_for_review(tmp_path, monkeypatch, capsys):
+    marker = "PRIVATE" + " KEY"
+    repo = make_repo(tmp_path, [{"tests/t.py": f'k = "-----BEGIN {marker}-----\\nMIIBVlabNotARealKey\\n-----END {marker}-----"\n'}])
+    module = scanner(monkeypatch, repo)
+    blob = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD:tests/t.py"],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    assert module.main(["--no-prompt"]) == 1
+    out = capsys.readouterr().out
+    data = json.loads(out[out.index("{"): out.rindex("}") + 1])
+    finding = next(f for f in data["findings"] if f["path"] == "tests/t.py")
+    assert finding["versions"] == [blob[:12]]

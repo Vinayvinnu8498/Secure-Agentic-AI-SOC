@@ -158,6 +158,7 @@ def scan(exact, allowlist=None):
     allowlist = load_allowlist() if allowlist is None else allowlist
     reviewed = 0
     findings = defaultdict(set)
+    versions = defaultdict(set)
     sizes = []
     blobs = history_blobs()
     for oid, path, size in blobs:
@@ -182,8 +183,11 @@ def scan(exact, allowlist=None):
             continue
         for item in items:
             findings[("content", path)].add(item)
+        if items:
+            versions[("content", path)].add(oid[:12])
         sizes.append(size)
     authors = set(git("log", "--all", "--format=%ae%n%ce").decode("utf-8", "replace").split())
+    scan.versions = versions  # file versions (short blob ids) behind each content finding, for review
     return blobs, findings, authors, reviewed
 
 
@@ -210,7 +214,9 @@ def main(argv=None):
         "commit_author_emails": len(authors),
         "reviewed_fixture_versions": reviewed,
         "findings": [
-            {"category": category, "path": path, "detail": sorted(detail)}
+            dict({"category": category, "path": path, "detail": sorted(detail)},
+                 **({"versions": sorted(scan.versions[(category, path)])}
+                    if scan.versions.get((category, path)) else {}))
             for (category, path), detail in sorted(findings.items())
         ],
     }
