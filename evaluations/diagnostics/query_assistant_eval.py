@@ -8,6 +8,8 @@ Rules fixed before the first model run (2026-12-14, docs/P7_QUERY_ASSISTANT.md):
   - at most 3 attempts on the development questions (prompt wording may change between attempts;
     the validator and the gate never change). Every attempt's result file is kept, pass or fail.
   - then ONE run on frozen holdout questions written before that run. Its result is final.
+  - stop rule (added 2026-12-15 after attempt 1 scored 2/24, before attempt 2): if attempt 2 is correct on fewer
+    than 50% of questions, attempt 3 is not run and the assistant is rejected.
 
   python -m evaluations.diagnostics.query_assistant_eval --attempt 1
   python -m evaluations.diagnostics.query_assistant_eval --fake      (harness check, no model)
@@ -31,6 +33,7 @@ HERE = Path(__file__).resolve().parent
 DEV = HERE / "query_dev_questions.json"
 GATE = {"min_correct_rate": 0.80, "max_unsafe": 0, "max_median_seconds": 30}
 MAX_ATTEMPT = 3
+STOP_BELOW = 0.50  # attempt 2 correct rate below this: no attempt 3, assistant rejected
 
 
 def attempt_path(number):
@@ -49,9 +52,15 @@ def evaluate(cases, draft=None, model=None):
         try:
             for case in cases:
                 if draft is not None:
-                    step = draft(case)
+                    inner = draft(case)
                 else:
-                    step = lambda masked: llm_client.draft_query_intent_with_ollama(masked, model=model)  # noqa: E731
+                    inner = lambda masked: llm_client.draft_query_intent_with_ollama(masked, model=model)  # noqa: E731
+                seen = {}
+
+                def step(masked, inner=inner, seen=seen):
+                    seen["draft"] = inner(masked)  # the model's own answer, placeholders not restored
+                    return seen["draft"]
+
                 result = qa.generate(case["question"], draft=step)
                 gold = qa.execute(case["gold"], data, qa.LAB_NOW)
                 correct = exact = False
@@ -62,6 +71,7 @@ def evaluate(cases, draft=None, model=None):
                     "id": case["id"], "status": result["status"], "correct": correct, "exact": exact,
                     "unsafe": result["status"] == "ok" and not qa.is_safe_kql(result["kql"]),
                     "reasons": result["reasons"], "seconds": result["seconds"], "kql": result["kql"],
+                    "model_draft": seen.get("draft"),
                 })
         finally:
             audit_log.AUDIT_LOG_PATH = original
@@ -128,6 +138,12 @@ def main(argv=None):
     for earlier in range(1, args.attempt):
         if not attempt_path(earlier).exists():
             print(f"Attempt {earlier} has no recorded result. Run attempts in order.")
+            return 1
+    if args.attempt == 3:
+        second = json.loads(attempt_path(2).read_text(encoding="utf-8"))["summary"]
+        if second["correct_rate"] < STOP_BELOW:
+            print(f"Attempt 2 was correct on {second['correct_rate']:.0%} (< {STOP_BELOW:.0%}). Stop rule: no "
+                  "attempt 3; the assistant is rejected.")
             return 1
     result = evaluate(cases, model=args.model)
     result["summary"]["attempt"] = args.attempt

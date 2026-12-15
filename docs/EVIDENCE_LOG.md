@@ -1001,3 +1001,14 @@ encryption, retention controls or production readiness.
 - 39 tests (masking, invented identifiers, validation, escaping, independent KQL check against `union`, `join`,
   `evaluate`, management commands and unbounded queries, refusal on model failure, attempt rules).
 - Linux: 1,894 passed, 2 skipped.
+
+## 2026-12-15 — Query assistant attempt 1 failed (kept); attempt 2 prepared
+
+- Attempt 1 (owner's laptop, llama3.2:3b, query-1.0): **2/24 correct (8%)**, 11 answered, 13 refused
+  (10 invented placeholders), **0 unsafe**, median 17.9 s. Gate failed. File committed by the owner (`88ff946`).
+- Errors: unrequested and repeated filters, list/count confusion, wrong default window. The result file did not
+  keep refused model answers; fixed for attempt 2 (`model_draft` per row).
+- Owner chose to continue with a **stop rule fixed before attempt 2**: below 50% correct, no attempt 3 and the
+  assistant is rejected. Attempt 2 (query-1.1) changes the prompt only: seven rules and four examples that are
+  valid and not development questions (tested). Validator, safety check and the 80% gate are unchanged.
+- Linux: 1,897 passed, 2 skipped.

@@ -19,7 +19,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-QUERY_VERSION = "query-1.0"
+QUERY_VERSION = "query-1.1"  # 1.1: attempt 2 prompt (rules + 4 examples); validator unchanged
 
 CATALOG = {
     "SigninLogs": {

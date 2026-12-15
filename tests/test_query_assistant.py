@@ -179,3 +179,55 @@ def test_attempts_are_recorded_once_and_in_order(tmp_path, monkeypatch, capsys):
     assert evaluation.main([]) == 2
     with pytest.raises(SystemExit):
         evaluation.main(["--attempt", "4"])
+
+
+def _system_prompt(monkeypatch):
+    import llm_client
+
+    sent = {}
+
+    class Response(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout):
+        sent.update(json.loads(request.data))
+        return Response(json.dumps({"done": True, "done_reason": "stop", "message": {"content": "{}"}}).encode())
+
+    monkeypatch.setattr(llm_client, "urlopen", fake_urlopen)
+    llm_client.draft_query_intent_with_ollama("probe")
+    return sent["messages"][0]["content"]
+
+
+def test_prompt_examples_are_valid_and_never_development_questions(monkeypatch):
+    import re
+
+    system = _system_prompt(monkeypatch)
+    questions = re.findall(r"^Q: (.+)$", system, re.M)
+    answers = re.findall(r"^A: (.+)$", system, re.M)
+    dev = {c["question"].lower() for c in json.loads(evaluation.DEV.read_text(encoding="utf-8"))["cases"]}
+    assert len(questions) == len(answers) == 4
+    for question, answer in zip(questions, answers):
+        assert question.lower() not in dev
+        mapping = {m: "x" for m in re.findall(r"\[(?:ACCOUNT|IP)_\d\]", question)}
+        assert qa.validate_intent(json.loads(answer), mapping) == []
+
+
+def test_every_row_keeps_the_models_own_answer():
+    cases = json.loads(evaluation.DEV.read_text(encoding="utf-8"))["cases"][:3]
+    rows = evaluation.evaluate(cases, draft=evaluation.gold_draft)["rows"]
+    assert all(row["model_draft"] and "table" in row["model_draft"] for row in rows)
+    assert "@" not in json.dumps([row["model_draft"] for row in rows])   # placeholders, not identifiers
+
+
+def test_stop_rule_blocks_attempt_three_below_half(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(evaluation, "attempt_path", lambda n: tmp_path / f"attempt_{n}.json")
+    monkeypatch.setattr(evaluation, "evaluate", lambda cases, model=None: pytest.fail("must not run"))
+    (tmp_path / "attempt_1.json").write_text("{}")
+    (tmp_path / "attempt_2.json").write_text(json.dumps({"summary": {"correct_rate": 0.49}}))
+    assert evaluation.main(["--attempt", "3"]) == 1
+    assert "Stop rule" in capsys.readouterr().out
+    assert evaluation.STOP_BELOW == 0.50
