@@ -1,0 +1,296 @@
+{
+  "summary": {
+    "version": "query-1.0",
+    "model": "llama3.2:3b",
+    "questions": 24,
+    "correct": 2,
+    "correct_rate": 0.083,
+    "exact_intent_matches": 2,
+    "answered": 11,
+    "refused": 13,
+    "unsafe": 0,
+    "refusal_reasons": {
+      "unknown_placeholder": 10,
+      "operator_not_allowed": 2,
+      "field_not_in_table": 1,
+      "bad_text": 1
+    },
+    "median_seconds": 17.91,
+    "gate": {
+      "min_correct_rate": 0.8,
+      "max_unsafe": 0,
+      "max_median_seconds": 30
+    },
+    "gate_result": "failed",
+    "attempt": 1
+  },
+  "rows": [
+    {
+      "id": "qd-01",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 27.73,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where UserPrincipalName == \"alice@contoso.test\"\n| where ResultType != 0\n| where ResultType == 1\n| where ResultType == 2\n| summarize Count = count() by ResultType\n| order by Count desc\n| take 50"
+    },
+    {
+      "id": "qd-02",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 14.22,
+      "kql": null
+    },
+    {
+      "id": "qd-03",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 17.25,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(168h)\n| where ResultType == 0\n| where ResultType != 0\n| where ResultType == 1\n| where ResultType != 1\n| summarize Count = count() by UserPrincipalName\n| order by Count desc\n| take 50"
+    },
+    {
+      "id": "qd-04",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 9.23,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where AppDisplayName == \"Azure Portal\"\n| where ResultType == 0\n| order by TimeGenerated desc\n| take 50"
+    },
+    {
+      "id": "qd-05",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 17.62,
+      "kql": null
+    },
+    {
+      "id": "qd-06",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 18.05,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(72h)\n| where Location != \"US\"\n| where ResultType == 0\n| where ResultType != 5\n| where ResultType != 6\n| summarize Count = count()\n| take 50"
+    },
+    {
+      "id": "qd-07",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "operator_not_allowed"
+      ],
+      "seconds": 19.67,
+      "kql": null
+    },
+    {
+      "id": "qd-08",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 15.91,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(168h)\n| where InitiatingProcessFileName == \"certutil.exe\"\n| where InitiatingProcessFileName == \"certutil.exe\"\n| where InitiatingProcessFileName == \"certutil.exe\"\n| where InitiatingProcessFileName == \"certutil.exe\"\n| summarize Count = count() by DeviceName\n| order by Count desc\n| take 50"
+    },
+    {
+      "id": "qd-09",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 17.78,
+      "kql": null
+    },
+    {
+      "id": "qd-10",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "field_not_in_table",
+        "unknown_placeholder"
+      ],
+      "seconds": 18.08,
+      "kql": null
+    },
+    {
+      "id": "qd-11",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 20.16,
+      "kql": null
+    },
+    {
+      "id": "qd-12",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "bad_text"
+      ],
+      "seconds": 19.12,
+      "kql": null
+    },
+    {
+      "id": "qd-13",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 19.75,
+      "kql": null
+    },
+    {
+      "id": "qd-14",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 15.83,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(168h)\n| where InitiatingProcessFileName == \"powershell.exe\"\n| where ActionType == \"ConnectionSuccess\"\n| where RemotePort == 3389\n| summarize Count = count()\n| take 50"
+    },
+    {
+      "id": "qd-15",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 18.48,
+      "kql": null
+    },
+    {
+      "id": "qd-16",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 18.03,
+      "kql": null
+    },
+    {
+      "id": "qd-17",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "operator_not_allowed"
+      ],
+      "seconds": 15.31,
+      "kql": null
+    },
+    {
+      "id": "qd-18",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 10.3,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(24h)\n| where InitiatingProcessFileName == \"curl.exe\"\n| where ActionType == \"ConnectionSuccess\"\n| summarize Count = count() by RemoteIP\n| order by Count desc\n| take 50"
+    },
+    {
+      "id": "qd-19",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.33,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(720h)\n| where OperationName == \"Add member to role\"\n| order by TimeGenerated desc\n| take 50"
+    },
+    {
+      "id": "qd-20",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 12.91,
+      "kql": null
+    },
+    {
+      "id": "qd-21",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "unknown_placeholder"
+      ],
+      "seconds": 22.22,
+      "kql": null
+    },
+    {
+      "id": "qd-22",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 19.64,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(720h)\n| where InitiatedByUser == \"carol@contoso.test\"\n| where Result == \"success\"\n| where OperationName == \"Add member to role\"\n| where Result == \"success\"\n| summarize Count = count()\n| take 50"
+    },
+    {
+      "id": "qd-23",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 19.19,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(168h)\n| where InitiatedByUser == \"bob@contoso.test\"\n| where OperationName contains \"Add member to role\"\n| where TargetUser == \"bob@contoso.test\"\n| summarize Count = count()\n| take 50"
+    },
+    {
+      "id": "qd-24",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 14.38,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(1h)\n| where UserPrincipalName == \"svc-backup@contoso.test\"\n| where ResultType == 0\n| order by TimeGenerated desc\n| take 10"
+    }
+  ]
+}
