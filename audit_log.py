@@ -302,7 +302,7 @@ _AUDIT_TOOL_NAMES = _AUDIT_TOOL_NAMES | {'lookup_microsoft_evidence'}
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",
-    "structured_evidence", "standalone_baseline", "alert_ingress", "adaptive_synthesis", "analyst_brief",
+    "structured_evidence", "standalone_baseline", "alert_ingress", "adaptive_synthesis", "analyst_brief", "query_assistant",
 })
 _PRIVACY_ENTITIES = frozenset({
     "EMAIL_ADDRESS", "PHONE_NUMBER", "US_SSN", "CREDIT_CARD",

@@ -980,3 +980,24 @@ encryption, retention controls or production readiness.
   was rejected.
 - Owner's Windows run of task 4: 1,823 passed, 30 skipped; commit `ccb3e24`.
 - Linux: 1,855 passed, 2 skipped.
+
+## 2026-12-14 — First push and CI run; P6 closing record
+
+- Private GitHub repository created by the owner; pre-push scan CLEAN (90 commits, 993 file versions);
+  `git push -u origin milestone-207-unified-evidence`: 1,339 objects, 1.25 MiB. Only that branch was pushed;
+  the untracked `start_soc_lab.py` was not.
+- GitHub Actions `ci` run #1 on commit `6d797f6`: **success**, 4 min 53 s (both jobs green).
+- Owner's Docker host also holds Jenkins, SonarQube and Minikube volumes from earlier work; none were touched.
+- P6 closed (see PROJECT_STATUS.md). P7 plan agreed: A (visible, honest AI in the dashboard), then B if time allows.
+
+## 2026-12-14 — P7 option B: AI query assistant built (no model run yet)
+
+- Owner chose to give the AI a real, checkable job: plain-English question to a validated, read-only KQL query.
+  `query_assistant.py`, `llm_client.draft_query_intent_with_ollama`, privacy workflow `query_assistant`.
+- Found while building: the existing privacy layer passed `alice@contoso.test` and `203.0.113.5` through unchanged
+  for free text, so the assistant masks accounts and IPv4 addresses itself before the model call (tested).
+- Rules and gate fixed before any model run: `docs/P7_QUERY_ASSISTANT.md` (correct >= 80%, 0 unsafe, median
+  <= 30 s; 3 development attempts; one final holdout run). Harness check with gold answers: 24/24.
+- 39 tests (masking, invented identifiers, validation, escaping, independent KQL check against `union`, `join`,
+  `evaluate`, management commands and unbounded queries, refusal on model failure, attempt rules).
+- Linux: 1,894 passed, 2 skipped.

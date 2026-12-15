@@ -970,3 +970,9 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 - Owner decision: P5 closed as **engineering complete, human analyst study open**. No item's status is promoted by
   this record. Items 7 and 25 remain **Blocked, external** (no analyst participation; no human-written case set).
   The AI analyst brief remains **Closed - rejected**. Work continues in P6 with these items visibly open.
+
+### P6 closing record (2026-12-14)
+
+- P6 complete; Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02. CI verified on a private GitHub
+  repository (run #1 green). No item's status is promoted by this record: items 17 (hardened deployment and DevSecOps)
+  and 18 (secrets management) gain local evidence only (Docker hardening, CI scan, local secret store) and stay open.

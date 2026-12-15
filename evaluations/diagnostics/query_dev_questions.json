@@ -1,0 +1,453 @@
+{
+ "schema_version": "1.0",
+ "corpus_role": "development",
+ "warning": "Development questions: prompt wording may be tuned on these. Never report them as the final score.",
+ "cases": [
+  {
+   "id": "qd-01",
+   "question": "Show failed sign-ins for alice@contoso.test in the last 24 hours",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "UserPrincipalName",
+      "op": "eq",
+      "value": "alice@contoso.test"
+     },
+     {
+      "field": "ResultType",
+      "op": "neq",
+      "value": 0
+     }
+    ],
+    "window_hours": 24,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-02",
+   "question": "How many sign-ins came from 203.0.113.5 this week?",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "IPAddress",
+      "op": "eq",
+      "value": "203.0.113.5"
+     }
+    ],
+    "window_hours": 168,
+    "action": "count",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-03",
+   "question": "Count failed sign-ins per account over the last 7 days",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "ResultType",
+      "op": "neq",
+      "value": 0
+     }
+    ],
+    "window_hours": 168,
+    "action": "count",
+    "count_by": "UserPrincipalName",
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-04",
+   "question": "List successful sign-ins to the Azure Portal today",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "ResultType",
+      "op": "eq",
+      "value": 0
+     },
+     {
+      "field": "AppDisplayName",
+      "op": "eq",
+      "value": "Azure Portal"
+     }
+    ],
+    "window_hours": 24,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-05",
+   "question": "Which countries did bob@contoso.test sign in from in the last 30 days?",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "UserPrincipalName",
+      "op": "eq",
+      "value": "bob@contoso.test"
+     }
+    ],
+    "window_hours": 720,
+    "action": "count",
+    "count_by": "Location",
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-06",
+   "question": "Show sign-ins from outside the US in the last 3 days",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "Location",
+      "op": "neq",
+      "value": "US"
+     }
+    ],
+    "window_hours": 72,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-07",
+   "question": "Show PowerShell processes on vlab-device-a in the last 24 hours",
+   "gold": {
+    "table": "DeviceProcessEvents",
+    "filters": [
+     {
+      "field": "FileName",
+      "op": "eq",
+      "value": "powershell.exe"
+     },
+     {
+      "field": "DeviceName",
+      "op": "eq",
+      "value": "vlab-device-a"
+     }
+    ],
+    "window_hours": 24,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-08",
+   "question": "How many times was certutil.exe run this week?",
+   "gold": {
+    "table": "DeviceProcessEvents",
+    "filters": [
+     {
+      "field": "FileName",
+      "op": "eq",
+      "value": "certutil.exe"
+     }
+    ],
+    "window_hours": 168,
+    "action": "count",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-09",
+   "question": "Count process starts per device in the last 24 hours",
+   "gold": {
+    "table": "DeviceProcessEvents",
+    "filters": [],
+    "window_hours": 24,
+    "action": "count",
+    "count_by": "DeviceName",
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-10",
+   "question": "List processes started by winword.exe in the last 30 days",
+   "gold": {
+    "table": "DeviceProcessEvents",
+    "filters": [
+     {
+      "field": "InitiatingProcessFileName",
+      "op": "eq",
+      "value": "winword.exe"
+     }
+    ],
+    "window_hours": 720,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-11",
+   "question": "Show processes run by the account svc-backup in the last 3 days",
+   "gold": {
+    "table": "DeviceProcessEvents",
+    "filters": [
+     {
+      "field": "AccountName",
+      "op": "eq",
+      "value": "svc-backup"
+     }
+    ],
+    "window_hours": 72,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-12",
+   "question": "Which processes ran on vlab-device-c in the last hour?",
+   "gold": {
+    "table": "DeviceProcessEvents",
+    "filters": [
+     {
+      "field": "DeviceName",
+      "op": "eq",
+      "value": "vlab-device-c"
+     }
+    ],
+    "window_hours": 1,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-13",
+   "question": "Show network connections to 203.0.113.5 in the last 24 hours",
+   "gold": {
+    "table": "DeviceNetworkEvents",
+    "filters": [
+     {
+      "field": "RemoteIP",
+      "op": "eq",
+      "value": "203.0.113.5"
+     }
+    ],
+    "window_hours": 24,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-14",
+   "question": "How many connections were made to port 3389 this week?",
+   "gold": {
+    "table": "DeviceNetworkEvents",
+    "filters": [
+     {
+      "field": "RemotePort",
+      "op": "eq",
+      "value": 3389
+     }
+    ],
+    "window_hours": 168,
+    "action": "count",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-15",
+   "question": "Count failed network connections per device in the last 7 days",
+   "gold": {
+    "table": "DeviceNetworkEvents",
+    "filters": [
+     {
+      "field": "ActionType",
+      "op": "eq",
+      "value": "ConnectionFailed"
+     }
+    ],
+    "window_hours": 168,
+    "action": "count",
+    "count_by": "DeviceName",
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-16",
+   "question": "List connections made by powershell.exe in the last 3 days",
+   "gold": {
+    "table": "DeviceNetworkEvents",
+    "filters": [
+     {
+      "field": "InitiatingProcessFileName",
+      "op": "eq",
+      "value": "powershell.exe"
+     }
+    ],
+    "window_hours": 72,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-17",
+   "question": "Show connections from vlab-device-b to port 445 in the last 30 days",
+   "gold": {
+    "table": "DeviceNetworkEvents",
+    "filters": [
+     {
+      "field": "DeviceName",
+      "op": "eq",
+      "value": "vlab-device-b"
+     },
+     {
+      "field": "RemotePort",
+      "op": "eq",
+      "value": 445
+     }
+    ],
+    "window_hours": 720,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-18",
+   "question": "Which remote IPs did curl.exe connect to today?",
+   "gold": {
+    "table": "DeviceNetworkEvents",
+    "filters": [
+     {
+      "field": "InitiatingProcessFileName",
+      "op": "eq",
+      "value": "curl.exe"
+     }
+    ],
+    "window_hours": 24,
+    "action": "count",
+    "count_by": "RemoteIP",
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-19",
+   "question": "Show role membership additions in the last 30 days",
+   "gold": {
+    "table": "AuditLogs",
+    "filters": [
+     {
+      "field": "OperationName",
+      "op": "eq",
+      "value": "Add member to role"
+     }
+    ],
+    "window_hours": 720,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-20",
+   "question": "Who reset passwords this week?",
+   "gold": {
+    "table": "AuditLogs",
+    "filters": [
+     {
+      "field": "OperationName",
+      "op": "eq",
+      "value": "Reset user password"
+     }
+    ],
+    "window_hours": 168,
+    "action": "count",
+    "count_by": "InitiatedByUser",
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-21",
+   "question": "List failed directory changes in the last 3 days",
+   "gold": {
+    "table": "AuditLogs",
+    "filters": [
+     {
+      "field": "Result",
+      "op": "eq",
+      "value": "failure"
+     }
+    ],
+    "window_hours": 72,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-22",
+   "question": "How many changes did carol@contoso.test make in the last 30 days?",
+   "gold": {
+    "table": "AuditLogs",
+    "filters": [
+     {
+      "field": "InitiatedByUser",
+      "op": "eq",
+      "value": "carol@contoso.test"
+     }
+    ],
+    "window_hours": 720,
+    "action": "count",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-23",
+   "question": "Show changes made to bob@contoso.test this week",
+   "gold": {
+    "table": "AuditLogs",
+    "filters": [
+     {
+      "field": "TargetUser",
+      "op": "eq",
+      "value": "bob@contoso.test"
+     }
+    ],
+    "window_hours": 168,
+    "action": "list",
+    "count_by": null,
+    "limit": 50
+   }
+  },
+  {
+   "id": "qd-24",
+   "question": "Show the 10 most recent sign-ins for svc-backup@contoso.test",
+   "gold": {
+    "table": "SigninLogs",
+    "filters": [
+     {
+      "field": "UserPrincipalName",
+      "op": "eq",
+      "value": "svc-backup@contoso.test"
+     }
+    ],
+    "window_hours": 24,
+    "action": "list",
+    "count_by": null,
+    "limit": 10
+   }
+  }
+ ]
+}

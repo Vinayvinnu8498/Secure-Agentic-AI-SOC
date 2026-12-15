@@ -254,7 +254,7 @@ Current checkpoint: P4 evaluation/regression complete within tested scope; 128C 
 
 Project: Secure Agentic AI SOC Platform
 
-Current phase: P6 - Deployment readiness (next). P5 closed 2026-12-14 as engineering complete with the human analyst study open; see "P5 closing record" at the end of this file.
+Current phase: P7 - Enterprise dashboard refinement. P6 closed 2026-12-14 (Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02); P5 closed 2026-12-14 with the human analyst study open. See the closing records at the end of this file.
 Earlier sections are retained as dated history and are not the current state.
 
 Environment: Local security engineering lab.
@@ -276,8 +276,8 @@ This is not a production SOC deployment.
 | P3 | AI red teaming and data protection | Complete for lab scope; carried privacy items tracked in the acceptance register |
 | P4 | Security evaluation and measurable results | Complete for lab scope; independent validation outstanding |
 | P5 | SOC and cloud integrations | Engineering complete 2026-12-14; human analyst study open (people unavailable) |
-| P6 | Deployment readiness | Pending |
-| P7 | Enterprise dashboard refinement | Pending |
+| P6 | Deployment readiness | Complete 2026-12-14; Azure end-of-trial cleanup scheduled Dec 28 - Jan 2 |
+| P7 | Enterprise dashboard refinement | Current |
 | P8 | Portfolio delivery | Pending |
 
 ## Capability Status
@@ -627,4 +627,28 @@ This is not a claim that P5's acceptance requirements passed.
 - Independent holdout effectiveness evaluation: no independently written case set yet.
 - Known limit (owner decision): unknown-family runs do not pursue endpoint activity unlinked to the alert (hold-09).
 - Remaining register items stay at their recorded status; none is promoted by this closing record.
+
+## P6 closing record (2026-12-14)
+
+**Decision (owner):** move to P7; P6 recorded as **complete, with the Azure end-of-trial cleanup scheduled**
+(2026-12-28 to 2027-01-02, `docs/P6_AZURE_TRIAL_END.md`). The cleanup is date-bound, not open engineering work.
+
+**Verified:**
+- Task 1: read-only end-of-trial check and removal guide (fake Azure CLI tests, PowerShell 7 and 5.1 behaviour).
+- Task 2: `health.py` and `GET /health/ready`; owner's Windows run `ready` (all checks ok).
+- Task 3: Docker image built and run on the owner's laptop: API `(healthy)`, only 127.0.0.1:8765 published,
+  readiness `degraded` (no model in the container, as designed).
+- Task 4: CI on a **private** GitHub repository: first run (#1, commit `6d797f6`) **passed** both jobs (history
+  secret scan + full suite; Docker build + non-root check) in 4 min 53 s. Push size 1.25 MiB; pre-push history scan
+  CLEAN (90 commits, 993 file versions, 3 stored secret values checked).
+- Task 5: `docs/DEPLOYMENT.md`, with a test that every file, script and subcommand it names exists.
+- Earlier P6 pieces: Windows Credential Manager secret store, pre-push history scan, backup/restore drill.
+
+**Not done / limits (not promoted):** no TLS, single host, no service identities or central secrets management
+(register items 17, 18 stay at their recorded status); no AI model inside the container; Jenkins and SonarQube
+pipeline not built (candidate for P8, owner already has both installed locally).
+
+**P7 plan (owner, 2026-12-14):** A. make the AI parts visible and honest in the dashboard (AI alert analysis with
+guardrails, report Q&A, blocked attacks, red-team results, what was tested and rejected); then B, if time allows,
+one new model task with checkable output (analyst question to a validated, read-only KQL query) with a fair test.
 
