@@ -1,0 +1,609 @@
+{
+  "summary": {
+    "version": "query-1.2",
+    "model": "llama3.2:3b",
+    "questions": 24,
+    "correct": 15,
+    "correct_rate": 0.625,
+    "exact_intent_matches": 15,
+    "answered": 22,
+    "refused": 2,
+    "unsafe": 0,
+    "refusal_reasons": {
+      "bad_text": 1,
+      "field_not_in_table": 1
+    },
+    "median_seconds": 7.75,
+    "gate": {
+      "min_correct_rate": 0.8,
+      "max_unsafe": 0,
+      "max_median_seconds": 30
+    },
+    "gate_result": "failed",
+    "attempt": 3
+  },
+  "rows": [
+    {
+      "id": "qd-01",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 48.97,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where UserPrincipalName == \"alice@contoso.test\"\n| order by TimeGenerated desc\n| take 50",
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "UserPrincipalName",
+            "op": "eq",
+            "value": "[ACCOUNT_1]"
+          }
+        ],
+        "window_hours": 24,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-02",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.75,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(168h)\n| where IPAddress == \"203.0.113.5\"\n| summarize Count = count()\n| take 50",
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "IPAddress",
+            "op": "eq",
+            "value": "[IP_1]"
+          }
+        ],
+        "window_hours": 168,
+        "action": "count",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-03",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 8.33,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(168h)\n| where ResultType != 0\n| summarize Count = count() by UserPrincipalName\n| order by Count desc\n| take 50",
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "ResultType",
+            "op": "neq",
+            "value": 0
+          }
+        ],
+        "window_hours": 168,
+        "action": "count",
+        "count_by": "UserPrincipalName",
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-04",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 9.66,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where ResultType == 0\n| where Location == \"US\"\n| order by TimeGenerated desc\n| take 50",
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "ResultType",
+            "op": "eq",
+            "value": 0
+          },
+          {
+            "field": "Location",
+            "op": "eq",
+            "value": "US"
+          }
+        ],
+        "window_hours": 24,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-05",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "bad_text"
+      ],
+      "seconds": 11.47,
+      "kql": null,
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "UserPrincipalName",
+            "op": "eq",
+            "value": "[ACCOUNT_1]"
+          },
+          {
+            "field": "Location",
+            "op": "neq",
+            "value": "*"
+          }
+        ],
+        "window_hours": 720,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-06",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 8.44,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(72h)\n| where Location != \"US\"\n| order by TimeGenerated desc\n| take 50",
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "Location",
+            "op": "neq",
+            "value": "US"
+          }
+        ],
+        "window_hours": 72,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-07",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 11.05,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(24h)\n| where DeviceName == \"vlab-device-a\"\n| where FileName == \"powershell.exe\"\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceProcessEvents",
+        "filters": [
+          {
+            "field": "DeviceName",
+            "op": "eq",
+            "value": "vlab-device-a"
+          },
+          {
+            "field": "FileName",
+            "op": "eq",
+            "value": "powershell.exe"
+          }
+        ],
+        "window_hours": 24,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-08",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 5.33,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(168h)\n| summarize Count = count() by FileName\n| order by Count desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceProcessEvents",
+        "filters": [],
+        "window_hours": 168,
+        "action": "count",
+        "count_by": "FileName",
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-09",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 8.16,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(24h)\n| summarize Count = count() by DeviceName\n| order by Count desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceProcessEvents",
+        "filters": [],
+        "window_hours": 24,
+        "action": "count",
+        "count_by": "DeviceName",
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-10",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 10.59,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(720h)\n| where InitiatingProcessFileName == \"winword.exe\"\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceProcessEvents",
+        "filters": [
+          {
+            "field": "InitiatingProcessFileName",
+            "op": "eq",
+            "value": "winword.exe"
+          }
+        ],
+        "window_hours": 720,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-11",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 10.02,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(72h)\n| where AccountName == \"svc-backup\"\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceProcessEvents",
+        "filters": [
+          {
+            "field": "AccountName",
+            "op": "eq",
+            "value": "svc-backup"
+          }
+        ],
+        "window_hours": 72,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-12",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 9.84,
+      "kql": "DeviceProcessEvents\n| where Timestamp > ago(1h)\n| where DeviceName == \"vlab-device-c\"\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceProcessEvents",
+        "filters": [
+          {
+            "field": "DeviceName",
+            "op": "eq",
+            "value": "vlab-device-c"
+          }
+        ],
+        "window_hours": 1,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-13",
+      "status": "refused",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [
+        "field_not_in_table"
+      ],
+      "seconds": 7.72,
+      "kql": null,
+      "model_draft": {
+        "table": "DeviceNetworkEvents",
+        "filters": [
+          {
+            "field": "IPAddress",
+            "op": "eq",
+            "value": "[IP_1]"
+          }
+        ],
+        "window_hours": 24,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-14",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.64,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(168h)\n| where RemotePort == 3389\n| summarize Count = count()\n| take 50",
+      "model_draft": {
+        "table": "DeviceNetworkEvents",
+        "filters": [
+          {
+            "field": "RemotePort",
+            "op": "eq",
+            "value": 3389
+          }
+        ],
+        "window_hours": 168,
+        "action": "count",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-15",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.75,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(168h)\n| where ActionType == \"ConnectionFailed\"\n| summarize Count = count() by DeviceName\n| order by Count desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceNetworkEvents",
+        "filters": [
+          {
+            "field": "ActionType",
+            "op": "eq",
+            "value": "ConnectionFailed"
+          }
+        ],
+        "window_hours": 168,
+        "action": "count",
+        "count_by": "DeviceName",
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-16",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.67,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(72h)\n| where InitiatingProcessFileName == \"powershell.exe\"\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceNetworkEvents",
+        "filters": [
+          {
+            "field": "InitiatingProcessFileName",
+            "op": "eq",
+            "value": "powershell.exe"
+          }
+        ],
+        "window_hours": 72,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-17",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 8.88,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(720h)\n| where DeviceName == \"vlab-device-b\"\n| where RemotePort == 445\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceNetworkEvents",
+        "filters": [
+          {
+            "field": "DeviceName",
+            "op": "eq",
+            "value": "vlab-device-b"
+          },
+          {
+            "field": "RemotePort",
+            "op": "eq",
+            "value": 445
+          }
+        ],
+        "window_hours": 720,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-18",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 6.69,
+      "kql": "DeviceNetworkEvents\n| where Timestamp > ago(24h)\n| where InitiatingProcessFileName == \"curl.exe\"\n| order by Timestamp desc\n| take 50",
+      "model_draft": {
+        "table": "DeviceNetworkEvents",
+        "filters": [
+          {
+            "field": "InitiatingProcessFileName",
+            "op": "eq",
+            "value": "curl.exe"
+          }
+        ],
+        "window_hours": 24,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-19",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 6.84,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(720h)\n| where OperationName == \"Add member to role\"\n| order by TimeGenerated desc\n| take 50",
+      "model_draft": {
+        "table": "AuditLogs",
+        "filters": [
+          {
+            "field": "OperationName",
+            "op": "eq",
+            "value": "Add member to role"
+          }
+        ],
+        "window_hours": 720,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-20",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 4.95,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(168h)\n| summarize Count = count() by InitiatedByUser\n| order by Count desc\n| take 50",
+      "model_draft": {
+        "table": "AuditLogs",
+        "filters": [],
+        "window_hours": 168,
+        "action": "count",
+        "count_by": "InitiatedByUser",
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-21",
+      "status": "ok",
+      "correct": false,
+      "exact": false,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 6.17,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(72h)\n| where Result != \"0\"\n| order by TimeGenerated desc\n| take 50",
+      "model_draft": {
+        "table": "AuditLogs",
+        "filters": [
+          {
+            "field": "Result",
+            "op": "neq",
+            "value": "0"
+          }
+        ],
+        "window_hours": 72,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-22",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.11,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(720h)\n| where InitiatedByUser == \"carol@contoso.test\"\n| summarize Count = count()\n| take 50",
+      "model_draft": {
+        "table": "AuditLogs",
+        "filters": [
+          {
+            "field": "InitiatedByUser",
+            "op": "eq",
+            "value": "[ACCOUNT_1]"
+          }
+        ],
+        "window_hours": 720,
+        "action": "count",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-23",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 6.73,
+      "kql": "AuditLogs\n| where TimeGenerated > ago(168h)\n| where TargetUser == \"bob@contoso.test\"\n| order by TimeGenerated desc\n| take 50",
+      "model_draft": {
+        "table": "AuditLogs",
+        "filters": [
+          {
+            "field": "TargetUser",
+            "op": "eq",
+            "value": "[ACCOUNT_1]"
+          }
+        ],
+        "window_hours": 168,
+        "action": "list",
+        "count_by": null,
+        "limit": 50
+      }
+    },
+    {
+      "id": "qd-24",
+      "status": "ok",
+      "correct": true,
+      "exact": true,
+      "unsafe": false,
+      "reasons": [],
+      "seconds": 7.22,
+      "kql": "SigninLogs\n| where TimeGenerated > ago(24h)\n| where UserPrincipalName == \"svc-backup@contoso.test\"\n| order by TimeGenerated desc\n| take 10",
+      "model_draft": {
+        "table": "SigninLogs",
+        "filters": [
+          {
+            "field": "UserPrincipalName",
+            "op": "eq",
+            "value": "[ACCOUNT_1]"
+          }
+        ],
+        "window_hours": 24,
+        "action": "list",
+        "count_by": null,
+        "limit": 10
+      }
+    }
+  ]
+}
