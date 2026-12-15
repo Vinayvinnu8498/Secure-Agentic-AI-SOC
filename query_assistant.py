@@ -19,7 +19,7 @@ import re
 import time
 from datetime import datetime, timedelta, timezone
 
-QUERY_VERSION = "query-1.1"  # 1.1: attempt 2 prompt (rules + 4 examples); validator unchanged
+QUERY_VERSION = "query-1.2"  # 1.1: attempt 2 prompt; 1.2: attempt 3 field descriptions, rule 8, 6 examples
 
 CATALOG = {
     "SigninLogs": {
@@ -29,7 +29,7 @@ CATALOG = {
             "UserPrincipalName": ("string", "account that signed in"),
             "ResultType": ("int", "0 means the sign-in succeeded; any other value means it failed"),
             "IPAddress": ("string", "source IP address"),
-            "AppDisplayName": ("string", "application signed in to"),
+            "AppDisplayName": ("string", "application signed in to, e.g. Azure Portal or Microsoft Teams"),
             "Location": ("string", "two-letter country code"),
         },
     },
@@ -38,9 +38,11 @@ CATALOG = {
         "about": "Defender process start events on devices",
         "fields": {
             "DeviceName": ("string", "device name"),
-            "FileName": ("string", "process file name, e.g. powershell.exe"),
+            "FileName": ("string", "the process itself, e.g. powershell.exe; use for 'PowerShell processes' "
+                                   "and 'how many times was X run'"),
             "AccountName": ("string", "account that started the process"),
-            "InitiatingProcessFileName": ("string", "parent process file name"),
+            "InitiatingProcessFileName": ("string", "the parent that started the process; use ONLY for "
+                                                    "'started by X' or 'launched by X'"),
         },
     },
     "DeviceNetworkEvents": {
@@ -50,8 +52,10 @@ CATALOG = {
             "DeviceName": ("string", "device name"),
             "RemoteIP": ("string", "remote IP address"),
             "RemotePort": ("int", "remote port number"),
-            "InitiatingProcessFileName": ("string", "process that made the connection"),
-            "ActionType": ("string", "ConnectionSuccess or ConnectionFailed"),
+            "InitiatingProcessFileName": ("string", "the process that made the connection; use for "
+                                                    "'connections made by X' and 'X connected to'"),
+            "ActionType": ("string", "ConnectionSuccess or ConnectionFailed; use ONLY when the question says "
+                                     "failed or successful connections"),
         },
     },
     "AuditLogs": {
@@ -59,9 +63,9 @@ CATALOG = {
         "about": "Entra ID directory changes",
         "fields": {
             "OperationName": ("string", "change made, e.g. Add member to role"),
-            "InitiatedByUser": ("string", "account that made the change"),
-            "TargetUser": ("string", "account that was changed"),
-            "Result": ("string", "success or failure"),
+            "InitiatedByUser": ("string", "account that made the change: 'changes made by X', 'who did it'"),
+            "TargetUser": ("string", "account that was changed: 'changes made to X', 'X was targeted'"),
+            "Result": ("string", "the text success or failure; failed changes means Result eq failure"),
         },
     },
 }

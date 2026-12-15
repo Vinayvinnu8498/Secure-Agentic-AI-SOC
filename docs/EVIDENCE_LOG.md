@@ -1012,3 +1012,14 @@ encryption, retention controls or production readiness.
   assistant is rejected. Attempt 2 (query-1.1) changes the prompt only: seven rules and four examples that are
   valid and not development questions (tested). Validator, safety check and the 80% gate are unchanged.
 - Linux: 1,897 passed, 2 skipped.
+
+## 2026-12-15 — Query assistant attempt 2 failed (kept); answer-key correction; attempt 3 prepared
+
+- Attempt 2 (llama3.2:3b, query-1.1): 15/24 correct (63%), 0 refused, 0 unsafe, median 6.0 s. Gate failed.
+- Owner's result file kept the model's own answers. Failures: dropped stated conditions, confused similar fields,
+  unrequested "successful connections", "which X" listed instead of counted.
+- **Answer-key error found and corrected before attempt 3:** qd-12 was the only "which" question scored as a list.
+  Corrected to count by FileName; attempt 2 re-scored 14/24 (58%) under the corrected key; both recorded.
+- Attempt 3 (query-1.2, last development attempt): field descriptions, rule 8, six examples (none a development
+  question). Disclosed as tuned to the development set; only the frozen holdout counts.
+- Linux: 1,897 passed, 2 skipped.

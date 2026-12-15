@@ -209,7 +209,7 @@ def test_prompt_examples_are_valid_and_never_development_questions(monkeypatch):
     questions = re.findall(r"^Q: (.+)$", system, re.M)
     answers = re.findall(r"^A: (.+)$", system, re.M)
     dev = {c["question"].lower() for c in json.loads(evaluation.DEV.read_text(encoding="utf-8"))["cases"]}
-    assert len(questions) == len(answers) == 4
+    assert len(questions) == len(answers) == 6
     for question, answer in zip(questions, answers):
         assert question.lower() not in dev
         mapping = {m: "x" for m in re.findall(r"\[(?:ACCOUNT|IP)_\d\]", question)}

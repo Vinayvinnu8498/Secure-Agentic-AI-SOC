@@ -1,6 +1,6 @@
 # P7 option B: AI query assistant (plain English to validated KQL)
 
-**Status: attempt 1 failed (2/24); attempt 2 prepared, not yet run.** Not shown in the dashboard until it
+**Status: attempts 1 and 2 failed; attempt 3 (the last) prepared, not yet run.** Not shown in the dashboard until it
 passes its gate.
 
 ## What the AI does, and what it is not allowed to do
@@ -44,6 +44,7 @@ The result file `evaluations/diagnostics/query_assistant_attempt_1.json` is comm
 | Attempt | Version | Correct | Answered | Refused | Unsafe | Median | Gate |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 (2026-12-15) | query-1.0 | **2/24 (8%)** | 11 | 13 | 0 | 17.9 s | failed |
+| 2 (2026-12-15) | query-1.1 | **15/24 (63%)**; **14/24 (58%)** under the corrected key | 24 | 0 | 0 | 6.0 s | failed |
 
 Attempt 1 findings (from the 11 answered queries): the model added filters nobody asked for (contradictory
 `ResultType == 1` and `== 2`, the same `certutil.exe` filter four times, unrequested "success" filters), mixed up
@@ -54,3 +55,19 @@ attempt-1 file did not keep refused model answers; from attempt 2 every row keep
 Attempt 2 changes (query-1.1, prompt only): seven explicit rules (only stated filters, no repeats, placeholders
 only if present, list/count wording, failed/successful sign-in, time words, default limit) and four worked examples
 checked to be valid and not taken from the 24 development questions. Validator, safety check and gate unchanged.
+
+Attempt 2 findings (from the saved model answers): a stated condition was dropped (failed sign-ins, the Azure
+Portal app, certutil.exe), similar fields were confused (process vs parent process, changes made by vs made to,
+`Result != "0"` instead of `Result == "failure"`), "successful connections" was still added unasked twice, and two
+"which X" questions were listed instead of counted per X.
+
+**Answer-key correction (2026-12-15, before attempt 3):** qd-12 ("Which processes ran on vlab-device-c in the last
+hour?") was scored as a list while the three other "which/who" questions are counted per item. Corrected to count by
+`FileName`. Attempt 2 re-scored under the corrected key: 14/24 (only qd-12 changed). Both numbers are recorded; the
+stop rule is still met (58% >= 50%).
+
+Attempt 3 changes (query-1.2, prompt only): field descriptions say when to use each confusable field, rule 4 says
+"which"/"who" always count per item, a new rule 8 says every stated condition becomes exactly one filter and nothing
+else, and two more examples (6 in total; none is a development question, tested). **Disclosure:** several field
+descriptions quote phrasings from the attempt-2 failures ("PowerShell processes", "how many times was X run",
+"changes made to X"), so attempt 3 is tuned to the development set; only the frozen holdout run counts as the result.

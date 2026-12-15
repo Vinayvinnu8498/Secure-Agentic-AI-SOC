@@ -223,10 +223,11 @@
      }
     ],
     "window_hours": 1,
-    "action": "list",
-    "count_by": null,
+    "action": "count",
+    "count_by": "FileName",
     "limit": 50
-   }
+   },
+   "gold_corrected": "2026-12-15: was list; corrected to count by FileName for consistency with the other 'which X' questions, before attempt 3"
   },
   {
    "id": "qd-13",
