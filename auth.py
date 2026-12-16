@@ -102,6 +102,32 @@ def _jwks_client(url):
     return client
 
 
+def public_auth_config() -> dict:
+    """What the dashboard needs to start sign-in. Public by design: no secrets, no user data."""
+    try:
+        mode = auth_mode()
+    except RuntimeError:
+        return {"mode": "invalid", "oidc": None}
+    if mode == "local":
+        return {"mode": mode, "oidc": None}
+    try:
+        settings = oidc_settings()
+    except RuntimeError:
+        return {"mode": mode, "oidc": None, "problem": "sign-in settings incomplete or unsafe"}
+    base = settings["issuer"].rstrip("/") + "/protocol/openid-connect"
+    return {
+        "mode": mode,
+        "oidc": {
+            "issuer": settings["issuer"],
+            "client_id": settings["client_id"],
+            "authorization_endpoint": base + "/auth",
+            "token_endpoint": base + "/token",
+            "end_session_endpoint": base + "/logout",
+            "scope": "openid",
+        },
+    }
+
+
 def verify_oidc_jwt(token: str) -> ReviewerContext:
     """Verify a Keycloak access token for the API audience. Any doubt is a 401."""
     settings = oidc_settings()

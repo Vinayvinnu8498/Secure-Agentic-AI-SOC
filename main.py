@@ -155,6 +155,15 @@ def health_check():
     }
 
 
+@app.get("/auth/config")
+def auth_config_view(response: Response):
+    """Which sign-in the dashboard should offer (public: no secrets, no user data)."""
+    import auth as auth_module
+
+    response.headers["Cache-Control"] = "no-store"
+    return auth_module.public_auth_config()
+
+
 @app.get("/ai/transparency")
 def ai_transparency_view(response: Response):
     """What the AI does here and what testing showed, computed from committed result files.

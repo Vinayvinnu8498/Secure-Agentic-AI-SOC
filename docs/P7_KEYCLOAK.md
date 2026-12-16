@@ -1,6 +1,6 @@
 # P7 step 3 — Keycloak sign-in
 
-Status: **3a done and pushed (`05c366b`). 3b built and verified against a real Keycloak 26.8.2 in the build workspace; laptop Docker run pending.** 3c (dashboard Sign in) not started.
+Status: **3a pushed (`05c366b`). 3b pushed (`fece2e8`), 9 of 9 on the user's laptop in Docker. 3c built and browser-tested in the build workspace; laptop sign-in pending.**
 
 ## What 3a adds
 
@@ -59,8 +59,43 @@ Status: **3a done and pushed (`05c366b`). 3b built and verified against a real K
 - Fix: the admin token is renewed every 30 seconds, and `localhost` is reached over IPv4 directly (Host header unchanged). The same slow run then passed 9 of 9 in 87 seconds.
 - A first diagnostic version (retry with the `kc-admin-api` scope) did not help; the scope was already present.
 
+## Laptop run 2 (2026-12-15, after the fix)
+
+- `check`: **9 of 9 passed in 5.2 seconds** (Docker, Keycloak 26.8.2, Windows 11).
+- Full suite on Windows: 1,921 passed, 30 skipped, 0 failed.
+- Committed as `fece2e8`; pre-push scan CLEAN (100 commits).
+
+## What 3c adds (dashboard sign-in)
+
+- `GET /auth/config` (no sign-in needed): tells the dashboard whether Keycloak sign-in is on, plus the Keycloak address and client name. No secrets, no user data. Bad settings are reported as "incomplete or unsafe" with no details.
+- Dashboard **Sign in with Keycloak** button:
+  - Authorization Code + PKCE (S256); random values from the browser's secure generator.
+  - The return is accepted only if its `state` matches and is under 10 minutes old.
+  - The code is removed from the address bar before anything else.
+  - Access, refresh and ID tokens are kept in memory only. The one-time PKCE verifier and state sit in sessionStorage during the trip to Keycloak and are deleted on return.
+  - The role comes from the API's answer, never from the browser reading the token.
+  - Renews the token 30 seconds before it expires; a failed renewal signs out.
+  - Sign out ends the Keycloak session too.
+  - In `oidc` mode the token-paste boxes are hidden; in `both` mode they stay.
+- Sidebar link to the AI transparency panel.
+
+## Real browser run (build workspace, 2026-12-15)
+
+Chromium (Playwright) + Keycloak 26.8.2 + the API in `both` mode: **17 of 17 passed**.
+
+- analyst1 and manager1 signed in with the right role; saved history loaded with the Keycloak token.
+- Address bar clean after return; sessionStorage, localStorage and SOC-site cookies all empty.
+- Sign out returned to the dashboard; Keycloak then asked for the password again.
+- both1 (two roles) was refused by the API and got no workspace role.
+- A forged return (`?code=forged&state=forged`) was rejected and removed from the address bar.
+- No page errors.
+
+Extra runs: renewal gave a new token and kept the session; a broken refresh token signed out cleanly. In `oidc` mode the paste boxes were hidden and a local HS256 token got 401.
+
 ## Honest limits
 
-- The Docker container itself has not been run yet; the workspace ran the same Keycloak version from the release download. The laptop run closes this.
 - `start-dev` is Keycloak's development mode (plain http, built-in database). Fine for a local lab, **not production**.
+- The 3c browser test ran in the build workspace (Chromium). Sign-in in the user's own browser on the laptop is still to be done.
+- Tokens in page memory can be read by any script running in the page. The page builds content with `textContent`, not `innerHTML`, but there is no Content-Security-Policy yet. That is a real gap, kept open for P8.
+- Refresh tokens are held in memory for renewal; refreshing the page ends the session by design.
 - A bad `SOC_AUTH_MODE` value shows up as a server error on the first request, not at startup.

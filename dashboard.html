@@ -523,6 +523,7 @@ body {
         <a href="#review"><span class="nav-symbol">◫</span> Analyst review</a>
         <a href="#copilot"><span class="nav-symbol">✧</span> AI copilot</a>
         <a href="#remediation"><span class="nav-symbol">⛨</span> Lab remediation</a>
+        <a href="#ai-transparency"><span class="nav-symbol">◎</span> AI transparency</a>
         <a href="#controls"><span class="nav-symbol">⬡</span> System status</a>
       </nav>
     </div>
@@ -695,8 +696,14 @@ body {
         <p class="section-caption">SOC-001 synthetic case only. All changes affect a local SQLite simulated account. Investigation approval, independent manager approval, and execution are separate operations.</p>
         <div class="workspace-history" aria-label="Authenticated lab workspace">
           <div class="workspace-heading"><div><div class="section-overline">LOCAL AUTHENTICATED WORKSPACE</div><h3>Connect roles &amp; open saved work</h3></div><span class="pill blue">IN-MEMORY TOKENS ONLY</span></div>
-          <p class="section-caption">Paste a locally issued JWT once per role. FastAPI verifies the identity; tokens stay only in this browser tab's memory and are cleared on refresh or Disconnect. This is lab authentication, not SSO or credential issuance.</p>
-          <div class="workspace-connect-grid">
+          <div class="workspace-connect" id="sso-panel" hidden>
+            <label class="form-label">Single sign-on (Keycloak, local lab)</label>
+            <div class="workspace-inline"><button class="button small" type="button" id="sso-sign-in">Sign in with Keycloak</button><button class="button small" type="button" id="sso-sign-out" hidden>Sign out</button></div>
+            <p class="state-line" id="sso-status" role="status">Not signed in</p>
+            <p class="form-help">Browser sign-in with PKCE. Tokens stay in this tab's memory only and end on refresh or sign-out. One account holds one role; sign out and in again to switch between analyst and manager.</p>
+          </div>
+          <p class="section-caption" id="paste-caption">Paste a locally issued JWT once per role. FastAPI verifies the identity; tokens stay only in this browser tab's memory and are cleared on refresh or Disconnect. This is lab authentication, not SSO or credential issuance.</p>
+          <div class="workspace-connect-grid" id="paste-connect">
             <div class="workspace-connect"><label class="form-label" for="lab-analyst-session-input">Security analyst JWT</label><div class="workspace-inline"><input id="lab-analyst-session-input" class="input" type="password" placeholder="Locally issued analyst JWT" autocomplete="off"><button class="button small" type="button" id="lab-analyst-connect">Connect</button><button class="button small" type="button" id="lab-analyst-disconnect">Disconnect</button></div><p class="state-line" id="lab-analyst-session-status" role="status">Analyst not connected</p></div>
             <div class="workspace-connect"><label class="form-label" for="lab-manager-session-input">Incident-manager JWT</label><div class="workspace-inline"><input id="lab-manager-session-input" class="input" type="password" placeholder="Locally issued manager JWT" autocomplete="off"><button class="button small" type="button" id="lab-manager-connect">Connect</button><button class="button small" type="button" id="lab-manager-disconnect">Disconnect</button></div><p class="state-line" id="lab-manager-session-status" role="status">Manager not connected</p></div>
           </div>
@@ -747,6 +754,8 @@ body {
 // Professional dashboard refresh. Uses existing authenticated backend endpoints.
 // Lab case choices are explicitly enumerated; never present as a live alert feed.
 // No tokens or AI reports are written to localStorage, sessionStorage, or cookies.
+// Single exception for sign-in: the one-time PKCE verifier and state live in
+// sessionStorage for the trip to Keycloak and back, and are deleted on return.
 const CASES = Object.freeze({
   "SOC-LAB-001": Object.freeze({
     alert_id: "SOC-LAB-001", source: "windows-eventlog-replay", severity: "medium",
@@ -1542,8 +1551,129 @@ for (const role of ["analyst", "manager"]) {
 byId("lab-history-refresh").addEventListener("click",refreshWorkspaceHistory);
 byId("lab-open-investigation").addEventListener("click",openSavedInvestigation);
 byId("lab-open-proposal").addEventListener("click",openSavedProposal);
+// ---------------- Keycloak sign-in (P7 step 3c) ----------------
+// Authorization Code + PKCE (S256). Access, refresh and ID tokens are held in
+// memory only. The API still verifies every token; this code only fetches them.
+const PKCE_KEY = "soc_pkce";
+const sso = {config:null, refresh:null, idToken:null, timer:null, role:null};
+function b64url(bytes) {
+  let text = "";
+  for (const b of new Uint8Array(bytes)) text += String.fromCharCode(b);
+  return btoa(text).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function randomText(size) { return b64url(crypto.getRandomValues(new Uint8Array(size))); }
+function ssoStatus(text) { byId("sso-status").textContent = text; }
+function displayName(idToken) {
+  // Display only; never used for any decision (the API decides from the access token).
+  try {
+    const part = idToken.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+    const name = JSON.parse(atob(part + "===".slice((part.length + 3) % 4))).preferred_username;
+    return typeof name === "string" && /^[A-Za-z0-9._-]{1,64}$/.test(name) ? name : "";
+  } catch (e) { return ""; }
+}
+function returnAddress() { return location.origin + location.pathname; }
+async function startSignIn() {
+  if (!sso.config) return;
+  const verifier = randomText(64);
+  const challenge = b64url(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
+  const state = randomText(24);
+  sessionStorage.setItem(PKCE_KEY, JSON.stringify({verifier, state, at: Date.now()}));
+  const params = new URLSearchParams({client_id: sso.config.client_id, response_type: "code",
+    scope: sso.config.scope, redirect_uri: returnAddress(), state,
+    code_challenge: challenge, code_challenge_method: "S256"});
+  location.assign(sso.config.authorization_endpoint + "?" + params.toString());
+}
+async function tokenRequest(form) {
+  const r = await fetch(sso.config.token_endpoint, {method:"POST", cache:"no-store", credentials:"omit",
+    headers:{"Content-Type":"application/x-www-form-urlencoded"}, body:new URLSearchParams(form).toString()});
+  if (!r.ok) throw new Error("Keycloak refused the request (HTTP " + r.status + ")");
+  return r.json();
+}
+function clearSignIn(message) {
+  clearTimeout(sso.timer);
+  sso.refresh = null; sso.idToken = null; sso.timer = null;
+  if (sso.role) disconnectRole(sso.role, "Signed out");
+  sso.role = null;
+  byId("sso-sign-in").hidden = false; byId("sso-sign-out").hidden = true;
+  ssoStatus(message);
+}
+async function applyTokens(tokens) {
+  const r = await authorizedFetch("/lab/workspace/session", tokens.access_token);
+  if (!r.ok) {
+    clearSignIn(r.status === 401 ? "Signed in to Keycloak, but the API refused this account (it needs exactly one SOC role)." : authError(r.status, "Sign-in"));
+    return;
+  }
+  const who = await r.json();
+  const role = who.role === "security_analyst" ? "analyst" : who.role === "incident_manager" ? "manager" : null;
+  if (!role) { clearSignIn("The API returned an unknown role; not signed in."); return; }
+  if (sso.role && sso.role !== role) disconnectRole(sso.role, "Signed out");
+  sso.role = role;
+  sso.refresh = tokens.refresh_token || null;
+  if (tokens.id_token) sso.idToken = tokens.id_token;
+  roleTokens[role] = tokens.access_token;
+  const name = displayName(sso.idToken || "");
+  byId("lab-"+role+"-session-status").textContent = "Signed in" + (name ? " as " + name : "") + " (" + who.role + ")";
+  ssoStatus("Signed in" + (name ? " as " + name : "") + " · role " + who.role);
+  byId("sso-sign-in").hidden = true; byId("sso-sign-out").hidden = false;
+  clearTimeout(sso.timer);
+  const life = Math.max(30, Number(tokens.expires_in) || 300);
+  sso.timer = setTimeout(renewTokens, (life - 30) * 1000);
+  await refreshWorkspaceHistory();
+}
+async function renewTokens() {
+  // A manual Disconnect of the signed-in role ends the sign-in too.
+  if (sso.role && !roleTokens[sso.role]) { clearSignIn("Signed out"); return; }
+  if (!sso.refresh) { clearSignIn("Session ended. Sign in again."); return; }
+  try {
+    await applyTokens(await tokenRequest({grant_type:"refresh_token", client_id:sso.config.client_id, refresh_token:sso.refresh}));
+  } catch (e) { clearSignIn("Session ended. Sign in again."); }
+}
+async function completeSignIn() {
+  const params = new URLSearchParams(location.search);
+  if (!params.has("code") && !params.has("error")) return;
+  history.replaceState(null, "", location.pathname + location.hash);   // the code must not stay in the address bar
+  const saved = sessionStorage.getItem(PKCE_KEY);
+  sessionStorage.removeItem(PKCE_KEY);
+  let pending = null;
+  try { pending = JSON.parse(saved || "null"); } catch (e) { pending = null; }
+  if (params.has("error")) { ssoStatus("Sign-in was cancelled or refused by Keycloak."); return; }
+  if (!pending || typeof pending.verifier !== "string" || pending.state !== params.get("state")
+      || Date.now() - Number(pending.at) > 10 * 60 * 1000) {
+    ssoStatus("Sign-in response rejected (state did not match or expired). Try again.");
+    return;
+  }
+  try {
+    await applyTokens(await tokenRequest({grant_type:"authorization_code", client_id:sso.config.client_id,
+      code:params.get("code"), redirect_uri:returnAddress(), code_verifier:pending.verifier}));
+  } catch (e) { clearSignIn(e.message || "Sign-in failed."); }
+}
+function signOut() {
+  const idToken = sso.idToken;
+  clearSignIn("Signed out");
+  if (!sso.config || !idToken) return;
+  const params = new URLSearchParams({client_id:sso.config.client_id, id_token_hint:idToken, post_logout_redirect_uri:returnAddress()});
+  location.assign(sso.config.end_session_endpoint + "?" + params.toString());
+}
+async function loadSignInOptions() {
+  try {
+    const r = await fetch("/auth/config", {cache:"no-store", credentials:"omit"});
+    if (!r.ok) return;
+    const result = await r.json();
+    if (!result.oidc) {
+      if (result.mode !== "local") { byId("sso-panel").hidden = false; ssoStatus("Keycloak sign-in is misconfigured on the server; ask the operator."); byId("sso-sign-in").hidden = true; }
+      return;
+    }
+    sso.config = result.oidc;
+    byId("sso-panel").hidden = false;
+    if (result.mode === "oidc") { byId("paste-connect").hidden = true; byId("paste-caption").hidden = true; }
+    await completeSignIn();
+  } catch (e) { /* the page still works with pasted local tokens */ }
+}
+byId("sso-sign-in").addEventListener("click", startSignIn);
+byId("sso-sign-out").addEventListener("click", signOut);
 checkHealth();
 loadTransparency();
+loadSignInOptions();
 </script>
 </body>
 </html>
