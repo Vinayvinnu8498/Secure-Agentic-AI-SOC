@@ -254,7 +254,7 @@ Current checkpoint: P4 evaluation/regression complete within tested scope; 128C 
 
 Project: Secure Agentic AI SOC Platform
 
-Current phase: P7 - Enterprise dashboard refinement. P6 closed 2026-12-14 (Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02); P5 closed 2026-12-14 with the human analyst study open. See the closing records at the end of this file.
+Current phase: P8 - Portfolio delivery. P7 closed 2026-12-16 (AI transparency and Keycloak sign-in; query assistant rejected). P6 closed 2026-12-14 (Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02); P5 closed 2026-12-14 with the human analyst study open. See the closing records at the end of this file.
 Earlier sections are retained as dated history and are not the current state.
 
 Environment: Local security engineering lab.
@@ -277,8 +277,8 @@ This is not a production SOC deployment.
 | P4 | Security evaluation and measurable results | Complete for lab scope; independent validation outstanding |
 | P5 | SOC and cloud integrations | Engineering complete 2026-12-14; human analyst study open (people unavailable) |
 | P6 | Deployment readiness | Complete 2026-12-14; Azure end-of-trial cleanup scheduled Dec 28 - Jan 2 |
-| P7 | Enterprise dashboard refinement | Current |
-| P8 | Portfolio delivery | Pending |
+| P7 | Enterprise dashboard refinement | Complete 2026-12-16 (lab scope); no Content-Security-Policy yet, carried to P8 |
+| P8 | Portfolio delivery | Current |
 
 ## Capability Status
 
@@ -659,4 +659,36 @@ one new model task with checkable output (analyst question to a validated, read-
   runs. Recorded as a negative result (`docs/P7_QUERY_ASSISTANT.md`).
 - Step 2, honest AI view and real readiness status on the dashboard: **done** (`GET /ai/transparency`, panel
   "AI in this platform"; status from `/health/ready`).
-- Next: step 3, Keycloak sign-in replacing the pasted JWT fields.
+- Step 3, Keycloak sign-in: done 2026-12-16 (see the P7 closing record below).
+
+## P7 closing record (2026-12-16)
+
+**Decision (owner):** close P7 and move to P8. P7 recorded as **complete for lab scope**.
+
+**Done and verified:**
+- Step 1, AI query assistant: **rejected** under rules fixed before any run (best 15/24, gate 20/24; 0 unsafe in 72
+  runs). Kept as a negative result: `docs/P7_QUERY_ASSISTANT.md`.
+- Step 2, honest AI view: `GET /ai/transparency` and the "AI in this platform" panel, every number computed from
+  committed result files; readiness status from `/health/ready`.
+- Step 3, Keycloak sign-in (`docs/P7_KEYCLOAK.md`):
+  - 3a API: Keycloak RS256 tokens verified with pinned algorithm, issuer, audience, client and exactly one SOC role;
+    23 attack tests; default mode stays `local`, so CI is unchanged.
+  - 3b Keycloak 26.8.2 in Docker (opt-in profile, 127.0.0.1:8180, admin login kept apart from SOC secrets, no
+    passwords committed). `scripts/keycloak_lab.py check`: 9 of 9 on the owner's laptop. The first laptop run failed
+    (admin token expired; Windows IPv6 delay); cause reproduced and fixed, both runs recorded.
+  - 3c dashboard Sign in (Authorization Code + PKCE, memory-only tokens, renewal, real sign-out): 17 of 17 in a
+    workspace browser test; owner's own browser: signed in as analyst1 with the right role, and sign-out ended the
+    Keycloak session.
+  - Sidebar link to the AI transparency panel.
+
+**Not done / limits (not promoted):**
+- No Content-Security-Policy on the dashboard: tokens in page memory are readable by any script that runs in the
+  page. Carried to P8.
+- Keycloak runs in development mode (plain http, built-in database): a lab, not production.
+- MCP gateway service tokens remain local HS256 by design; no revocation check or signing-key rotation test;
+  no enterprise identity provider (Entra) connected for analysts. Register item 11 stays Partial.
+- The dashboard still opens on empty states and reads like a template (owner feedback, 2026-12-16). Not changed in P7.
+
+**P8 plan (owner, 2026-12-16):** 1. dashboard redesign first (a design mock-up for approval before changing the page;
+demo case on open, investigation timeline, evidence view, less text), because the demo video depends on it;
+2. Content-Security-Policy; 3. Jenkins + SonarQube pipeline; 4. README and architecture diagram; 5. demo video.

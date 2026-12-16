@@ -92,3 +92,8 @@ def test_sign_in_panel_is_safe_markup_and_sidebar_links_ai_panel():
     assert 'id="sso-panel" hidden' in PAGE
     assert 'href="#ai-transparency"' in PAGE and 'id="ai-transparency"' in PAGE
     assert "innerHTML" not in SSO
+
+
+def test_paste_caption_no_longer_contradicts_the_sign_in_panel():
+    caption = PAGE.split('id="paste-caption">')[1].split("</p>")[0]
+    assert "not SSO" not in caption and "local mode" in caption

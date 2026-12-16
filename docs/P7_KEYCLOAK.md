@@ -1,6 +1,6 @@
 # P7 step 3 — Keycloak sign-in
 
-Status: **3a pushed (`05c366b`). 3b pushed (`fece2e8`), 9 of 9 on the user's laptop in Docker. 3c built and browser-tested in the build workspace; laptop sign-in pending.**
+Status: **Complete 2026-12-16.** 3a `05c366b`, 3b `fece2e8`, 3c `8813187`. Verified on the owner's laptop (Docker, Windows 11, own browser). Lab scope only; see Honest limits.
 
 ## What 3a adds
 

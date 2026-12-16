@@ -447,11 +447,18 @@ independent backup controls remain open for item 10. [Privacy acceptance](ENTERP
 
 - **Current implementation** — Separate audiences and role checks on local
   HS256 JWTs, owner-bound API and MCP routes and active case grants.
-  Microsoft application OAuth covers provider access.
+  Microsoft application OAuth covers provider access. Since P7 (2026-12-16),
+  analysts can also sign in through a local Keycloak 26.8.2 (OIDC, PKCE);
+  the API verifies RS256 tokens with pinned algorithm, issuer, audience,
+  client and exactly one SOC role. MCP service tokens stay local.
 - **Verified evidence** — Lab auth, MCP and review checks exercise invalid
   credentials and roles. Live Entra evidence used authenticated MCP and a
   case grant. That receipt covers provider OAuth, alongside local analyst
-  authentication.
+  authentication. Keycloak lab (`docs/P7_KEYCLOAK.md`): foreign issuer,
+  mismatched audience, wrong client, expired, both-roles and no-role tokens
+  denied; identity-provider outage fails closed; 9/9 sign-in checks and an
+  owner browser sign-in on the laptop. Not covered: revocation, key rotation,
+  tenant claims, MCP and export paths, an enterprise identity provider.
 - **Remaining technical gap** — Local JWT issuance is the analyst authority.
   Enterprise identity lifecycle and independent role assignments are open.
 - **Required engineering changes** — Integrate enterprise analyst federation,
@@ -982,3 +989,10 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 - Plain English to validated read-only KQL with llama3.2:3b. Three development attempts under fixed rules: 2/24,
   15/24 (14/24 under a corrected answer key), 15/24; gate 80%. **Closed - rejected.** No holdout run. 0 unsafe queries
   in 72 runs. Not wired into the product. Record: `docs/P7_QUERY_ASSISTANT.md`.
+
+### P7 closing record (2026-12-16)
+
+- P7 complete for lab scope. Item 11 (federated identity) gains local Keycloak evidence and **stays Partial**:
+  revocation, signing-key rotation, tenant claims, MCP/export coverage and an enterprise identity provider are open.
+  Item 23 (analyst dashboard) gains browser sign-in and an honest AI panel and **stays Partial**: no usability study,
+  no Content-Security-Policy yet. No item is promoted by this record.

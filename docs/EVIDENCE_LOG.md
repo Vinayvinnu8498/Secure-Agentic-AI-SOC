@@ -1048,3 +1048,38 @@ encryption, retention controls or production readiness.
   Browser check (Chromium): both panels populated, status "degraded" with the gateway running and no local model,
   no page errors.
 - Linux: 1,902 passed, 2 skipped.
+
+## 2026-12-15 — P7 step 3a: API accepts Keycloak tokens
+
+- `SOC_AUTH_MODE` = local (default) | oidc | both. Keycloak tokens: RS256 pinned twice (header check and decode list),
+  key from the published key list by `kid`, issuer, audience `soc-review-api`, expiry, `azp` = `soc-dashboard`,
+  exactly one SOC role (both roles refused), safe `sub`. MCP service tokens stay local.
+- 23 tests with locally generated keys (wrong key, algorithm confusion, unsigned, expired, wrong issuer/audience/client,
+  key server down, bad settings). Deliberate weakening: removing one algorithm layer alone is caught by the other;
+  removing both fails a test.
+- Windows: 1,897 passed, 30 skipped. Committed `05c366b`; scan CLEAN (99 commits).
+
+## 2026-12-15 — P7 step 3b: Keycloak 26.8.2 in Docker
+
+- Realm file (public PKCE client, exact return address, audience mapper, 5-minute tokens, brute-force protection,
+  four test users without passwords), compose service (opt-in profile, 127.0.0.1:8180, `.env.keycloak`), and
+  `scripts/keycloak_lab.py` (init-env, check, set-password).
+- Workspace: real Keycloak 26.8.2 from the official release (SHA-1 matched): check 9/9; a deliberately wrong
+  expectation was reported NOT CLEAN; real tokens through the API: none 401, analyst 200, manager 200, both-roles 401.
+- Laptop run 1: **failed** (`user lookup failed (HTTP 401)`, twice). Fix 1 (retry with the `kc-admin-api` scope) did
+  not help. Cause: 60-second admin token outlived by a run slowed ~2 s per request by Windows trying IPv6 first.
+  Reproduced (token 63 s old, same error). Fix 2: renew every 30 s, connect over IPv4.
+- Laptop run 2: **9 of 9 in 5.2 s**. Windows: 1,921 passed, 30 skipped. Committed `fece2e8`; scan CLEAN (100 commits).
+
+## 2026-12-16 — P7 step 3c: dashboard sign-in; P7 closing record
+
+- `GET /auth/config` (public, no secrets) and the dashboard Sign in with Keycloak (PKCE S256, state check with a
+  10-minute limit, code removed from the address bar, tokens in memory only, renewal, real sign-out); sidebar link
+  to the AI panel.
+- Workspace browser test (Chromium, Keycloak, API in `both` mode): 17 of 17, including both-roles refused, forged
+  return rejected, empty browser storage. Renewal gave a new token; a broken refresh token signed out; `oidc` mode hid
+  the paste boxes and refused a local token (401). Linux: 1,930 passed, 30 skipped.
+- Owner's browser: "Signed in as analyst1 · role security_analyst"; sign-out ended the Keycloak session. Committed
+  `8813187`; scan CLEAN (101 commits). Windows test count for 3c not shared before the push; covered by the P7
+  closing run.
+- P7 closed (see PROJECT_STATUS.md). Owner feedback: the dashboard looks generic; redesign is P8's first job.

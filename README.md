@@ -25,11 +25,13 @@ independent certification.
 
 | Item | Value |
 | --- | --- |
-| Roadmap phase | P6 (deployment readiness) nearly complete; P5 closed 2026-12-14 as engineering complete with the human analyst study open |
-| Latest verified checkpoint | `ccb3e24`, Windows 11 / Python 3.12: 1,823 passed, 30 skipped |
+| Roadmap phase | P8 (portfolio delivery) current; P7 closed 2026-12-16; P6 closed 2026-12-14; P5 closed 2026-12-14 with the human analyst study open |
+| Latest verified checkpoint | `fece2e8`, Windows 11 / Python 3.12: 1,921 passed, 30 skipped |
+| Analyst sign-in | Keycloak 26.8.2 (OIDC + PKCE) in Docker, verified on the owner's laptop; local development mode, not production - see [P7 Keycloak](docs/P7_KEYCLOAK.md) |
 | Enterprise acceptance | 25 requirements, **all still open** - see the register |
 | AI effectiveness | Model-assisted planning has **not** shown reliable superiority over deterministic reasoning (latest frozen result p = 0.50) |
 | AI analyst summary | Tested on a frozen holdout and **rejected** (2/10 shown under the final checker); reports use the deterministic template |
+| AI query assistant | Plain English to KQL, three attempts, **rejected** (best 15/24, target 20/24; 0 unsafe in 72 runs) |
 | Live sources verified | Entra directory role changes through Sentinel, plus a provider-error probe (Free Trial, Dec 2026); other sources use fixtures |
 
 Authoritative documents:
