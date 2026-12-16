@@ -41,6 +41,24 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: unless-stopped
 
+  # P7 step 3b: local sign-in server. Starts only with --profile keycloak.
+  # Published on 127.0.0.1:8180 (8080 is often taken by Jenkins). The admin
+  # login comes from .env.keycloak, never .env.docker, so the SOC containers
+  # never receive it. Test users have no passwords in the realm file.
+  keycloak:
+    profiles: ["keycloak"]
+    image: quay.io/keycloak/keycloak:26.8.2
+    command: ["start-dev", "--import-realm", "--http-port=8080",
+              "--hostname=http://localhost:8180"]
+    env_file: .env.keycloak
+    ports:
+      - "127.0.0.1:8180:8080"
+    volumes:
+      - ./keycloak/soc-realm.json:/opt/keycloak/data/import/soc-realm.json:ro
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
 volumes:
   soc-data:
   soc-logs:

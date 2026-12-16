@@ -1,0 +1,128 @@
+{
+  "realm": "soc",
+  "enabled": true,
+  "displayName": "Secure Agentic AI SOC (local lab)",
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": false,
+  "loginWithEmailAllowed": false,
+  "duplicateEmailsAllowed": false,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "permanentLockout": false,
+  "maxFailureWaitSeconds": 900,
+  "waitIncrementSeconds": 60,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "passwordPolicy": "length(12) and notUsername",
+  "defaultSignatureAlgorithm": "RS256",
+  "roles": {
+    "realm": [
+      {
+        "name": "security_analyst",
+        "description": "Investigates alerts; cannot approve actions"
+      },
+      {
+        "name": "incident_manager",
+        "description": "Approves or rejects proposed actions"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "soc-dashboard",
+      "name": "SOC dashboard",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "consentRequired": false,
+      "rootUrl": "http://127.0.0.1:8765",
+      "redirectUris": [
+        "http://127.0.0.1:8765/dashboard"
+      ],
+      "webOrigins": [
+        "http://127.0.0.1:8765"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:8765/dashboard",
+        "oauth2.device.authorization.grant.enabled": "false",
+        "oidc.ciba.grant.enabled": "false",
+        "access.token.signed.response.alg": "RS256"
+      },
+      "protocolMappers": [
+        {
+          "name": "soc-review-api audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "soc-review-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "analyst1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Analyst",
+      "lastName": "Lab",
+      "email": "analyst1@example.com",
+      "realmRoles": [
+        "security_analyst"
+      ],
+      "requiredActions": []
+    },
+    {
+      "username": "manager1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Manager",
+      "lastName": "Lab",
+      "email": "manager1@example.com",
+      "realmRoles": [
+        "incident_manager"
+      ],
+      "requiredActions": []
+    },
+    {
+      "username": "both1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Both",
+      "lastName": "Lab",
+      "email": "both1@example.com",
+      "realmRoles": [
+        "security_analyst",
+        "incident_manager"
+      ],
+      "requiredActions": []
+    },
+    {
+      "username": "norole1",
+      "enabled": true,
+      "emailVerified": true,
+      "firstName": "Norole",
+      "lastName": "Lab",
+      "email": "norole1@example.com",
+      "realmRoles": [],
+      "requiredActions": []
+    }
+  ]
+}

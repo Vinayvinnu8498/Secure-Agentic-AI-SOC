@@ -32,14 +32,20 @@ def test_build_context_excludes_secrets_private_evidence_and_state():
     assert not any(line.startswith("!") and line != "!.env.example" for line in IGNORE)
 
 
+SOC_SERVICES, KEYCLOAK_SERVICE = COMPOSE.split("\n  keycloak:\n")
+
+
 def test_compose_publishes_only_on_localhost_and_hardens_both_containers():
-    ports = re.findall(r'-\s*"([^"]+)"', COMPOSE.split("volumes:")[0])
+    ports = re.findall(r'-\s*"([^"]+)"', SOC_SERVICES.split("volumes:")[0])
     assert ports == ["127.0.0.1:8765:8765"]
-    assert 'network_mode: "service:mcp"' in COMPOSE
-    assert COMPOSE.count("read_only: true") == 2
-    assert COMPOSE.count("cap_drop: [ALL]") == 2
-    assert COMPOSE.count("no-new-privileges:true") == 2
-    assert COMPOSE.count("env_file: .env.docker") == 2
+    assert 'network_mode: "service:mcp"' in SOC_SERVICES
+    assert SOC_SERVICES.count("read_only: true") == 2
+    assert SOC_SERVICES.count("cap_drop: [ALL]") == 2
+    assert SOC_SERVICES.count("no-new-privileges:true") == 2
+    assert SOC_SERVICES.count("env_file: .env.docker") == 2
+    # Every published port in the whole file is bound to this computer only.
+    for port in re.findall(r'-\s*"(\d[^"]*:\d+)"', COMPOSE):
+        assert port.startswith("127.0.0.1:"), port
     assert '"--host", "127.0.0.1", "--port", "8766"' in COMPOSE
 
 
