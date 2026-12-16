@@ -155,6 +155,18 @@ def health_check():
     }
 
 
+@app.get("/ai/transparency")
+def ai_transparency_view(response: Response):
+    """What the AI does here and what testing showed, computed from committed result files.
+
+    Aggregate synthetic-fixture results only (no case data, identifiers or paths), so no sign-in is needed.
+    """
+    import ai_transparency
+
+    response.headers["Cache-Control"] = "no-store"
+    return ai_transparency.summary()
+
+
 @app.get("/health/ready")
 def readiness_check():
     """Readiness: names and ok/failed only (no paths, versions or error text). 503 when not ready."""

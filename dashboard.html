@@ -666,17 +666,30 @@ body {
           <section class="panel panel-pad" id="controls" aria-labelledby="controls-heading">
             <div class="section-title"><div><div class="section-overline">PLATFORM HEALTH</div><h2 id="controls-heading">System &amp; controls</h2></div><span class="pill teal">Fail closed</span></div>
             <div class="system-list">
-              <div class="system-item"><div><strong>FastAPI backend</strong><p>Health checked directly via <span class="mono">/health</span></p></div><span class="pill" id="health-label">Checking</span></div>
+              <div class="system-item"><div><strong>FastAPI backend</strong><p>Readiness checked via <span class="mono">/health/ready</span></p></div><span class="pill" id="health-label">Checking</span></div>
+              <div class="system-item"><div><strong>Storage, audit log &amp; signing secret</strong><p>Required checks; any failure means not ready</p></div><span class="pill" id="core-label">Checking</span></div>
+              <div class="system-item"><div><strong>MCP evidence gateway</strong><p>Needed by agent investigations</p></div><span class="pill" id="gateway-label">Checking</span></div>
               <div class="system-item"><div><strong>MCP preflight</strong><p>Optional authenticated alert metadata lookup</p></div><span class="pill" id="mcp-label">Not requested</span></div>
               <div class="system-item"><div><strong>Validated evidence</strong><p>Required for authorized AI investigation routes</p></div><span class="pill blue">Enforced in graph</span></div>
               <div class="system-item"><div><strong>Human review</strong><p>Protected preview and explicit approve/reject</p></div><span class="pill blue">Required</span></div>
-              <div class="system-item"><div><strong>Ollama availability</strong><p>No independent model health API exposed here</p></div><span class="pill">Not checked</span></div>
+              <div class="system-item"><div><strong>Local AI model (Ollama)</strong><p>Optional: the default investigation makes no model call</p></div><span class="pill" id="ollama-label">Checking</span></div>
             </div>
             <hr class="h-divider"><div class="info-note">Audit events are written by the backend. This page only displays the current interaction; it does not claim to show the full audit log.</div>
             <div style="margin-top:14px"><a href="/docs">Open API documentation ↗</a></div>
           </section>
         </div>
       </div>
+      <section class="panel panel-pad" id="ai-transparency" aria-labelledby="ai-heading">
+        <div class="section-title"><div><div class="section-overline">AI IN THIS PLATFORM</div><h2 id="ai-heading">What the AI does, and what testing showed</h2></div><span class="pill blue">Measured, not assumed</span></div>
+        <p class="section-caption">Every number below is read from a saved test result when this page loads. Rejected features are listed on purpose.</p>
+        <h3>Where AI is used</h3>
+        <div class="system-list" id="ai-in-use"></div>
+        <h3>Tested and not adopted</h3>
+        <div class="system-list" id="ai-evaluations"></div>
+        <h3>Attack tests on the AI boundaries</h3>
+        <div class="system-list" id="ai-redteam"></div>
+        <div class="info-note" id="ai-scope">Loading AI test results…</div>
+      </section>
       <section class="panel panel-pad rem-panel" id="remediation" aria-labelledby="rem-heading">
         <div class="section-title"><div><div class="section-overline">CONTROLLED RESPONSE</div><h2 id="rem-heading">Lab remediation workbench</h2></div><span class="pill amber" id="rem-status-pill">Not loaded</span></div>
         <p class="section-caption">SOC-001 synthetic case only. All changes affect a local SQLite simulated account. Investigation approval, independent manager approval, and execution are separate operations.</p>
@@ -812,17 +825,75 @@ async function checkHealth() {
   byId("api-status").textContent = "Checking backend…";
   byId("health-dot").className = "status-dot";
   try {
-    const r = await fetch("/health", { cache:"no-store", credentials:"omit" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const health = await r.json();
-    if (health.status !== "healthy") throw new Error("Unhealthy");
-    byId("api-status").textContent = "Backend connected";
-    byId("health-dot").className = "status-dot ok";
-    setPill("health-label", "Healthy", "teal");
+    // 200 = ready or degraded, 503 = not ready; both carry the same check list.
+    const r = await fetch("/health/ready", { cache:"no-store", credentials:"omit" });
+    if (r.status !== 200 && r.status !== 503) throw new Error("HTTP " + r.status);
+    const ready = await r.json();
+    const checks = ready.checks || {};
+    const ok = name => checks[name] === "ok";
+    const core = ["state_store", "audit_log", "signing_secret", "disk_space"].every(ok);
+    setPill("core-label", core ? "OK" : "Failed", core ? "teal" : "red");
+    setPill("gateway-label", ok("mcp_gateway") ? "Running" : "Not running", ok("mcp_gateway") ? "teal" : "amber");
+    setPill("ollama-label", ok("local_model") ? "Running" : "Not running", ok("local_model") ? "teal" : "amber");
+    if (ready.status === "ready") {
+      byId("api-status").textContent = "Backend ready";
+      byId("health-dot").className = "status-dot ok";
+      setPill("health-label", "Ready", "teal");
+    } else if (ready.status === "degraded") {
+      byId("api-status").textContent = "Backend ready (degraded)";
+      byId("health-dot").className = "status-dot ok";
+      setPill("health-label", "Degraded", "amber");
+    } else {
+      throw new Error("Not ready");
+    }
   } catch (_) {
-    byId("api-status").textContent = "Backend unavailable";
+    byId("api-status").textContent = "Backend not ready";
     byId("health-dot").className = "status-dot bad";
-    setPill("health-label", "Unavailable", "red");
+    setPill("health-label", "Not ready", "red");
+  }
+}
+function textEl(tag, text, cls) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  el.textContent = text;
+  return el;
+}
+function pillEl(text, tone) { return textEl("span", text, "pill" + (tone ? " " + tone : "")); }
+async function loadTransparency() {
+  const note = byId("ai-scope");
+  try {
+    const r = await fetch("/ai/transparency", { cache:"no-store", credentials:"omit" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const data = await r.json();
+    const use = byId("ai-in-use"); use.replaceChildren();
+    for (const item of data.ai_in_use || []) {
+      const row = textEl("div", "", "system-item");
+      const body = document.createElement("div");
+      body.append(textEl("strong", item.feature), textEl("p", item.role), textEl("p", "Guardrails: " + (item.guardrails || []).join("; ")));
+      row.append(body, pillEl(item.model, item.model.startsWith("none") ? "blue" : "teal"));
+      use.append(row);
+    }
+    const evals = byId("ai-evaluations"); evals.replaceChildren();
+    for (const item of data.evaluations || []) {
+      const row = textEl("div", "", "system-item");
+      const body = document.createElement("div");
+      body.append(textEl("strong", item.name), textEl("p", item.result || "Result file unavailable"), textEl("p", item.decision || ""));
+      const tone = item.status === "unavailable" ? "" : "amber";
+      row.append(body, pillEl(item.status === "rejected" ? "Rejected" : item.status === "not_promoted" ? "Not promoted" : item.status === "unavailable" ? "Unavailable" : "Promoted", tone));
+      evals.append(row);
+    }
+    const team = byId("ai-redteam"); team.replaceChildren();
+    for (const item of data.red_team || []) {
+      const row = textEl("div", "", "system-item");
+      const body = document.createElement("div");
+      body.append(textEl("strong", item.suite), textEl("p", item.status === "unavailable" ? "Result file unavailable" : "Promptfoo " + item.promptfoo + " · PyRIT " + item.pyrit));
+      if (item.note) body.append(textEl("p", item.note));
+      row.append(body, pillEl(item.all_passed ? "All passed" : item.status === "unavailable" ? "Unavailable" : "1 or more failed", item.all_passed ? "teal" : "amber"));
+      team.append(row);
+    }
+    note.textContent = data.scope || "";
+  } catch (_) {
+    note.textContent = "AI test results could not be loaded.";
   }
 }
 function selectCase(caseId) {
@@ -1472,6 +1543,7 @@ byId("lab-history-refresh").addEventListener("click",refreshWorkspaceHistory);
 byId("lab-open-investigation").addEventListener("click",openSavedInvestigation);
 byId("lab-open-proposal").addEventListener("click",openSavedProposal);
 checkHealth();
+loadTransparency();
 </script>
 </body>
 </html>

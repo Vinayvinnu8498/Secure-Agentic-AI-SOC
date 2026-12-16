@@ -657,5 +657,6 @@ one new model task with checkable output (analyst question to a validated, read-
 
 - Step 1, AI query assistant: **rejected** after three development attempts (best 15/24, gate 20/24); 0 unsafe in 72
   runs. Recorded as a negative result (`docs/P7_QUERY_ASSISTANT.md`).
-- Next: step 2, an honest dashboard view of what the AI does, what was tested and what was rejected; then step 3,
-  Keycloak sign-in.
+- Step 2, honest AI view and real readiness status on the dashboard: **done** (`GET /ai/transparency`, panel
+  "AI in this platform"; status from `/health/ready`).
+- Next: step 3, Keycloak sign-in replacing the pasted JWT fields.

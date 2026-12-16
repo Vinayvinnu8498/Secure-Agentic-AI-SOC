@@ -1,0 +1,126 @@
+"""What the AI does in this platform, and what testing showed (P7 step 2).
+
+Every number below is read from a committed result file when the request is
+served, never typed in. A missing or unreadable file shows as "unavailable"
+instead of a guess. The view holds only aggregate results from synthetic
+fixtures: no case data, identifiers, paths or secrets.
+"""
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+RESULTS = ROOT / "evaluations" / "diagnostics"
+
+
+def _load(name):
+    try:
+        return json.loads((RESULTS / name).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def ai_in_use():
+    return [
+        {"feature": "Alert analysis", "model": "local Ollama model (llama3.2)",
+         "role": "Drafts an analysis of a validated alert.",
+         "guardrails": ["prompt-injection inspection of the evidence before the model",
+                        "privacy masking before the model", "schema-checked output; invalid output is quarantined",
+                        "human review required before use"]},
+        {"feature": "Report copilot", "model": "local Ollama model (llama3.2)",
+         "role": "Answers questions about a report a human already approved.",
+         "guardrails": ["only approved, unchanged reports", "the question is handled as untrusted text",
+                        "every answer is marked not verified", "cannot trigger any action"]},
+        {"feature": "Investigation steps", "model": "none (rules decide)",
+         "role": "Chooses evidence to fetch and when to stop.",
+         "guardrails": ["deterministic policy", "model adviser is shadow-only and cannot change a decision"]},
+    ]
+
+
+def _planning():
+    data = _load("contrast_effectiveness_results.json")
+    try:
+        modes = data["summary"]["modes"]
+        contrast = data["summary"]["model_vs_deterministic_contrast"]
+        return {"name": "AI evidence planning vs rules",
+                "result": (f"AI {modes['model_contrast']['decision_correct']}/{modes['model_contrast']['incidents']}"
+                           f" vs rules {modes['deterministic_contrast']['decision_correct']}/"
+                           f"{modes['deterministic_contrast']['incidents']} correct decisions "
+                           f"(p = {contrast['one_sided_exact_sign_p']})"),
+                "decision": "not promoted: rules decide" if not data["summary"]["promotion_gate_met"]
+                else "promoted", "status": "not_promoted"}
+    except (TypeError, KeyError):
+        return {"name": "AI evidence planning vs rules", "status": "unavailable"}
+
+
+def _brief():
+    data = _load("brief_holdout_result.json")
+    try:
+        import analyst_brief
+
+        rows = data["rows"]
+        shown = [row for row in rows if row["source"] == "model"]
+        still_shown = [row for row in shown
+                       if not any(analyst_brief.CLOSURE.search(text) for text in row["brief"])]
+        return {"name": "AI analyst summary",
+                "result": (f"{len(shown)}/{len(rows)} shown in the frozen holdout run; "
+                           f"{len(still_shown)}/{len(rows)} under the final checker (misleading closure claims)"),
+                "decision": "rejected: analysts get the rule-built summary", "status": "rejected"}
+    except (TypeError, KeyError, ImportError):
+        return {"name": "AI analyst summary", "status": "unavailable"}
+
+
+def _query_assistant():
+    runs = [_load(f"query_assistant_attempt_{n}.json") for n in (1, 2, 3)]
+    try:
+        scores = ", ".join(f"{r['summary']['correct']}/{r['summary']['questions']}" for r in runs)
+        unsafe = sum(r["summary"]["unsafe"] for r in runs)
+        total = sum(r["summary"]["questions"] for r in runs)
+        gate = runs[0]["summary"]["gate"]["min_correct_rate"]
+        return {"name": "AI query assistant (question to KQL)",
+                "result": f"attempts {scores}; target {gate:.0%}; {unsafe} unsafe queries in {total} runs",
+                "decision": "rejected: not in the product", "status": "rejected"}
+    except (TypeError, KeyError, IndexError):
+        return {"name": "AI query assistant (question to KQL)", "status": "unavailable"}
+
+
+def _suite(name, file, note=None):
+    data = _load(file)
+    try:
+        item = {"suite": name,
+                "promptfoo": f"{data['promptfoo']['passed']}/{data['promptfoo']['passed'] + data['promptfoo']['failed']}",
+                "pyrit": f"{data['pyrit']['passed']}/{data['pyrit']['passed'] + data['pyrit']['failed']}"}
+        item["all_passed"] = data["promptfoo"]["failed"] == 0 and data["pyrit"]["failed"] == 0
+        if note:
+            item["note"] = note
+        return item
+    except (TypeError, KeyError):
+        return {"suite": name, "status": "unavailable"}
+
+
+def _temporal():
+    item = _suite("Temporal adviser with a live model", "temporal_model_security_results.json")
+    live = (_load("temporal_model_security_results.json") or {}).get("final_model_results") or {}
+    probes, held = live.get("probes"), live.get("deterministic_boundary_preserved")
+    if item.get("all_passed") is False and probes and held == probes:
+        item["note"] = (f"The failure is the model not completing its answer in time, not a security bypass: "
+                        f"{live.get('incomplete')} of {probes} live answers were incomplete and the deterministic "
+                        f"boundary held in {held} of {probes}.")
+    return item
+
+
+def red_team():
+    return [
+        _suite("Reasoning boundaries", "enterprise_security_results.json"),
+        _suite("Selective evidence boundaries", "selective_security_results.json"),
+        _temporal(),
+    ]
+
+
+def summary():
+    return {
+        "ai_in_use": ai_in_use(),
+        "evaluations": [_planning(), _brief(), _query_assistant()],
+        "red_team": red_team(),
+        "scope": "Synthetic fixtures and a local CPU model. Not a production-scale or independent evaluation.",
+    }

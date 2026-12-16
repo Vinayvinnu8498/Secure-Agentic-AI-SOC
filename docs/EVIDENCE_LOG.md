@@ -1032,3 +1032,19 @@ encryption, retention controls or production readiness.
   item, "failed" conditions mis-expressed, a named process dropped. Judged a model capacity limit.
 - Safety layer across all three attempts: **0 unsafe queries in 72 model runs**.
 - Not wired into the API or dashboard. Code, tests and result files kept as a recorded negative result.
+
+## 2026-12-15 — P7 step 2: honest AI view and real status on the dashboard
+
+- `ai_transparency.py` and `GET /ai/transparency`: where AI is used and with which guardrails; what was tested and
+  not adopted; attack-test results. Every number is computed from committed result files when served (planning
+  15/20 vs 14/20, p = 0.5; analyst summary 6/10 shown, 2/10 under the final checker; query assistant 2/24, 15/24,
+  15/24 with 0 unsafe in 72 runs; Promptfoo/PyRIT 9/9, 10/10 and 6/6, and the temporal set 6/7 with its failure
+  explained). A missing file shows "unavailable". No sign-in: aggregate fixture results only (tested for leaks).
+- Guardrail claims were checked against the code before display. One draft claim was wrong and was corrected:
+  the copilot question is **not** run through the prompt-injection gate; it is handled as untrusted text, answers
+  are marked not verified, and it cannot trigger actions. The alert analysis is the feature with the injection gate.
+- Dashboard: status now comes from `/health/ready` (backend, required checks, MCP gateway, local model) instead of
+  `/health` and a "Not checked" placeholder. New "AI in this platform" panel renders text only (no innerHTML).
+  Browser check (Chromium): both panels populated, status "degraded" with the gateway running and no local model,
+  no page errors.
+- Linux: 1,902 passed, 2 skipped.
