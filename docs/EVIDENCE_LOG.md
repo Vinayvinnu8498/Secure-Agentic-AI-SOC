@@ -1023,3 +1023,12 @@ encryption, retention controls or production readiness.
 - Attempt 3 (query-1.2, last development attempt): field descriptions, rule 8, six examples (none a development
   question). Disclosed as tuned to the development set; only the frozen holdout counts.
 - Linux: 1,897 passed, 2 skipped.
+
+## 2026-12-15 — Query assistant attempt 3 failed: assistant REJECTED (kept)
+
+- Attempt 3 (llama3.2:3b, query-1.2, last development attempt): 15/24 (63%), 22 answered, 2 refused, 0 unsafe,
+  median 7.8 s. Gate failed. Under the rules fixed before attempt 1, the assistant is rejected; no holdout run.
+- Versus attempt 2 (corrected key): 3 fixed, 2 regressed, 7 wrong in both. Persistent: "which/who" not counted per
+  item, "failed" conditions mis-expressed, a named process dropped. Judged a model capacity limit.
+- Safety layer across all three attempts: **0 unsafe queries in 72 model runs**.
+- Not wired into the API or dashboard. Code, tests and result files kept as a recorded negative result.

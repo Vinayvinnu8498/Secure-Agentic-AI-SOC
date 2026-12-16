@@ -652,3 +652,10 @@ pipeline not built (candidate for P8, owner already has both installed locally).
 guardrails, report Q&A, blocked attacks, red-team results, what was tested and rejected); then B, if time allows,
 one new model task with checkable output (analyst question to a validated, read-only KQL query) with a fair test.
 
+
+## P7 progress (2026-12-15)
+
+- Step 1, AI query assistant: **rejected** after three development attempts (best 15/24, gate 20/24); 0 unsafe in 72
+  runs. Recorded as a negative result (`docs/P7_QUERY_ASSISTANT.md`).
+- Next: step 2, an honest dashboard view of what the AI does, what was tested and what was rejected; then step 3,
+  Keycloak sign-in.

@@ -976,3 +976,9 @@ operator. **Blocked** means it waits on outside people, licences or approvals.
 - P6 complete; Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02. CI verified on a private GitHub
   repository (run #1 green). No item's status is promoted by this record: items 17 (hardened deployment and DevSecOps)
   and 18 (secrets management) gain local evidence only (Docker hardening, CI scan, local secret store) and stay open.
+
+### AI query assistant (P7, 2026-12-15)
+
+- Plain English to validated read-only KQL with llama3.2:3b. Three development attempts under fixed rules: 2/24,
+  15/24 (14/24 under a corrected answer key), 15/24; gate 80%. **Closed - rejected.** No holdout run. 0 unsafe queries
+  in 72 runs. Not wired into the product. Record: `docs/P7_QUERY_ASSISTANT.md`.

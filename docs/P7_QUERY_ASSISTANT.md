@@ -1,6 +1,6 @@
 # P7 option B: AI query assistant (plain English to validated KQL)
 
-**Status: attempts 1 and 2 failed; attempt 3 (the last) prepared, not yet run.** Not shown in the dashboard until it
+**Status: REJECTED (2026-12-15).** All three development attempts failed the 80% gate; under the fixed rules no holdout run is made and the assistant is not added to the dashboard. The safety layer produced **0 unsafe queries in 72 model runs**. Not shown in the dashboard until it
 passes its gate.
 
 ## What the AI does, and what it is not allowed to do
@@ -45,6 +45,7 @@ The result file `evaluations/diagnostics/query_assistant_attempt_1.json` is comm
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 (2026-12-15) | query-1.0 | **2/24 (8%)** | 11 | 13 | 0 | 17.9 s | failed |
 | 2 (2026-12-15) | query-1.1 | **15/24 (63%)**; **14/24 (58%)** under the corrected key | 24 | 0 | 0 | 6.0 s | failed |
+| 3 (2026-12-15) | query-1.2 | **15/24 (63%)** | 22 | 2 | 0 | 7.8 s | failed: **rejected** |
 
 Attempt 1 findings (from the 11 answered queries): the model added filters nobody asked for (contradictory
 `ResultType == 1` and `== 2`, the same `certutil.exe` filter four times, unrequested "success" filters), mixed up
@@ -71,3 +72,19 @@ Attempt 3 changes (query-1.2, prompt only): field descriptions say when to use e
 else, and two more examples (6 in total; none is a development question, tested). **Disclosure:** several field
 descriptions quote phrasings from the attempt-2 failures ("PowerShell processes", "how many times was X run",
 "changes made to X"), so attempt 3 is tuned to the development set; only the frozen holdout run counts as the result.
+
+## Rejection record (2026-12-15)
+
+Attempt 3 versus attempt 2 (corrected key): fixed qd-07, qd-17, qd-23 (the field descriptions worked); regressed
+qd-13 (a sign-in field used in the network table, refused) and qd-20 (dropped the operation filter); wrong in both:
+qd-01, qd-04, qd-05, qd-08, qd-12, qd-18, qd-21. Persistent errors across all attempts: "which/who" never became a
+count per item despite an explicit rule; "failed" sign-ins and "failed" changes were not expressed correctly; a named
+process (certutil.exe) was dropped. Fixing some errors created others: the model (llama3.2:3b on CPU) is at its
+capacity for this task, so further prompt changes would only fit the development questions.
+
+**Decision:** rejected, as fixed before attempt 1. Not wired into the API or dashboard. The code, tests and all
+three result files stay in the repository as a recorded negative result. A future attempt would need a different
+model and a new pre-registered plan with new questions; it would not reuse these attempts.
+
+**What this does show:** a local model can be put behind a schema, a validator, an independent output check and
+identifier masking so that its mistakes are refused or visible, never unsafe (0 unsafe in 72 runs).
