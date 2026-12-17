@@ -92,10 +92,23 @@ Chromium (Playwright) + Keycloak 26.8.2 + the API in `both` mode: **17 of 17 pas
 
 Extra runs: renewal gave a new token and kept the session; a broken refresh token signed out cleanly. In `oidc` mode the paste boxes were hidden and a local HS256 token got 401.
 
+## Laptop run 3 (2026-12-16): sign-in in the owner's own browser
+
+- API started on Windows in `both` mode; dashboard opened at `http://127.0.0.1:8765/dashboard`.
+- Sign in with Keycloak as `analyst1` (password chosen with `set-password`, typed hidden, never shared):
+  status line **"Signed in as analyst1 · role security_analyst"**.
+- Sign out: back on the dashboard; the next Sign in showed Keycloak's empty login form, so the Keycloak session had
+  really ended.
+- 3c committed as `8813187`; pre-push scan CLEAN (101 commits).
+- The Windows test count for 3c was not shared before its push. The P7 closing run covers the same code: **1,931
+  passed, 30 skipped** on Windows (commit `2c1777a`).
+- Seen and fixed in the closing record: the old caption under the sign-in panel still said "not SSO". Reworded.
+- Correction (2026-12-16): this section was meant to be in commit `2c1777a` but was left out by an editing error;
+  that commit's status line already said complete while a limits line still listed the own-browser sign-in as not yet done.
+
 ## Honest limits
 
 - `start-dev` is Keycloak's development mode (plain http, built-in database). Fine for a local lab, **not production**.
-- The 3c browser test ran in the build workspace (Chromium). Sign-in in the user's own browser on the laptop is still to be done.
 - Tokens in page memory can be read by any script running in the page. The page builds content with `textContent`, not `innerHTML`, but there is no Content-Security-Policy yet. That is a real gap, kept open for P8.
 - Refresh tokens are held in memory for renewal; refreshing the page ends the session by design.
 - A bad `SOC_AUTH_MODE` value shows up as a server error on the first request, not at startup.
