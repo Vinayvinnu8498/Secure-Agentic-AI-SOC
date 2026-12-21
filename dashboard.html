@@ -4,575 +4,247 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="#07111b">
-<title>Investigation Center | Secure Agentic AI SOC</title>
+<meta name="theme-color" content="#0F1115">
+<title>Analyst console | Secure Agentic AI SOC</title>
 <style>
-:root {
-  --bg: #09111c; --sidebar: #0c1522; --surface: #111e2d; --surface-raised: #152538;
-  --surface-soft: #0e1a2a; --border: #27384d; --border-strong: #344b65;
-  --text: #e8f1fb; --muted: #9eb1c7; --soft: #6f89a3;
-  --teal: #54dfbe; --teal-dim: #123b3a; --amber: #ffc16b; --amber-dim: #3b2e20;
-  --red: #ff8e9a; --red-dim: #3b202d; --blue: #8db9ff; --blue-dim: #1c3150;
-  --radius: 14px; --shadow: 0 20px 60px rgba(0,0,0,.15);
+/* P8 1a: analyst console look. No web fonts are fetched: IBM Plex is used when installed, else system fonts. */
+:root{
+  --bg:#0F1115;--bar:#12151B;--panel:#171A21;--panel-2:#1B1F28;--inset:#141720;--line:#262B35;--line-2:#343B48;
+  --text:#E6E8EC;--soft:#B4BCC8;--muted:#9AA3B2;
+  --amber:#F5A524;--amber-soft:#F5C46B;--amber-bg:#3A2A0C;
+  --ai:#5B9DFF;--ai-soft:#A9C8FF;--ai-bg:#1E2C47;--id:#8FB8FF;
+  --ok:#3FB68B;--ok-soft:#7FD8AE;--ok-bg:#12301F;
+  --bad:#FF8A94;--bad-bg:#4A1C22;--bad-line:#6B2B33;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
 }
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.52 'Segoe UI', Inter, system-ui, -apple-system, Arial, sans-serif; }
-button, input, select { font: inherit; }
-button { cursor: pointer; }
-button:disabled { cursor: not-allowed; opacity: .52; }
-button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
-a { color: var(--blue); text-decoration: none; }
-a:hover { text-decoration: underline; }
-[hidden] { display: none !important; }
-.app-shell { display: grid; grid-template-columns: 238px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { position: sticky; top: 0; height: 100vh; padding: 25px 14px 18px; background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; gap: 31px; }
-.brand { display: flex; align-items: center; gap: 11px; padding: 0 12px; font-weight: 750; letter-spacing: -.35px; font-size: 16px; line-height: 1.3; }
-.brand-mark { display: grid; place-items: center; flex: none; width: 37px; height: 37px; color: #051c1b; background: var(--teal); border-radius: 11px; font-size: 22px; box-shadow: 0 5px 25px rgba(84,223,190,.18); }
-.brand small { display: block; color: var(--soft); font-size: 10px; letter-spacing: 1.6px; font-weight: 650; margin-top: 2px; }
-.nav-label { color: var(--soft); font-size: 10px; text-transform: uppercase; font-weight: 750; letter-spacing: 1.8px; padding: 0 12px 9px; }
-.nav { display: grid; gap: 5px; }
-.nav a { display: flex; align-items: center; gap: 11px; padding: 11px 13px; border-radius: 9px; color: var(--muted); font-size: 13px; font-weight: 650; }
-.nav a:hover, .nav a.active { text-decoration: none; color: var(--text); background: #1b3041; }
-.nav a.active { box-shadow: inset 3px 0 var(--teal); }
-.nav-symbol { width: 19px; text-align: center; color: var(--teal); font-size: 16px; }
-.sidebar-bottom { margin-top: auto; border-top: 1px solid var(--border); padding: 17px 12px 4px; }
-.env-tag { display: inline-flex; align-items: center; gap: 8px; padding: 7px 10px; background: #182b39; border: 1px solid #315163; border-radius: 7px; color: #c5e7e6; font-size: 11px; font-weight: 750; letter-spacing: .5px; }
-.env-tag::before { content: ''; width: 6px; height: 6px; background: var(--teal); border-radius: 50%; }
-.sidebar-bottom p { color: var(--soft); font-size: 11px; margin: 12px 0 0; }
-.workspace { min-width: 0; }
-.topbar { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 19px clamp(20px,3.2vw,48px); border-bottom: 1px solid var(--border); background: rgba(12,21,34,.73); }
-.breadcrumb { color: var(--muted); font-size: 13px; }
-.breadcrumb b { color: var(--text); font-weight: 650; }
-.topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.topbar-status { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
-.status-dot { width: 8px; height: 8px; background: #687f96; border-radius: 50%; }
-.status-dot.ok { background: var(--teal); box-shadow: 0 0 0 4px rgba(84,223,190,.09); }
-.status-dot.bad { background: var(--red); }
-.page { max-width: 1530px; margin: 0 auto; padding: 32px clamp(20px,3.2vw,48px) 65px; }
-.eyebrow { color: var(--teal); font-size: 10px; font-weight: 800; letter-spacing: 1.9px; text-transform: uppercase; }
-.page-title { margin: 6px 0 5px; font-size: clamp(27px,2.3vw,35px); letter-spacing: -.85px; line-height: 1.24; }
-.page-subtitle { color: var(--muted); margin: 0; font-size: 13px; max-width: 700px; }
-.title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; flex-wrap: wrap; margin-bottom: 27px; }
-.title-actions { display: flex; gap: 10px; align-items: center; }
-.button { border-radius: 9px; border: 1px solid var(--border-strong); padding: 10px 14px; background: var(--surface-raised); color: var(--text); font-weight: 700; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, border-color .15s; }
-.button:hover:not(:disabled) { background: #20364c; border-color: #4d6a82; }
-.button.primary { border-color: #58ddc0; background: var(--teal); color: #052222; }
-.button.primary:hover:not(:disabled) { background: #79edcf; }
-.button.danger { border-color: #8b4754; background: #402733; color: #ffd9de; }
-.button.danger:hover:not(:disabled) { background: #60323e; }
-.button.small { padding: 7px 11px; font-size: 11px; }
-.button svg { width: 14px; height: 14px; flex: none; }
-.metrics { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 13px; margin-bottom: 23px; }
-.metric { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 20px 16px; min-height: 108px; }
-.metric-label { display: block; color: var(--muted); font-size: 11px; font-weight: 680; }
-.metric-value { display: block; font-size: 25px; font-weight: 770; letter-spacing: -.6px; margin-top: 7px; line-height: 1.15; overflow-wrap: anywhere; }
-.metric-note { color: var(--soft); font-size: 10px; margin-top: 8px; }
-.metric.teal .metric-value { color: var(--teal); }
-.metric.amber .metric-value { color: var(--amber); }
-.panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
-.panel-pad { padding: 22px; }
-.section-title { display: flex; align-items: center; justify-content: space-between; gap: 15px; flex-wrap: wrap; margin-bottom: 17px; }
-.section-title h2 { font-size: 16px; margin: 0; letter-spacing: -.15px; }
-.section-title small { color: var(--muted); }
-.section-caption { color: var(--muted); margin: -7px 0 18px; font-size: 12px; }
-.pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #3a5367; color: #bed2e4; background: #1a2b3d; padding: 4px 9px; border-radius: 100px; font-size: 10px; font-weight: 740; white-space: nowrap; }
-.pill.amber { background: var(--amber-dim); border-color: #6e5437; color: #ffd392; }
-.pill.teal { background: var(--teal-dim); border-color: #327469; color: #8af0d4; }
-.pill.red { background: var(--red-dim); border-color: #744354; color: #ffb7c2; }
-.pill.blue { background: var(--blue-dim); border-color: #3f628e; color: #bdd5ff; }
-.content-grid { display: grid; grid-template-columns: minmax(0,1.45fr) minmax(335px,.85fr); gap: 18px; align-items: start; }
-.column { min-width: 0; display: grid; gap: 18px; }
-.case-list { border: 1px solid #35506b; border-left: 3px solid var(--teal); background: #142739; border-radius: 9px; padding: 16px 18px; }
-.case-top { display: flex; justify-content: space-between; align-items: center; gap: 14px; }
-.case-id { color: var(--teal); font-size: 11px; font-weight: 780; letter-spacing: .5px; }
-.case-heading { font-size: 17px; font-weight: 750; margin: 6px 0; letter-spacing: -.2px; }
-.case-desc { color: var(--muted); font-size: 12px; margin: 0; }
-.case-meta { display: flex; flex-wrap: wrap; gap: 9px 18px; margin-top: 14px; color: #acc0d8; font-size: 11px; }
-.h-divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
-.field-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
-.field-label { color: var(--muted); font-size: 11px; margin-bottom: 5px; }
-.field-value { font-size: 13px; font-weight: 680; overflow-wrap: anywhere; }
-.mono { font-family: ui-monospace, SFMono-Regular, Consolas, 'Liberation Mono', monospace; font-size: 11px; }
-.pipeline { display: grid; gap: 0; }
-.pipeline-step { display: flex; gap: 13px; min-height: 64px; position: relative; }
-.pipeline-step:not(:last-child)::before { content: ''; position: absolute; top: 28px; left: 13px; width: 1px; height: calc(100% - 28px); background: #375169; }
-.step-num { flex: none; display: grid; place-items: center; width: 27px; height: 27px; border: 1px solid #3b5872; border-radius: 50%; background: #1c3248; color: #b6cce2; font-size: 11px; font-weight: 750; }
-.pipeline-step[data-state="done"] .step-num { border-color: #3c887c; background: #173e3b; color: var(--teal); }
-.pipeline-step[data-state="current"] .step-num { border-color: #9c7847; background: #463720; color: var(--amber); }
-.step-body { padding: 1px 0 16px; }
-.step-body strong { font-size: 12px; }
-.step-body p { margin: 3px 0 0; color: var(--muted); font-size: 11px; }
-.form-label { display: block; font-size: 11px; font-weight: 700; color: #c7d8eb; margin: 0 0 7px; }
-.input, .select { display: block; width: 100%; min-width: 0; background: #0a1726; border: 1px solid #36516a; border-radius: 9px; color: var(--text); padding: 11px 12px; font-size: 12px; }
-.input::placeholder { color: #748da6; }
-.form-help { color: var(--soft); font-size: 11px; line-height: 1.55; margin: 7px 0 0; }
-.toggle-row { display: flex; align-items: flex-start; gap: 11px; padding: 13px; background: #122337; border: 1px solid var(--border); border-radius: 9px; margin: 14px 0 18px; }
-.toggle-row input { accent-color: var(--teal); width: 16px; height: 16px; margin: 2px 0 0; }
-.toggle-row strong { display: block; font-size: 12px; }
-.toggle-row small { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
-.action-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.status-text { color: var(--muted); font-size: 12px; margin: 12px 0 0; min-height: 18px; overflow-wrap: anywhere; }
-.status-text.ok { color: var(--teal); } .status-text.warn { color: var(--amber); } .status-text.bad { color: var(--red); }
-#review-message { white-space: pre-line; }
-.result-details { margin-top: 18px; padding: 16px; border-radius: 10px; background: #0b192a; border: 1px solid #29415b; }
-.result-details h3 { margin: 0 0 11px; font-size: 13px; }
-.result-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px; }
-.value-with-action { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-.disclosure { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
-.disclosure summary { color: var(--muted); cursor: pointer; font-size: 11px; }
-pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #bed4e5; font-size: 11px; line-height: 1.65; }
-.review-lock { display: flex; gap: 11px; background: #1b2d3f; border: 1px solid #3b5269; border-radius: 10px; padding: 13px; margin: 2px 0 17px; }
-.review-lock strong { font-size: 12px; } .review-lock p { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
-.review-content { display: grid; gap: 15px; margin-top: 17px; }
-.report-section { background: #0c1a2a; border: 1px solid var(--border); border-radius: 9px; padding: 14px; }
-.report-section h3 { font-size: 12px; margin: 0 0 10px; }
-.report-section .report-entry { padding: 9px 0; border-top: 1px solid rgba(95,123,149,.18); }
-.report-section .report-entry:first-of-type { border-top: none; padding-top: 0; }
-.report-entry p { margin: 0 0 4px; font-size: 12px; line-height: 1.5; }
-.report-entry small { color: var(--teal); font-size: 10px; }
-.report-section ul { margin: 0; padding-left: 18px; color: #c5d5e5; font-size: 12px; }
-.report-section li + li { margin-top: 7px; }
-.warning-note { background: #302a20; border: 1px solid #65513b; border-radius: 9px; padding: 11px 13px; color: #f4d8aa; font-size: 11px; margin: 13px 0; }
-.info-note { border-left: 2px solid var(--teal); background: #0e2832; color: #aecbd0; padding: 12px 14px; font-size: 11px; line-height: 1.55; border-radius: 5px; }
-.review-buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 15px; }
-.chat-log { display: flex; flex-direction: column; gap: 10px; min-height: 180px; max-height: 290px; overflow: auto; background: #0c1a2a; border: 1px solid var(--border); padding: 12px; border-radius: 9px; }
-.chat-message { padding: 10px 12px; border-radius: 10px; max-width: 95%; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.55; }
-.chat-message.assistant { align-self: flex-start; background: #1d3045; } .chat-message.user { align-self: flex-end; background: #154d4b; }
-.chat-form { display: flex; gap: 8px; margin-top: 11px; }
-.chat-form .input { flex: 1; }
-.suggestions { display: flex; gap: 7px; flex-wrap: wrap; margin-top: 12px; }
-.suggestions .button { font-size: 10px; padding: 6px 9px; }
-.system-list { display: grid; gap: 0; }
-.system-item { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 0; border-bottom: 1px solid var(--border); }
-.system-item:last-child { border-bottom: none; }
-.system-item strong { font-size: 12px; }
-.system-item p { margin: 3px 0 0; color: var(--soft); font-size: 11px; }
-.footer { text-align: left; color: var(--soft); font-size: 11px; margin-top: 27px; }
-@media (max-width: 1200px) { .content-grid { grid-template-columns: minmax(0,1fr) 360px; } .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); } }
-@media (max-width: 960px) { .app-shell { grid-template-columns: minmax(0,1fr); } .sidebar { position: relative; height: auto; min-width: 0; padding: 15px 20px; gap: 12px; } .brand { padding: 0; } .nav-label, .sidebar-bottom { display: none; } .nav { display: flex; min-width: 0; max-width: 100%; overflow-x: auto; } .nav a { white-space: nowrap; flex: none; } .content-grid { grid-template-columns: 1fr; } }
-@media (max-width: 610px) { .page { padding: 22px 14px 40px; } .topbar { padding: 13px 16px; } .topbar-right .env-tag { display: none; } .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; } .metric { padding: 13px; } .metric-value { font-size: 21px; } .panel-pad { padding: 17px; } .field-grid, .result-grid { grid-template-columns: 1fr; } .chat-form { flex-direction: column; } .button { min-height: 38px; } }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .button { transition: none; } }
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+a{color:var(--id)}a:hover{color:#B9D2FF}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.005em}
+h3{font-size:14px;margin:16px 0 8px}
+p{margin:0}
+.mono{font-family:var(--mono);font-size:12.5px}
+:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 
-/* SOC Analyst Workbench · Design system v2 — presentation only */
-:root {
-  --bg:#080e18; --sidebar:#0b1320; --surface:#101b2a; --surface-raised:#142236;
-  --surface-soft:#0b1523; --border:#25354a; --border-strong:#314660;
-  --text:#e5edf7; --muted:#94a8be; --soft:#71889f;
-  --teal:#63dbc1; --teal-dim:#10352f; --amber:#f1b45e; --amber-dim:#332718;
-  --red:#f48d97; --red-dim:#38202b; --blue:#9dbbfa; --blue-dim:#1c2d48;
-  --radius:10px; --shadow:none;
-}
-body {font:13px/1.52 'Segoe UI', Inter, system-ui, sans-serif; background:var(--bg); letter-spacing:0;}
-.app-shell {grid-template-columns:224px minmax(0,1fr);}
-.sidebar {padding:26px 16px 20px; gap:45px; background:#0b1421;}
-.brand {padding:0 5px; gap:11px; font-size:13px; letter-spacing:.15px; line-height:1.28;}
-.brand-mark {border-radius:8px; height:37px; width:37px; font-size:21px; letter-spacing:-1px; font-weight:800; background:linear-gradient(145deg,#77ddcf,#35bba9); color:#07241f; box-shadow:none;}
-.brand small {font-size:9px; letter-spacing:1.55px; font-weight:700; color:#869fb4; margin-top:5px;}
-.nav-label {padding-left:11px; font-size:10px; font-weight:800; letter-spacing:1.35px; margin-bottom:5px;}
-.nav {gap:3px;}
-.nav a {font-size:12px; border:1px solid transparent; border-radius:7px; padding:11px 11px; font-weight:580;}
-.nav a.active {background:#1a2a3b; border-color:#2b4356; box-shadow:none; color:#eaf2ff;}
-.nav-symbol {font-size:16px; width:23px; color:#829bb2;}
-.nav a.active .nav-symbol {color:var(--teal);}
-.sidebar-bottom {border-top:1px solid var(--border); padding:20px 5px 0;}
-.sidebar-bottom p {font-size:11px; line-height:1.6; color:#8399b0;}
-.version-note {color:#657d94; font-size:9px; letter-spacing:1px; padding-top:20px; font-weight:700;}
-.env-tag {padding:7px 10px; font-size:10px; letter-spacing:.85px; background:#152b32; border-color:#23574d; color:#92decd;}
-.env-tag::before {width:5px; height:5px;}
-.topbar {padding:13px 32px; min-height:61px; background:#0d1725;}
-.breadcrumb {font-size:10px; letter-spacing:1px; font-weight:750; color:#8296ac;}
-.breadcrumb b {font-size:11px; letter-spacing:0; font-weight:650;}
-.breadcrumb span {padding:0 8px; color:#526a7d;}
-.topbar-status {font-size:11px;}
-.page {max-width:1620px; padding:36px 32px 54px;}
-.eyebrow {font-size:10px; font-weight:750; letter-spacing:1.45px;}
-.eyebrow-sep {color:#617588; padding:0 8px;}
-.page-title {font-size:clamp(27px,2.6vw,37px); letter-spacing:-1.15px; font-weight:730; margin:8px 0 7px;}
-.page-subtitle {font-size:12px; color:#98adc4; max-width:none;}
-.title-row {margin-bottom:30px; align-items:center;}
-.title-row .env-tag {color:#9fb6ca; background:#172638; border:1px solid #2c4259;}
-.title-row .env-tag::before {background:#86a6c7;}
-.metrics {gap:0; margin:0 0 26px; border:1px solid var(--border); border-radius:10px; background:#111c2b; overflow:hidden;}
-.metric {min-height:105px; border:0; border-right:1px solid #28394b; border-radius:0; padding:18px 22px; background:none;}
-.metric:last-child {border-right:0;}
-.metric-label {font-size:10px; letter-spacing:.3px; font-weight:650;}
-.metric-value {font-size:25px; font-weight:700; margin-top:8px; letter-spacing:-.7px;}
-.metric.teal .metric-value,.metric.amber .metric-value {color:var(--text);}
-.metric-note {font-size:10px; color:#7f93a9; margin-top:5px;}
-.content-grid {grid-template-columns:minmax(0,1.58fr) minmax(320px,.85fr); gap:18px;}
-.column {gap:18px;}
-.panel {background:#111d2c; border:1px solid #273a4e; border-radius:10px; box-shadow:none;}
-.panel-pad {padding:24px;}
-.section-title {margin-bottom:15px; align-items:center;}
-.section-title h2 {font-size:16px; letter-spacing:-.25px; font-weight:680;}
-.section-overline {font-size:9px; font-weight:800; letter-spacing:1.4px; color:#679ba7; margin-bottom:5px;}
-.section-caption {font-size:11px; margin:0 0 16px; line-height:1.55;}
-.pill {font-size:9px; border-radius:5px; padding:4px 8px; text-transform:uppercase; letter-spacing:.35px; font-weight:750;}
-.button {border-radius:7px; font-size:11px; font-weight:720; padding:10px 13px;}
-.button.primary {border-color:#5bc8b3; background:#66d6c0; color:#0b2522;}
-.button.primary:hover:not(:disabled) {background:#7ce1cd;}
-.button.small {font-size:10px;}
-.input,.select {font-size:12px; padding:10px 12px; background:#0b1725; border:1px solid #2c4259; border-radius:6px;}
-.form-label {font-size:11px; color:#b9c9d9;}
-.form-help {font-size:10px; margin-top:6px;}
-.h-divider {margin:22px 0;}
-.queue-scroller {overflow-x:auto; border:1px solid #293b4e; border-radius:8px; background:#0c1726;}
-.case-table {width:100%; border-collapse:collapse; table-layout:fixed; min-width:560px;}
-.case-table th {background:#132132; font-size:9px; color:#859bb1; letter-spacing:.9px; font-weight:750; text-align:left; padding:11px 14px; border-bottom:1px solid #2b3c50;}
-.case-table th:first-child {width:41%;}
-.case-table th:nth-child(2) {width:23%;}
-.case-table th:nth-child(3) {width:14%;}
-.case-table th:nth-child(4) {width:22%;}
-.case-row {border-bottom:1px solid #25384b; cursor:pointer; transition:background .15s; outline:0;}
-.case-row:last-child {border-bottom:0;}
-.case-row:hover {background:#192b3b;}
-.case-row.selected {background:#1a2d3e; box-shadow:inset 3px 0 #63d9c0;}
-.case-row:focus-visible {outline:2px solid var(--teal); outline-offset:-3px;}
-.case-table td {padding:15px 14px; font-size:11px; color:#a6b7cc; vertical-align:middle;}
-.table-strong {display:block; font-size:12px; font-weight:760; color:#e8f1fb; letter-spacing:.2px;}
-.table-sub {display:block; font-size:10px; color:#829ab0; line-height:1.45; margin-top:3px;}
-.severity {font-size:9px; letter-spacing:.5px; font-weight:800; padding:4px 7px; border-radius:4px;}
-.severity.medium {color:#f2d0a0; background:#392b1a;}
-.severity.high {color:#ffb3b6; background:#41252b;}
-.type-tag {font-size:10px; color:#a8bed5;}
-.case-context {background:#0d1a29; border:1px solid #263a4e; border-radius:8px; padding:14px 16px; margin-top:13px; display:flex; gap:16px; justify-content:space-between; align-items:flex-start;}
-.case-context > div {display:flex; flex-direction:column; gap:5px; min-width:0;}
-.case-context .context-eyebrow {font-size:9px; letter-spacing:1.2px; font-weight:800; color:#6c9fb0;}
-.case-context strong {font-size:12px; letter-spacing:.15px;}
-.case-context #selected-case-description {color:#96aac0; font-size:11px; max-width:620px; line-height:1.5;}
-.evidence-window {margin-top:14px; border:1px solid #2b4052; border-radius:8px; background:#0d1928; padding:15px 16px 12px;}
-.evidence-header {display:flex; justify-content:space-between; align-items:center; gap:10px; padding-bottom:12px; border-bottom:1px solid #2b3d4e;}
-.evidence-header > div {display:flex; flex-direction:column; gap:3px;}
-.evidence-header strong {font-size:12px;}
-.context-eyebrow {color:#7ca8b4; font-size:9px; font-weight:780; letter-spacing:1.1px;}
-.timeline-events {padding-top:4px;}
-.timeline-event {display:grid; grid-template-columns:9px 67px 1fr; gap:10px; align-items:start; position:relative; padding:13px 0;}
-.timeline-event:not(:last-child)::before {position:absolute; content:''; width:1px; background:#344a5d; top:24px; bottom:-7px; left:4px;}
-.event-marker {display:block; margin-top:6px; height:9px; width:9px; border:2px solid #8eaed7; border-radius:50%; background:#13263b;}
-.event-marker.defender {border-color:#e8bb76;}
-.event-time {font-family:ui-monospace,Consolas,monospace; color:#a1b8cc; font-size:11px; padding-top:2px;}
-.timeline-event strong {display:block; font-size:11px; color:#d6e4f3;}
-.timeline-event div span {display:block; font-size:10px; color:#8da4ba; margin-top:3px;}
-.evidence-limitation {border-top:1px solid #293b4d; padding-top:9px; margin:3px 0 0; font-size:10px; color:#9ab0c5;}
-.toggle-row {padding:12px 13px; background:#0c1828; border-radius:7px; margin:13px 0 15px;}
-.toggle-row strong {font-size:11px;}
-.toggle-row small {font-size:10px; line-height:1.5;}
-.result-details {border-radius:7px;}
-.pipeline-step {min-height:60px;}
-.pipeline-step:not(:last-child)::before {background:#29475a;}
-.step-num {border-radius:7px; font-size:11px; background:#193247;}
-.step-body strong {font-size:12px;}
-.step-body p {font-size:11px;}
-.info-note {background:#0f2830; color:#a2c7c6; border-left:2px solid #4cbda7; font-size:10px;}
-.review-lock {padding:14px; background:#152a3a; border:1px solid #355166; border-radius:7px;}
-.lock-symbol {display:grid; place-items:center; flex:0 0 26px; height:26px; border-radius:7px; background:#234455; color:#72d3bd; font-size:16px; font-weight:800;}
-.review-lock strong {font-size:12px;}
-.review-lock p {font-size:11px;}
-.warning-note {border-radius:7px;}
-.report-section {border-radius:7px;}
-.chat-log {border-radius:7px;}
-.system-item {padding:13px 0;}
-.footer {display:flex; justify-content:space-between; gap:12px; font-size:10px; letter-spacing:.5px; padding-top:22px; margin-top:26px; border-top:1px solid var(--border); font-weight:700; color:#71889e;}
-.footer span {font-weight:500; letter-spacing:0;}
-@media (max-width:1250px) {
- .content-grid {grid-template-columns:minmax(0,1fr) 335px;}
- .metrics {grid-template-columns:repeat(2,1fr);}
- .metric:nth-child(2) {border-right:0;}
- .metric:nth-child(-n+2) {border-bottom:1px solid var(--border);}
-}
-@media (max-width:1010px) { .app-shell {grid-template-columns:1fr;} .sidebar {position:relative;height:auto;display:flex;gap:12px;padding:13px 20px;} .brand {padding:0;} .nav-label,.sidebar-bottom {display:none;} .nav {display:flex;overflow:auto;} .nav a {flex-shrink:0;} .content-grid {grid-template-columns:1fr;} }
-@media (max-width:650px) { .page {padding:23px 15px 40px;} .title-row .env-tag {display:none;} .topbar {padding:13px 15px;} .metrics {grid-template-columns:repeat(2,1fr);} .metric {min-height:105px;padding:15px;} .metric-value {font-size:22px;} .panel-pad {padding:16px;} .footer {display:block;} .footer span {display:block;margin-top:7px;} .case-context {flex-direction:column;} }
-/* SOC Workbench · Midnight Graphite theme v3 · presentation-only override */
-:root {
-  --bg: #07111b; --sidebar: #091724; --surface: #102233;
-  --surface-raised: #173247; --surface-soft: #0d1c2b;
-  --border: #29495a; --border-strong: #3b6374;
-  --text: #eef7fc; --muted: #b0c7d4; --soft: #8ea7b8;
-  --teal: #59dbc7; --teal-dim: #103e3c; --amber: #f4bb65;
-  --red: #fa9aa5; --blue: #9dc9f6;
-  --radius: 12px; --shadow: 0 12px 40px rgba(0,5,12,.28);
-}
-html { background: #07111b; }
-body {
-  color: var(--text);
-  background:
-    radial-gradient(ellipse 720px 450px at 74% -10%, rgba(12,112,143,.20), transparent 76%),
-    radial-gradient(ellipse 500px 600px at 16% 94%, rgba(16,99,118,.15), transparent 78%),
-    linear-gradient(143deg, #06101a 0%, #0a1b2b 46%, #07111c 100%);
-}
-.app-shell { isolation:isolate; }
-.workspace {
-  background:
-    radial-gradient(ellipse 670px 390px at 87% 0%, rgba(31,129,150,.085), transparent 77%),
-    repeating-linear-gradient(90deg, transparent 0, transparent 95px, rgba(109,193,208,.018) 96px),
-    transparent;
-}
-.sidebar {
-  overflow: hidden;
-  background: linear-gradient(168deg, #0b1a2a 3%, #08131e 70%, #0c2331 100%);
-  border-right-color: rgba(95,157,173,.24);
-  box-shadow: inset -1px 0 0 rgba(0,0,0,.22), 7px 0 35px rgba(0,0,0,.12);
-}
-.sidebar::before {
-  content: ''; pointer-events: none; position: absolute; width: 480px; height: 270px;
-  left: -210px; bottom: -100px; opacity: .32;
-  background: repeating-radial-gradient(ellipse at 15% 85%, transparent 0 13px, rgba(70,200,206,.13) 14px, transparent 15px, transparent 24px);
-  transform: rotate(-14deg);
-}
-.sidebar > * { position: relative; z-index: 1; }
-.brand-mark { color:#032023; background:linear-gradient(135deg, #75ead4, #2bb9c9); box-shadow:0 0 0 1px rgba(85,228,221,.28),0 0 24px rgba(35,183,181,.13); }
-.nav a { color: #afc2d0; }
-.nav a.active { color: #e9fffd; background: linear-gradient(100deg, rgba(25,117,117,.50),rgba(15,64,78,.55)); border-color: rgba(76,204,196,.35); box-shadow: inset 3px 0 #54e0ca, 0 6px 22px rgba(0,0,0,.11); }
-.nav a:hover:not(.active) { background:rgba(92,152,169,.12); }
-.nav a.active .nav-symbol { color:#83f0dd; }
-.topbar {
-  background: linear-gradient(100deg, rgba(8,23,37,.95),rgba(9,35,49,.90));
-  border-bottom:1px solid rgba(94,150,163,.29);
-  box-shadow:0 3px 16px rgba(0,0,0,.13);
-}
-.page { max-width: 1640px; }
-.page-title { color:#f3fbff; font-weight:740; text-shadow:0 2px 14px rgba(0,0,0,.14); }
-.page-subtitle { color:#a6bdce; }
-.metrics {
-  background:linear-gradient(145deg,rgba(20,47,65,.90),rgba(13,31,47,.94));
-  border-color:rgba(87,148,163,.35);
-  box-shadow:var(--shadow),inset 0 1px rgba(170,229,238,.05);
-}
-.metric { border-right-color:rgba(99,156,172,.22); }
-.metric-label,.section-caption { color:#b5cbd7; }
-.metric-note { color:#8daabc; }
-.panel {
-  background:linear-gradient(155deg,rgba(22,46,65,.97),rgba(13,30,46,.98) 63%,rgba(10,28,42,.98));
-  border:1px solid rgba(94,153,171,.35);
-  box-shadow:var(--shadow),inset 0 1px 0 rgba(185,234,244,.06);
-}
-.panel:hover { border-color:rgba(105,167,183,.45); }
-.section-title h2 { color:#f1f8ff; }
-.section-overline,.eyebrow { color:#71d7c6; }
-.pill { background:#163042; color:#c7e3ee; border:1px solid #3c6376; }
-.pill.teal { background:#123e40; color:#83e9cf; border-color:#367e75; }
-.pill.amber { background:#3c3021; border-color:#7f6543; color:#ffd493; }
-.env-tag { background:#103437; border-color:#28625e; color:#a3f2e2; }
-.button { background:linear-gradient(180deg,#254458,#1a3448); border-color:#416477; box-shadow:inset 0 1px rgba(193,239,251,.06); }
-.button:hover:not(:disabled) { background:#28536a; border-color:#5d8a97; }
-.button.primary { color:#05211e; background:linear-gradient(130deg,#76ebd6,#39c9b7); border-color:#7af1de; box-shadow:0 5px 18px rgba(28,166,150,.14); }
-.button.primary:hover:not(:disabled) { background:#93f6e4; }
-.input,.select { background:#091c2c; border-color:#3b5b6c; box-shadow:inset 0 2px 5px rgba(0,0,0,.13); }
-.queue-scroller,.evidence-window { background:rgba(9,26,40,.7); border-color:#3b5c6c; }
-.case-table th { background:#193346; color:#a9c8d5; border-bottom-color:#3c5c6a; }
-.case-row { border-bottom-color:#2e4b5d; }
-.case-row:hover { background:rgba(36,89,109,.45); }
-.case-row.selected { background:linear-gradient(90deg,rgba(28,97,101,.54),rgba(25,66,90,.38)); box-shadow:inset 3px 0 #66e4ce; }
-.case-table td { color:#c0d5df; }
-.table-sub,.type-tag { color:#9ab4c7; }
-.case-context,.toggle-row,.review-lock { background:rgba(10,33,48,.7); border-color:#36596b; }
-.evidence-limitation { color:#aec7d4; }
-.step-num { background:#17384b; border-color:#417089; color:#c4e0ef; }
-.pipeline-step[data-state="done"] .step-num { background:#13453e; border-color:#409d88; color:#8af0d9; }
-.pipeline-step[data-state="current"] .step-num { background:#4a371e; border-color:#a17d42; color:#ffca79; }
-.info-note { background:#123339; border-color:#389e97; color:#b8e1df; }
-.warning-note { background:#40311f; border-color:#88633f; color:#f8d6a3; }
-.report-section,.chat-log,.result-details { background:rgba(6,24,38,.55); border-color:#335468; }
-.chat-message.assistant { background:#204258; }
-.chat-message.user { background:#12574f; }
-.footer { border-color:#315163; color:#91abbc; }
-@media (max-width:1010px) { .sidebar::before {display:none;} }
-@media (prefers-reduced-motion:reduce) { .panel,.button,.nav a { transition:none; } }
+/* top bar */
+.topbar{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:12px 24px;background:var(--bar);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:12px}
+.brand strong{display:block;font-size:15px;font-weight:600}
+.brand small{display:block;font-size:12px;color:var(--muted)}
+.topbar-status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-size:12.5px}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.header-user{font-size:12.5px;color:var(--soft);text-align:right}
+.status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#6B7280}
+.status-dot.ok{background:var(--ok)}.status-dot.bad{background:var(--bad)}
 
+/* console layout */
+.console{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;padding:20px 24px}
+.rail{flex:1 1 230px;max-width:270px;display:flex;flex-direction:column;gap:16px}
+.center{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.side{flex:1 1 320px;max-width:400px;display:flex;flex-direction:column;gap:16px}
+.below{display:flex;flex-direction:column;gap:16px;padding:0 24px 24px}
+.rail-label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav a{display:flex;align-items:center;min-height:36px;padding:0 10px;border-radius:8px;color:var(--soft);text-decoration:none}
+.nav a:hover{background:var(--panel);color:var(--text)}
+.queue{display:flex;flex-direction:column;gap:10px}
+.case-row{display:block;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;cursor:pointer}
+.case-row:hover{border-color:var(--line-2)}
+.case-row.selected{background:var(--panel-2);border-color:var(--amber)}
+.case-top{display:flex;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:12px}
+.case-title{display:block;margin-top:6px;font-weight:600}
+.case-sub{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
+.severity{font-family:var(--mono);font-size:12px}.severity.high{color:var(--bad)}.severity.medium{color:#E8C36A}
+.env-note{padding:12px 14px;border:1px dashed var(--line-2);border-radius:10px;font-size:12px;color:var(--muted)}
 
-/* Analyst Workbench refinement v4: layout and presentation only. */
-:root {
-  --bg:#070f19; --sidebar:#091623; --surface:#112334; --surface-raised:#173347;
-  --border:#29485b; --border-strong:#40677b;
-  --text:#eef6fa; --muted:#a9bfce; --soft:#829cae;
-  --teal:#66dcc5; --radius:10px;
-}
-.app-shell { grid-template-columns: 208px minmax(0,1fr); }
-.sidebar { padding:21px 12px 18px; gap:32px; }
-.brand { font-size:12px; padding:0 6px; }
-.brand small {font-size:9px;}
-.brand-mark { height:35px; width:35px; font-size:20px; }
-.nav-label { padding-left:10px; margin-bottom:2px; }
-.nav a { font-size:12px; padding:10px 11px; }
-.sidebar-bottom {padding:15px 5px 0;}
-.topbar {min-height:55px; padding:11px clamp(19px,2.3vw,36px);}
-.page {max-width:1660px; padding:22px clamp(19px,2.3vw,36px) 44px;}
-.title-row { margin-bottom:18px; align-items:center; }
-.page-title {font-size:clamp(26px,2.05vw,31px); margin:4px 0 4px; letter-spacing:-.9px;}
-.page-subtitle {font-size:12px; line-height:1.45;}
-.eyebrow {font-size:9px; letter-spacing:1.3px;}
-.title-row .env-tag {font-size:9px; white-space:nowrap;}
-.metrics {margin-bottom:17px; border-radius:10px;}
-.metric {min-height:86px; padding:12px 18px 13px;}
-.metric-label {font-size:10px;}
-.metric-value {font-size:21px; margin-top:6px; line-height:1.16;}
-.metric-note {font-size:10px; margin-top:4px;}
-#metric-workflow {font-size:17px !important;}
-.content-grid {grid-template-columns:minmax(0,1.62fr) minmax(328px,.86fr); gap:16px;}
-.column {gap:16px;}
-.panel {border-color:rgba(111,163,179,.30); box-shadow:0 8px 32px rgba(0,0,0,.16), inset 0 1px rgba(220,247,253,.035);}
-.panel-pad {padding:19px 20px;}
-.section-title {margin-bottom:12px;}
-.section-title h2 {font-size:16px; letter-spacing:-.2px;}
-.section-overline {font-size:9px; letter-spacing:1.2px; margin-bottom:3px;}
-.section-caption {font-size:11px; line-height:1.48; margin-bottom:12px;}
-.queue-scroller {border-radius:8px;}
-.case-table th {padding:9px 12px; font-size:9px;}
-.case-table td {padding:11px 12px;}
-.table-strong {font-size:12px;}
-.table-sub {font-size:10px;}
-.case-row {transition:background .16s ease;}
-.case-row.selected {box-shadow:inset 3px 0 #6be8cd;}
-.case-row.selected .table-strong {color:#f4fffe;}
-.case-context {padding:12px 14px; margin-top:12px;}
-.case-context .context-eyebrow {color:#82cfcd;}
-.evidence-window {padding:13px 14px 11px; margin-top:12px;}
-.evidence-header {padding-bottom:9px;}
-.timeline-event {padding:10px 0;}
-.timeline-event strong {font-size:11px;}
-.timeline-event div span {font-size:10px; line-height:1.6;}
-.evidence-limitation {font-size:10px; line-height:1.6;}
-.execution-panel {border-top:2px solid rgba(103,222,198,.55);}
-.execution-panel .section-title {margin-bottom:15px;}
-.execution-panel .toggle-row {margin:11px 0 13px;}
-.action-row {gap:9px;}
-.result-details {margin-top:14px;}
-#review .review-lock {margin-bottom:13px;}
-#review .warning-note {margin-top:12px;}
-#review .review-buttons {margin-top:14px;}
-#review .form-help {line-height:1.55;}
-#review .report-section {margin-top:10px;}
-#controls .system-item {padding:11px 0;}
-#controls .system-item strong {font-size:11px;}
-#controls .system-item p {font-size:10px;}
-#copilot .chat-log {min-height:105px;}
-.footer {margin-top:22px;}
-@media (min-width:1200px) and (max-width:1370px) {
-  .app-shell {grid-template-columns:190px minmax(0,1fr);}
-  .content-grid {grid-template-columns:minmax(0,1fr) 325px;}
-  .page {padding-left:20px; padding-right:20px;}
-  .panel-pad {padding:16px;}
-}
-@media (max-width:1010px) {
-  .app-shell {grid-template-columns:1fr;}
-  .sidebar {position:relative;height:auto;padding:13px 18px;gap:13px;}
-  .content-grid {grid-template-columns:1fr;}
-  .page {padding:20px 20px 36px;}
-  .topbar {padding:11px 20px;}
-}
-@media (max-width:650px) {
-  .page {padding:20px 14px 34px;}
-  .title-row {margin-bottom:15px;}
-  .metrics {grid-template-columns:repeat(2,minmax(0,1fr));}
-  .metric {min-height:82px;padding:12px;}
-  .metric:nth-child(2) {border-right:0;}
-  .metric:nth-child(-n+2) {border-bottom:1px solid var(--border);}
-  .panel-pad {padding:15px;}
-  .case-table {min-width:550px;}
-  .case-context {gap:9px;}
-  .page-title {font-size:26px;}
-  .nav a {padding:8px 10px;}
-  .button {min-height:34px;}
-}
+/* panels */
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.panel-pad{padding:18px 20px}
+.section-title{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:10px}
+.section-title h2{font-size:16px}
+.section-overline,.context-eyebrow{display:block;font-family:var(--mono);font-size:11.5px;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
+.section-caption{font-size:13px;color:var(--muted);margin-bottom:12px}
+.case-head{padding:20px 22px}
+.case-head h1{font-size:24px;margin:6px 0 4px}
+.case-head .case-desc{font-size:13px;color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:16px}
+.metric{padding:10px 12px;background:var(--inset);border-radius:8px}
+.metric-label{display:block;font-size:12px;color:var(--muted)}
+.metric-value{display:block;font-size:15px;font-weight:600}
+.decision-panel{border-color:var(--amber);background:var(--panel-2)}
+.trust-panel{background:#151B26;border-color:#2B3A55}
 
+/* pills, buttons, form */
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border:1px solid var(--line-2);border-radius:999px;font-size:12px;color:var(--soft);white-space:nowrap}
+.pill.blue{background:var(--ai-bg);border-color:#2B3A55;color:var(--ai-soft)}
+.pill.teal,.pill.green{background:var(--ok-bg);border-color:#24503A;color:var(--ok-soft)}
+.pill.amber{background:var(--amber-bg);border-color:#5A4214;color:var(--amber-soft)}
+.pill.red{background:var(--bad-bg);border-color:var(--bad-line);color:#FFB3BA}
+.button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:0 14px;background:transparent;color:var(--text);border:1px solid var(--line-2);border-radius:8px;font:inherit;font-size:13.5px;cursor:pointer}
+.button:hover{border-color:#4A5262;background:#1D212A}
+.button.small{min-height:34px;padding:0 12px;font-size:12.5px}
+.button.primary{background:var(--amber);border-color:var(--amber);color:#1A1305;font-weight:600}
+.button.primary:hover{background:#FFB53F}
+.button.danger{color:var(--bad);border-color:#5A2F36}
+.button:disabled{opacity:.45;cursor:not-allowed}
+.form-label{display:block;margin:12px 0 6px;font-size:12.5px;font-weight:500;color:var(--soft)}
+.form-help{margin-top:6px;font-size:12px;color:var(--muted)}
+.input,.select,textarea{width:100%;min-height:40px;padding:8px 12px;background:var(--inset);color:var(--text);border:1px solid var(--line-2);border-radius:8px;font:inherit;font-size:13.5px}
+textarea{min-height:72px;resize:vertical}
+.toggle-row{display:flex;gap:10px;align-items:flex-start;margin-top:12px;padding:10px 12px;background:var(--inset);border-radius:8px;cursor:pointer}
+.toggle-row strong{display:block;font-size:13px;font-weight:500}
+.toggle-row small{display:block;font-size:12px;color:var(--muted)}
+.action-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}
+.status-text{margin-top:12px;font-size:13px;color:var(--soft)}
+.status-text.ok{color:var(--ok-soft)}.status-text.warn{color:var(--amber-soft)}.status-text.bad{color:var(--bad)}
+.state-line{margin-top:6px;font-size:12.5px;color:var(--soft)}
+.info-note{margin-top:12px;padding:10px 12px;border:1px dashed var(--line-2);border-radius:8px;font-size:12.5px;color:var(--muted)}
+.warning-note{padding:10px 12px;background:var(--amber-bg);border-radius:8px;font-size:12.5px;color:var(--amber-soft)}
 
-/* UI V5 — Remediation workbench & protected correction editor */
-.rem-panel {margin-top:18px;scroll-margin-top:22px;background:#101f30;border-color:#365067}
-.rem-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.rem-card {min-width:0;background:#0b1929;border:1px solid #2d465d;border-radius:9px;padding:18px}
-.subhead {display:flex;align-items:flex-start;gap:12px;justify-content:space-between;margin-bottom:16px}
-.subhead strong {font-size:13px;font-weight:750;color:#e7f0fa}
-.subhead p {font-size:11px;color:#93abc0;line-height:1.55;margin:4px 0 0}
-.rem-input-row {margin:12px 0 17px}
-.rem-kv {display:grid;grid-template-columns:minmax(92px,40%) minmax(0,1fr);gap:10px;border-top:1px solid #2c4156;padding-top:15px;font-size:11px}
-.rem-kv span {color:#95aabe}
-.rem-kv strong {font-weight:700;overflow-wrap:anywhere;color:#dbeaf9}
-.rem-message {background:#112438;border:1px solid #35526a;padding:12px 14px;border-radius:7px;white-space:pre-wrap}
-.correction-editor {margin-top:18px;padding:16px;border:1px solid #36536a;border-radius:8px;background:#0b192b}
-.correction-editor label {display:block;color:#bdd2e7;font-size:11px;font-weight:700;margin:13px 0 6px}
-.correction-editor textarea {width:100%;min-height:67px;resize:vertical;background:#071623;color:#e6f1ff;border:1px solid #354c62;border-radius:6px;font:12px/1.6 'Segoe UI',system-ui,sans-serif;padding:10px 12px}
-.correction-editor .edit-citation {font-size:10px;color:#83b4bc;margin:2px 0 8px}
-.correction-editor .action-row {align-items:stretch}
-@media(max-width:950px){.rem-grid{grid-template-columns:1fr}}
+/* results, pipeline, evidence */
+.result-details{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.result-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:8px}
+.field-label{font-size:12px;color:var(--muted)}
+.field-value{font-size:13.5px}
+.value-with-action{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.report-section{margin-top:14px}
+.report-section h3{margin:0 0 8px;font-size:13.5px}
+.report-entry{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
+.report-entry small{flex:none;font-family:var(--mono);font-size:12px;color:var(--id)}
+.report-section ul{margin:0;padding-left:18px;color:var(--soft)}
+.disclosure{margin-top:12px;font-size:12.5px;color:var(--muted)}
+.disclosure pre{max-height:240px;overflow:auto;padding:10px;background:var(--inset);border-radius:8px;font-family:var(--mono);font-size:12px;color:var(--soft)}
+.pipeline{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:14px}
+.pipeline-step{padding:10px;background:var(--inset);border-top:3px solid var(--line-2);border-radius:4px}
+.pipeline-step[data-state="done"]{border-top-color:var(--ok)}
+.pipeline-step[data-state="active"]{border-top-color:var(--amber)}
+.step-num{display:block;font-family:var(--mono);font-size:12px;color:var(--muted)}
+.step-body strong{display:block;font-size:12.5px;font-weight:500}
+/* Short labels on screen; the full step descriptions stay for screen readers. */
+.step-body p{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.evidence-window{padding:16px 20px}
+.evidence-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;margin-bottom:10px}
+.timeline-events{display:flex;flex-direction:column}
+.timeline-event{display:grid;grid-template-columns:12px 90px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)}
+.timeline-event strong{display:block;font-weight:500}
+.timeline-event span{font-size:12.5px;color:var(--muted)}
+.event-time{font-family:var(--mono);color:var(--text)!important}
+.event-marker{width:10px;height:10px;margin-top:5px;border-radius:50%;background:var(--ai)}
+.event-marker.defender{background:var(--amber)}
+.evidence-limitation{margin-top:10px;font-size:12px;color:var(--muted)}
 
-/* Authenticated history and role connections — dashboard v5.2 */
-.workspace-history,.workspace-ledger{border:1px solid var(--border);border-radius:13px;background:rgba(8,26,41,.58);padding:19px;margin:18px 0}
-.workspace-heading{display:flex;justify-content:space-between;align-items:start;gap:12px;margin-bottom:10px;flex-wrap:wrap}
-.workspace-heading h3,.workspace-ledger h3{font-size:17px;margin:5px 0 0;color:var(--text)}
-.workspace-connect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-.workspace-connect{min-width:0}
-.workspace-inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.workspace-inline .input{flex:1 1 230px;min-width:120px}
-.workspace-lists{margin-top:12px}
-.workspace-lists .select{width:100%}
-.lab-action-ledger{list-style:none;padding:0;margin:8px 0 0;display:grid;gap:8px}
-.lab-action-ledger li{padding:9px 12px;border:1px solid var(--border);border-radius:8px;background:rgba(6,24,40,.52);display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
-@media(max-width:900px){.workspace-connect-grid{grid-template-columns:1fr}}
+/* copilot, review */
+.chat-log{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--inset);border-radius:8px}
+.chat-message{padding:8px 12px;border-radius:8px;font-size:13px;max-width:92%}
+.chat-message.assistant{background:var(--ai-bg);color:var(--ai-soft);align-self:flex-start}
+.chat-message.user{background:#262B35;align-self:flex-end}
+.suggestions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chat-form{display:flex;gap:8px;margin-top:10px}
+.review-lock{display:flex;gap:10px;padding:10px 12px;background:var(--inset);border-radius:8px;margin-bottom:12px}
+.review-lock p{font-size:12.5px;color:var(--muted)}
+.lock-symbol{color:var(--amber)}
+.review-content{margin-top:10px}
+.review-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.correction-editor{margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
+.subhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.subhead p{font-size:12.5px;color:var(--muted)}
+.edit-citation{margin:4px 0 8px;font-family:var(--mono);font-size:12px;color:var(--id)}
+
+/* system list, workbench */
+.system-list{display:flex;flex-direction:column}
+.system-item{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.system-item:last-child{border-bottom:0}
+.system-item strong{font-weight:500}
+.system-item p{font-size:12px;color:var(--muted)}
+.h-divider{border:0;border-top:1px solid var(--line);margin:12px 0}
+.workspace-history{padding:14px 16px;background:var(--inset);border-radius:10px}
+.workspace-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+.workspace-connect-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.workspace-inline{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.workspace-inline .input{flex:1 1 200px;width:auto}
+.rem-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+.rem-card{padding:14px 16px;background:var(--inset);border-radius:10px}
+.rem-kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin-top:12px;font-size:12.5px}
+.rem-kv span{color:var(--muted)}
+.workspace-ledger{margin-top:14px}
+.lab-action-ledger{margin:8px 0 0;padding-left:18px;font-size:12.5px;color:var(--soft)}
+.footer{padding:16px 24px 28px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.footer span{display:block;margin-top:4px}
+@media (max-width:720px){
+  .metrics,.pipeline,.result-grid,.workspace-connect-grid,.rem-grid,.review-buttons{grid-template-columns:1fr}
+  .rail,.side{max-width:none}
+  .topbar{position:static}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<div class="app-shell">
-  <aside class="sidebar" aria-label="Primary navigation">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">S</span><span>SECURE AGENTIC <span style="display:block">AI SOC</span><small>SECURITY OPERATIONS</small></span></div>
-    <div>
-      <div class="nav-label">Operations</div>
-      <nav class="nav">
-        <a href="#overview" class="active"><span class="nav-symbol">▤</span> Overview</a>
-        <a href="#investigation"><span class="nav-symbol">⌕</span> Case investigation</a>
-        <a href="#review"><span class="nav-symbol">◫</span> Analyst review</a>
-        <a href="#copilot"><span class="nav-symbol">✧</span> AI copilot</a>
-        <a href="#remediation"><span class="nav-symbol">⛨</span> Lab remediation</a>
-        <a href="#ai-transparency"><span class="nav-symbol">◎</span> AI transparency</a>
-        <a href="#controls"><span class="nav-symbol">⬡</span> System status</a>
-      </nav>
+<header class="topbar">
+  <div class="brand">
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="1" y="1" width="26" height="26" rx="6" fill="none" stroke="#F5A524" stroke-width="2"></rect><path d="M8 18l4-8 4 6 4-4" fill="none" stroke="#F5A524" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+    <div><strong>Secure Agentic AI SOC</strong><small>Analyst console · local lab</small></div>
+  </div>
+  <span class="topbar-status"><i class="status-dot" id="health-dot" aria-hidden="true"></i><span id="api-status">Checking backend…</span></span>
+  <div class="topbar-right">
+    <span class="header-user" id="header-user" role="status">Not signed in</span>
+    <button id="refresh" class="button small" type="button">↻ Refresh</button>
+  </div>
+</header>
+
+<div class="console">
+  <aside class="rail" aria-label="Navigation and case queue">
+    <nav class="nav" aria-label="Sections">
+      <a href="#investigation">Case</a>
+      <a href="#review">Review &amp; decision</a>
+      <a href="#copilot">AI copilot</a>
+      <a href="#remediation">Response workbench</a>
+      <a href="#ai-transparency">AI transparency</a>
+      <a href="#controls">System status</a>
+    </nav>
+    <div class="queue" role="listbox" aria-label="Case queue">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="rail-label">Case queue</span><span class="mono" style="color:var(--muted)">2 cases</span></div>
+      <div class="case-row selected" data-case="SOC-LAB-001" role="option" tabindex="0" aria-selected="true">
+        <span class="case-top"><span>SOC-LAB-001</span><span class="severity medium">MEDIUM</span></span>
+        <span class="case-title">Defender configuration change + PowerShell</span>
+        <span class="case-sub">Historical replay · Windows event log · 39 refs</span>
+      </div>
+      <div class="case-row" data-case="SOC-001" role="option" tabindex="0" aria-selected="false">
+        <span class="case-top"><span>SOC-001</span><span class="severity high">HIGH</span></span>
+        <span class="case-title">Suspicious authentication activity</span>
+        <span class="case-sub">Synthetic · identity simulation · 5 refs</span>
+      </div>
     </div>
-    <div class="sidebar-bottom"><span class="env-tag">LOCAL LAB · APPROVED ACTIONS ONLY</span><p>Synthetic scenarios and approved historical Windows-log replay. Not a production alert feed.</p><div class="version-note">SECURE ANALYST WORKSPACE · UI V5</div></div>
+    <div class="env-note">Synthetic scenarios and an approved historical Windows-log replay. Not a production alert feed. Live source verified: Entra role changes via Sentinel (Dec 2026).</div>
   </aside>
 
-  <div class="workspace">
-    <header class="topbar">
-      <div class="breadcrumb">SECURITY OPERATIONS <span aria-hidden="true">/</span> <b>Investigation center</b></div>
-      <div class="topbar-right"><span class="topbar-status"><i class="status-dot" id="health-dot" aria-hidden="true"></i><span id="api-status">Checking backend…</span></span><button id="refresh" class="button small" type="button">↻ Refresh</button></div>
-    </header>
-    <main class="page" id="overview">
-      <div class="title-row">
-        <div><div class="eyebrow">ANALYST WORKSPACE <span class="eyebrow-sep">/</span> CASE MANAGEMENT</div><h1 class="page-title">Investigation Center</h1><p class="page-subtitle">Case triage, source-backed evidence, and human-controlled AI investigations.</p></div>
-        <span class="env-tag">LOCAL RESEARCH ENVIRONMENT</span>
+  <main class="center" id="overview">
+    <section class="panel case-head" id="investigation" aria-labelledby="selected-case-label">
+      <div class="section-title" style="margin-bottom:0">
+        <div>
+          <span class="context-eyebrow">Selected case</span>
+          <h1 id="selected-case-label">SOC-LAB-001 · DEFENDER CONFIGURATION</h1>
+          <p class="case-desc" id="selected-case-description">Historical metadata replay: a Defender WdConfigHash change and nearby PowerShell script-block records. No malware finding established.</p>
+        </div>
+        <span class="pill" id="selected-case-provenance">APPROVED REPLAY</span>
       </div>
-
-      <section class="metrics" aria-label="SOC case overview">
-        <div class="metric"><span class="metric-label">Available lab cases</span><span class="metric-value">02</span><div class="metric-note">1 synthetic · 1 historical replay</div></div>
-        <div class="metric amber"><span class="metric-label">Latest run priority</span><span class="metric-value" id="metric-priority">—</span><div class="metric-note">Populated by investigation response</div></div>
-        <div class="metric teal"><span class="metric-label">Latest run status</span><span class="metric-value" id="metric-workflow" style="font-size:19px">Not started</span><div class="metric-note">This browser session only</div></div>
-        <div class="metric"><span class="metric-label">Action executed</span><span class="metric-value" id="metric-action">—</span><div class="metric-note">API-reported result; not an action control</div></div>
-      </section>
-
-      <div class="content-grid">
-        <div class="column">
-          <section class="panel panel-pad" id="investigation" aria-labelledby="investigation-heading">
-            <div class="section-title"><div><div class="section-overline">CASE CATALOG</div><h2 id="investigation-heading">Registered lab cases</h2></div><span class="pill blue">2 lab cases</span></div>
-            <p class="section-caption">Select a lab case. Historical replay and synthetic cases are not live detections.</p>
-            <div class="queue-scroller">
-              <table class="case-table" aria-label="Available lab investigations">
-                <thead><tr><th>CASE / SUMMARY</th><th>SOURCE</th><th>SEVERITY</th><th>TYPE</th></tr></thead>
-                <tbody>
-                  <tr class="case-row selected" data-case="SOC-LAB-001" tabindex="0" aria-selected="true">
-                    <td><span class="table-strong">SOC-LAB-001</span><span class="table-sub">Defender configuration change + PowerShell</span></td>
-                    <td>Windows Event Log</td><td><span class="severity medium">MEDIUM</span></td><td><span class="type-tag">Replay · 39 refs</span></td>
-                  </tr>
-                  <tr class="case-row" data-case="SOC-001" tabindex="0" aria-selected="false">
-                    <td><span class="table-strong">SOC-001</span><span class="table-sub">Suspicious authentication activity</span></td>
-                    <td>Identity simulation</td><td><span class="severity high">HIGH</span></td><td><span class="type-tag">Synthetic · 5 refs</span></td>
-                  </tr>
-                </tbody>
-              </table>
+      <div class="metrics" aria-label="Latest run in this browser session">
+        <div class="metric"><span class="metric-label">Priority</span><span class="metric-value" id="metric-priority">—</span></div>
+        <div class="metric"><span class="metric-label">Status</span><span class="metric-value" id="metric-workflow">Not started</span></div>
+        <div class="metric"><span class="metric-label">Action executed</span><span class="metric-value" id="metric-action">—</span></div>
+      </div>
+      <h2 id="pipeline-heading" class="section-overline" style="margin-top:16px">Configured workflow</h2>
+            <div class="pipeline" id="pipeline">
+              <div class="pipeline-step" data-state="idle"><span class="step-num">1</span><div class="step-body"><strong>Identity &amp; access control</strong><p>JWT authentication and investigator RBAC enforced by FastAPI.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">2</span><div class="step-body"><strong>Tool access &amp; evidence retrieval</strong><p>Optional MCP alert preflight; authorized evidence gateway for detailed events.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">3</span><div class="step-body"><strong>Evidence validation</strong><p>Batch consistency, source fields, prompt-injection screening, fail-closed quarantine.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">4</span><div class="step-body"><strong>Local AI investigation</strong><p>LangGraph uses bounded analytical selection and deterministic claim validation.</p></div></div>
+              <div class="pipeline-step" data-state="idle"><span class="step-num">5</span><div class="step-body"><strong>Analyst review</strong><p>Explicit approve or reject. Report approval does not execute containment. Simulated remediation is a separate authorized workflow.</p></div></div>
             </div>
-            <div class="case-context">
-              <div><span class="context-eyebrow">SELECTED CASE</span><strong id="selected-case-label">SOC-LAB-001 · DEFENDER CONFIGURATION</strong><span id="selected-case-description">Historical metadata replay: a Defender WdConfigHash change and nearby PowerShell script-block records. No malware finding established.</span></div>
-              <span class="pill" id="selected-case-provenance">APPROVED REPLAY</span>
-            </div>
-            <section class="evidence-window" id="case-evidence-preview" aria-label="SOC-LAB-001 evidence summary">
+            <div class="info-note" id="pipeline-outcome">Run a case to see the workflow outcome. Individual tool calls and evidence-gate traces are not exposed by this API response.</div>
+    </section>
+            <section class="panel evidence-window" id="case-evidence-preview" aria-label="SOC-LAB-001 evidence summary">
               <div class="evidence-header"><div><span class="context-eyebrow">REGISTERED REPLAY SUMMARY</span><strong>Historical fixture metadata (not current run)</strong></div><span class="pill">UTC · NOV 22, 2026</span></div>
               <div class="timeline-events">
                 <div class="timeline-event"><span class="event-marker powershell" aria-hidden="true"></span><span class="event-time">18:40:50</span><div><strong>PowerShell script-block activity</strong><span>Event 4104 · Records 50882–50919 · 38 references / 14 script blocks</span></div></div>
@@ -580,7 +252,6 @@ body {
               </div>
               <p class="evidence-limitation">Metadata only. Temporal proximity is not proof of causation or malicious activity.</p>
             </section>
-          </section>
           <section class="panel panel-pad execution-panel" id="execution" aria-label="Investigation execution">
             <div class="section-title"><div><div class="section-overline">CONTROLLED EXECUTION</div><h2>Run investigation</h2></div><span class="pill">Analyst authentication required</span></div>
 
@@ -603,20 +274,6 @@ body {
               <details class="disclosure"><summary>View safe API metadata / diagnostics</summary><pre id="soc-details"></pre></details>
             </div>
           </section>
-
-          <section class="panel panel-pad" aria-labelledby="pipeline-heading">
-            <div class="section-title"><div><div class="section-overline">CONTROL PATH</div><h2 id="pipeline-heading">Investigation pipeline</h2></div><span class="pill">Configured workflow</span></div>
-            <p class="section-caption">Stages shown below describe the configured workflow, not per-node telemetry.</p>
-            <div class="pipeline" id="pipeline">
-              <div class="pipeline-step" data-state="idle"><span class="step-num">1</span><div class="step-body"><strong>Identity &amp; access control</strong><p>JWT authentication and investigator RBAC enforced by FastAPI.</p></div></div>
-              <div class="pipeline-step" data-state="idle"><span class="step-num">2</span><div class="step-body"><strong>Tool access &amp; evidence retrieval</strong><p>Optional MCP alert preflight; authorized evidence gateway for detailed events.</p></div></div>
-              <div class="pipeline-step" data-state="idle"><span class="step-num">3</span><div class="step-body"><strong>Evidence validation</strong><p>Batch consistency, source fields, prompt-injection screening, fail-closed quarantine.</p></div></div>
-              <div class="pipeline-step" data-state="idle"><span class="step-num">4</span><div class="step-body"><strong>Local AI investigation</strong><p>LangGraph uses bounded analytical selection and deterministic claim validation.</p></div></div>
-              <div class="pipeline-step" data-state="idle"><span class="step-num">5</span><div class="step-body"><strong>Analyst review</strong><p>Explicit approve or reject. Report approval does not execute containment. Simulated remediation is a separate authorized workflow.</p></div></div>
-            </div>
-            <div class="info-note" id="pipeline-outcome">Run a case to see the workflow outcome. Individual tool calls and evidence-gate traces are not exposed by this API response.</div>
-          </section>
-
           <section class="panel panel-pad" id="copilot" aria-labelledby="copilot-heading">
             <div class="section-title"><div><div class="section-overline">ASSISTED ANALYSIS</div><h2 id="copilot-heading">AI SOC Copilot</h2></div><span class="pill blue">Approved reports only</span></div>
             <p class="section-caption">Status questions use safe metadata. Approved-report answers use deterministic routing and bounded model selection when needed.</p>
@@ -633,10 +290,20 @@ body {
             <div class="suggestions"><button type="button" class="button small suggestion-button" data-question="What is the investigation status?">Case status</button><button type="button" class="button small suggestion-button" data-question="Why was SOC-001 quarantined?">Quarantine reason</button><button type="button" class="button small suggestion-button" data-question="Is human review required?">Review required?</button><button type="button" class="button small suggestion-button" data-question="Did the AI execute any action?">Actions executed?</button></div>
             <form id="copilot-form" class="chat-form"><input id="copilot-question" class="input" type="text" maxlength="300" autocomplete="off" placeholder="Ask about this case…" aria-label="Ask SOC Copilot" required><button class="button primary" type="submit">Send</button></form>
           </section>
-        </div>
+  </main>
 
-        <div class="column">
-          <section class="panel panel-pad" id="review" aria-labelledby="review-heading">
+  <aside class="side" aria-label="Decision and status">
+    <section class="panel panel-pad" aria-label="Sign-in">
+      <div class="section-title"><div><span class="section-overline">Identity</span><h2>Sign-in</h2></div></div>
+          <div class="workspace-connect" id="sso-panel" hidden>
+            <label class="form-label">Single sign-on (Keycloak, local lab)</label>
+            <div class="workspace-inline"><button class="button small" type="button" id="sso-sign-in">Sign in with Keycloak</button><button class="button small" type="button" id="sso-sign-out" hidden>Sign out</button></div>
+            <p class="state-line" id="sso-status" role="status">Not signed in</p>
+            <p class="form-help">Browser sign-in with PKCE. Tokens stay in this tab's memory only and end on refresh or sign-out. One account holds one role; sign out and in again to switch between analyst and manager.</p>
+          </div>
+      <p class="form-help">Local tokens can also be pasted in the Response workbench below.</p>
+    </section>
+          <section class="panel panel-pad decision-panel" id="review" aria-labelledby="review-heading">
             <div class="section-title"><div><div class="section-overline">DECISION GATE</div><h2 id="review-heading">Analyst review</h2></div><span class="pill amber" id="review-badge">No pending case</span></div>
             <div class="review-lock"><span aria-hidden="true" class="lock-symbol">◈</span><div><strong>Protected analyst decision</strong><p>Unverified AI findings are accessible only through the authenticated review preview. Viewing is not approval.</p></div></div>
             <div id="review-empty" class="section-caption" style="margin:0 0 16px">Run an investigation that reaches <span class="mono">awaiting_human_review</span> to enable review.</div>
@@ -663,7 +330,6 @@ body {
             </div>
             <div class="info-note" id="review-note">No report is loaded into the page until an authenticated reviewer explicitly requests its preview.</div>
           </section>
-
           <section class="panel panel-pad" id="controls" aria-labelledby="controls-heading">
             <div class="section-title"><div><div class="section-overline">PLATFORM HEALTH</div><h2 id="controls-heading">System &amp; controls</h2></div><span class="pill teal">Fail closed</span></div>
             <div class="system-list">
@@ -678,9 +344,11 @@ body {
             <hr class="h-divider"><div class="info-note">Audit events are written by the backend. This page only displays the current interaction; it does not claim to show the full audit log.</div>
             <div style="margin-top:14px"><a href="/docs">Open API documentation ↗</a></div>
           </section>
-        </div>
-      </div>
-      <section class="panel panel-pad" id="ai-transparency" aria-labelledby="ai-heading">
+  </aside>
+</div>
+
+<div class="below">
+      <section class="panel panel-pad trust-panel" id="ai-transparency" aria-labelledby="ai-heading">
         <div class="section-title"><div><div class="section-overline">AI IN THIS PLATFORM</div><h2 id="ai-heading">What the AI does, and what testing showed</h2></div><span class="pill blue">Measured, not assumed</span></div>
         <p class="section-caption">Every number below is read from a saved test result when this page loads. Rejected features are listed on purpose.</p>
         <h3>Where AI is used</h3>
@@ -696,12 +364,6 @@ body {
         <p class="section-caption">SOC-001 synthetic case only. All changes affect a local SQLite simulated account. Investigation approval, independent manager approval, and execution are separate operations.</p>
         <div class="workspace-history" aria-label="Authenticated lab workspace">
           <div class="workspace-heading"><div><div class="section-overline">LOCAL AUTHENTICATED WORKSPACE</div><h3>Connect roles &amp; open saved work</h3></div><span class="pill blue">IN-MEMORY TOKENS ONLY</span></div>
-          <div class="workspace-connect" id="sso-panel" hidden>
-            <label class="form-label">Single sign-on (Keycloak, local lab)</label>
-            <div class="workspace-inline"><button class="button small" type="button" id="sso-sign-in">Sign in with Keycloak</button><button class="button small" type="button" id="sso-sign-out" hidden>Sign out</button></div>
-            <p class="state-line" id="sso-status" role="status">Not signed in</p>
-            <p class="form-help">Browser sign-in with PKCE. Tokens stay in this tab's memory only and end on refresh or sign-out. One account holds one role; sign out and in again to switch between analyst and manager.</p>
-          </div>
           <p class="section-caption" id="paste-caption">Or paste a locally issued JWT once per role (local mode, also used by the automated tests). FastAPI verifies every token; tokens stay only in this browser tab's memory and are cleared on refresh or Disconnect. This page never issues credentials.</p>
           <div class="workspace-connect-grid" id="paste-connect">
             <div class="workspace-connect"><label class="form-label" for="lab-analyst-session-input">Security analyst JWT</label><div class="workspace-inline"><input id="lab-analyst-session-input" class="input" type="password" placeholder="Locally issued analyst JWT" autocomplete="off"><button class="button small" type="button" id="lab-analyst-connect">Connect</button><button class="button small" type="button" id="lab-analyst-disconnect">Disconnect</button></div><p class="state-line" id="lab-analyst-session-status" role="status">Analyst not connected</p></div>
@@ -745,10 +407,8 @@ body {
         <div class="workspace-ledger"><div class="section-overline">PERSISTED LAB ACTION HISTORY</div><h3>Proposal action ledger</h3><p class="form-help">Shown only for an authorized proposal; these are durable service events, not a complete security audit log.</p><ul id="lab-action-ledger" class="lab-action-ledger"><li>No proposal selected.</li></ul></div>
         <div class="info-note" style="margin-top:12px">Only server-confirmed results appear here. A manager-role test identity is not a second human approver. This UI displays proposal metadata, not a complete backend audit ledger. Real Windows/cloud remediation is not connected.</div>
       </section>
-      <footer class="footer">SECURE AGENTIC AI SOC <span>LOCAL LAB · HISTORICAL REPLAY + SYNTHETIC · HUMAN-APPROVED SIMULATED ACTIONS · NO PRODUCTION REMEDIATION</span></footer>
-    </main>
-  </div>
 </div>
+<footer class="footer">SECURE AGENTIC AI SOC <span>LOCAL LAB · HISTORICAL REPLAY + SYNTHETIC · HUMAN-APPROVED SIMULATED ACTIONS · NO PRODUCTION REMEDIATION</span></footer>
 <script>
 "use strict";
 // Professional dashboard refresh. Uses existing authenticated backend endpoints.
@@ -1596,6 +1256,7 @@ function clearSignIn(message) {
   sso.role = null;
   byId("sso-sign-in").hidden = false; byId("sso-sign-out").hidden = true;
   ssoStatus(message);
+  byId("header-user").textContent = "Not signed in";
 }
 async function applyTokens(tokens) {
   const r = await authorizedFetch("/lab/workspace/session", tokens.access_token);
@@ -1614,6 +1275,7 @@ async function applyTokens(tokens) {
   const name = displayName(sso.idToken || "");
   byId("lab-"+role+"-session-status").textContent = "Signed in" + (name ? " as " + name : "") + " (" + who.role + ")";
   ssoStatus("Signed in" + (name ? " as " + name : "") + " · role " + who.role);
+  byId("header-user").textContent = (name || "Signed in") + " · " + who.role + " · Keycloak";
   byId("sso-sign-in").hidden = true; byId("sso-sign-out").hidden = false;
   clearTimeout(sso.timer);
   const life = Math.max(30, Number(tokens.expires_in) || 300);
