@@ -218,6 +218,11 @@ textarea{min-height:72px;resize:vertical}
   .topbar{position:static}
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+/* Utility styles replacing inline style attributes (P8 step 2: a strict CSP blocks style attributes). */
+.u-mt8{margin-top:9px}.u-mt12{margin-top:13px}.u-mt16{margin-top:16px}.u-mb16{margin-bottom:16px}.u-mb0{margin-bottom:0}
+.u-m0-mb16{margin:0 0 16px}.u-row{display:flex;justify-content:space-between;align-items:baseline}
+.u-muted{color:var(--muted)}.u-amber{color:var(--amber-soft)}
+.u-w11{width:11%}.u-w15{width:15%}.u-w16{width:16%}.u-w42{width:42%}
 </style>
 </head>
 <body>
@@ -244,7 +249,7 @@ textarea{min-height:72px;resize:vertical}
       <a href="#controls">System status</a>
     </nav>
     <div class="queue" role="listbox" aria-label="Case queue">
-      <div style="display:flex;justify-content:space-between;align-items:baseline"><span class="rail-label">Case queue</span><span class="mono" style="color:var(--muted)">2 cases</span></div>
+      <div class="u-row"><span class="rail-label">Case queue</span><span class="mono u-muted">2 cases</span></div>
       <div class="case-row selected" data-case="SOC-LAB-001" role="option" tabindex="0" aria-selected="true">
         <span class="case-top"><span>SOC-LAB-001</span><span class="severity medium">MEDIUM</span></span>
         <span class="case-title">Defender configuration change + PowerShell</span>
@@ -261,7 +266,7 @@ textarea{min-height:72px;resize:vertical}
 
   <main class="center" id="overview">
     <section class="panel case-head" id="investigation" aria-labelledby="selected-case-label">
-      <div class="section-title" style="margin-bottom:0">
+      <div class="section-title u-mb0">
         <div>
           <span class="context-eyebrow">Selected case</span>
           <h1 id="selected-case-label">SOC-LAB-001 · DEFENDER CONFIGURATION</h1>
@@ -274,7 +279,7 @@ textarea{min-height:72px;resize:vertical}
         <div class="metric"><span class="metric-label">Status</span><span class="metric-value" id="metric-workflow">Not started</span></div>
         <div class="metric"><span class="metric-label">Action executed</span><span class="metric-value" id="metric-action">—</span></div>
       </div>
-      <h2 id="pipeline-heading" class="section-overline" style="margin-top:16px">Configured workflow</h2>
+      <h2 id="pipeline-heading" class="section-overline u-mt16">Configured workflow</h2>
             <div class="pipeline" id="pipeline">
               <div class="pipeline-step" data-state="idle"><span class="step-num">1</span><div class="step-body"><strong>Identity &amp; access control</strong><p>JWT authentication and investigator RBAC enforced by FastAPI.</p></div></div>
               <div class="pipeline-step" data-state="idle"><span class="step-num">2</span><div class="step-body"><strong>Tool access &amp; evidence retrieval</strong><p>Optional MCP alert preflight; authorized evidence gateway for detailed events.</p></div></div>
@@ -295,7 +300,7 @@ textarea{min-height:72px;resize:vertical}
         <div><span>Report</span>None produced</div>
         <div><span>Evidence</span>Not shown</div>
         <div><span>Action executed</span><strong id="quarantine-action">—</strong></div>
-        <div><span>Analyst review</span><strong style="color:var(--amber-soft)">Required</strong></div>
+        <div><span>Analyst review</span><strong class="u-amber">Required</strong></div>
       </div>
     </section>
     <section class="panel panel-pad" id="agent-trace" aria-labelledby="trace-heading" hidden>
@@ -326,7 +331,7 @@ textarea{min-height:72px;resize:vertical}
       <p class="section-caption" id="timeline-status">Run an investigation to load its evidence.</p>
       <div class="table-box" id="timeline-table-box" hidden>
         <table class="t">
-          <thead><tr><th scope="col" style="width:16%">Time (UTC)</th><th scope="col" style="width:11%">Evidence</th><th scope="col" style="width:15%">Source</th><th scope="col" style="width:16%">Event</th><th scope="col" style="width:42%">Detail</th></tr></thead>
+          <thead><tr><th class="u-w16" scope="col">Time (UTC)</th><th class="u-w11" scope="col">Evidence</th><th class="u-w15" scope="col">Source</th><th class="u-w16" scope="col">Event</th><th class="u-w42" scope="col">Detail</th></tr></thead>
           <tbody id="timeline-rows"></tbody>
         </table>
       </div>
@@ -369,14 +374,14 @@ textarea{min-height:72px;resize:vertical}
             <p class="section-caption">Status questions use safe metadata. Approved-report answers use deterministic routing and bounded model selection when needed.</p>
             <label class="form-label" for="copilot-mode">Response mode</label>
             <select id="copilot-mode" class="select"><option value="status">Case status · no model call</option><option value="approved">Approved-report analysis</option></select>
-            <div id="copilot-approved-fields" hidden style="margin-top:13px">
+            <div class="u-mt12" id="copilot-approved-fields" hidden>
               <label class="form-label" for="copilot-thread">Approved investigation thread ID</label>
               <input id="copilot-thread" class="input" type="text" placeholder="UUID of approved case" autocomplete="off" autocapitalize="off" spellcheck="false">
-              <label class="form-label" for="copilot-ask-token" style="margin-top:13px">Temporary analyst JWT for this question</label>
+              <label class="form-label u-mt12" for="copilot-ask-token">Temporary analyst JWT for this question</label>
               <input id="copilot-ask-token" class="input" type="password" placeholder="Paste analyst JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
               <p class="form-help">Token is cleared after the request. Server validates case ownership and approval.</p>
             </div>
-            <div class="chat-log" id="copilot-messages" role="log" aria-label="Copilot conversation" aria-live="polite" style="margin-top:15px"><div class="chat-message assistant">SOC Copilot ready. Run a case to inspect its status, guardrail outcome, or review requirements.</div></div>
+            <div class="chat-log u-mt16" id="copilot-messages" role="log" aria-label="Copilot conversation" aria-live="polite"><div class="chat-message assistant">SOC Copilot ready. Run a case to inspect its status, guardrail outcome, or review requirements.</div></div>
             <div class="suggestions"><button type="button" class="button small suggestion-button" data-question="What is the investigation status?">Case status</button><button type="button" class="button small suggestion-button" data-question="Why was SOC-001 quarantined?">Quarantine reason</button><button type="button" class="button small suggestion-button" data-question="Is human review required?">Review required?</button><button type="button" class="button small suggestion-button" data-question="Did the AI execute any action?">Actions executed?</button></div>
             <form id="copilot-form" class="chat-form"><input id="copilot-question" class="input" type="text" maxlength="300" autocomplete="off" placeholder="Ask about this case…" aria-label="Ask SOC Copilot" required><button class="button primary" type="submit">Send</button></form>
           </section>
@@ -397,13 +402,13 @@ textarea{min-height:72px;resize:vertical}
           <section class="panel panel-pad decision-panel" id="review" aria-labelledby="review-heading">
             <div class="section-title"><div><div class="section-overline">DECISION GATE</div><h2 id="review-heading">Analyst review</h2></div><span class="pill amber" id="review-badge">No pending case</span></div>
             <div class="review-lock"><span aria-hidden="true" class="lock-symbol">◈</span><div><strong>Protected analyst decision</strong><p>Unverified AI findings are accessible only through the authenticated review preview. Viewing is not approval.</p></div></div>
-            <div id="review-empty" class="section-caption" style="margin:0 0 16px">Run an investigation that reaches <span class="mono">awaiting_human_review</span> to enable review.</div>
+            <div id="review-empty" class="section-caption u-m0-mb16">Run an investigation that reaches <span class="mono">awaiting_human_review</span> to enable review.</div>
             <div id="review-active" hidden>
-              <div class="field-label">Selected investigation</div><div class="field-value mono" id="review-thread" style="margin-bottom:15px">—</div>
+              <div class="field-label">Selected investigation</div><div class="field-value mono u-mb16" id="review-thread">—</div>
               <label class="form-label" for="review-token">Analyst JWT (optional when connected above)</label>
               <input id="review-token" class="input" type="password" placeholder="Paste reviewer JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
               <p class="form-help">Use a connected analyst role or paste a temporary JWT for this one request.</p>
-              <div class="action-row" style="margin-top:13px"><button id="fetch-review" type="button" class="button">View protected report</button></div>
+              <div class="action-row u-mt12"><button id="fetch-review" type="button" class="button">View protected report</button></div>
               <p id="review-message" class="status-text" role="status" aria-live="polite"></p>
             </div>
             <div id="review-preview" hidden>
@@ -415,7 +420,7 @@ textarea{min-height:72px;resize:vertical}
                 <div class="subhead"><div><strong>Analyst report correction</strong><p>Only SOC-001. Original evidence observations and MITRE candidates stay read-only.</p></div><span class="pill amber">Needs validation</span></div>
                 <div id="correction-hypotheses"></div>
                 <div id="correction-next-steps"></div>
-                <div class="action-row" style="margin-top:13px"><button id="validate-correction" type="button" class="button">Validate edited report</button><button id="approve-correction" type="button" class="button primary" disabled>Approve validated correction</button></div>
+                <div class="action-row u-mt12"><button id="validate-correction" type="button" class="button">Validate edited report</button><button id="approve-correction" type="button" class="button primary" disabled>Approve validated correction</button></div>
                 <p id="correction-status" class="status-text" role="status" aria-live="polite">Edit unsupported hypotheses, validate them, then separately approve.</p>
               </div>
               <p class="form-help">Each action requires an authenticated analyst (connected above, or a fresh JWT in this field). Validation alone does not approve the report or permit remediation.</p>
@@ -434,7 +439,7 @@ textarea{min-height:72px;resize:vertical}
               <div class="system-item"><div><strong>Local AI model (Ollama)</strong><p>Optional: the default investigation makes no model call</p></div><span class="pill" id="ollama-label">Checking</span></div>
             </div>
             <hr class="h-divider"><div class="info-note">Audit events are written by the backend. This page only displays the current interaction; it does not claim to show the full audit log.</div>
-            <div style="margin-top:14px"><a href="/docs">Open API documentation ↗</a></div>
+            <div class="u-mt12"><a href="/docs">Open API documentation ↗</a></div>
           </section>
   </aside>
 </div>
@@ -462,10 +467,10 @@ textarea{min-height:72px;resize:vertical}
             <div class="workspace-connect"><label class="form-label" for="lab-manager-session-input">Incident-manager JWT</label><div class="workspace-inline"><input id="lab-manager-session-input" class="input" type="password" placeholder="Locally issued manager JWT" autocomplete="off"><button class="button small" type="button" id="lab-manager-connect">Connect</button><button class="button small" type="button" id="lab-manager-disconnect">Disconnect</button></div><p class="state-line" id="lab-manager-session-status" role="status">Manager not connected</p></div>
           </div>
           <div class="workspace-connect-grid workspace-lists">
-            <div><label class="form-label" for="lab-investigation-list">My saved investigations (up to 25)</label><select class="select" id="lab-investigation-list"><option value="">Connect an analyst to load</option></select><button type="button" class="button small" id="lab-open-investigation" style="margin-top:9px">Open selected investigation</button></div>
-            <div><label class="form-label" for="lab-proposal-list">Authorized remediation proposals (up to 25)</label><select class="select" id="lab-proposal-list"><option value="">Connect a role to load</option></select><button type="button" class="button small" id="lab-open-proposal" style="margin-top:9px">Open selected proposal</button></div>
+            <div><label class="form-label" for="lab-investigation-list">My saved investigations (up to 25)</label><select class="select" id="lab-investigation-list"><option value="">Connect an analyst to load</option></select><button type="button" class="button small u-mt8" id="lab-open-investigation">Open selected investigation</button></div>
+            <div><label class="form-label" for="lab-proposal-list">Authorized remediation proposals (up to 25)</label><select class="select" id="lab-proposal-list"><option value="">Connect a role to load</option></select><button type="button" class="button small u-mt8" id="lab-open-proposal">Open selected proposal</button></div>
           </div>
-          <div class="action-row" style="margin-top:12px"><button type="button" class="button small" id="lab-history-refresh">Refresh saved records</button><span class="state-line" id="lab-history-status" role="status">No authenticated history loaded</span></div>
+          <div class="action-row u-mt12"><button type="button" class="button small" id="lab-history-refresh">Refresh saved records</button><span class="state-line" id="lab-history-status" role="status">No authenticated history loaded</span></div>
         </div>
         <div class="rem-grid">
           <div class="rem-card">
@@ -485,7 +490,7 @@ textarea{min-height:72px;resize:vertical}
             <input class="input mono" type="text" id="rem-proposal-id" placeholder="Proposal UUID, including prior approved proposals" autocomplete="off" spellcheck="false">
             <div class="action-row rem-input-row"><button class="button small" id="rem-load-proposal" type="button">Load proposal</button><span id="rem-proposal-status" class="pill">Not loaded</span></div>
             <div class="rem-kv"><span>Action</span><strong id="rem-action">—</strong><span>Requester</span><strong id="rem-requester">—</strong><span>Approver</span><strong id="rem-approver">—</strong><span>Expires</span><strong id="rem-expiry">—</strong></div>
-            <label class="form-label" for="rem-manager-token" style="margin-top:14px">Manager JWT · optional when connected above</label>
+            <label class="form-label u-mt12" for="rem-manager-token">Manager JWT · optional when connected above</label>
             <input class="input" type="password" id="rem-manager-token" placeholder="Temporary incident-manager JWT" autocomplete="off" spellcheck="false">
             <div class="action-row rem-input-row">
               <button class="button" id="rem-manager-approve" type="button" disabled>Manager approve</button>
@@ -497,7 +502,7 @@ textarea{min-height:72px;resize:vertical}
         </div>
         <p id="rem-message" class="status-text rem-message" role="status" aria-live="polite">No lab action requested. Nothing has been changed by this page.</p>
         <div class="workspace-ledger"><div class="section-overline">PERSISTED LAB ACTION HISTORY</div><h3>Proposal action ledger</h3><p class="form-help">Shown only for an authorized proposal; these are durable service events, not a complete security audit log.</p><ul id="lab-action-ledger" class="lab-action-ledger"><li>No proposal selected.</li></ul></div>
-        <div class="info-note" style="margin-top:12px">Only server-confirmed results appear here. A manager-role test identity is not a second human approver. This UI displays proposal metadata, not a complete backend audit ledger. Real Windows/cloud remediation is not connected.</div>
+        <div class="info-note u-mt12">Only server-confirmed results appear here. A manager-role test identity is not a second human approver. This UI displays proposal metadata, not a complete backend audit ledger. Real Windows/cloud remediation is not connected.</div>
       </section>
 </div>
 <footer class="footer">SECURE AGENTIC AI SOC <span>LOCAL LAB · HISTORICAL REPLAY + SYNTHETIC · HUMAN-APPROVED SIMULATED ACTIONS · NO PRODUCTION REMEDIATION</span></footer>

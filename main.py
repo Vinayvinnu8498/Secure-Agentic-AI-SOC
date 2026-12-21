@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import HTMLResponse, FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth import get_authenticated_reviewer
@@ -139,9 +139,18 @@ def serve_dashboard():
             status_code=404,
             detail="Dashboard file not found",
         )
-    return FileResponse(
-        DASHBOARD_FILE,
-        media_type="text/html",
+    # P8 step 2: strict Content-Security-Policy built from the exact file served.
+    import auth as auth_module
+    from dashboard_csp import SECURITY_HEADERS, build_policy
+
+    html = DASHBOARD_FILE.read_text(encoding="utf-8")
+    try:
+        policy = build_policy(html, auth_module.public_auth_config())
+    except ValueError:
+        raise HTTPException(status_code=500, detail="Dashboard failed its security policy check")
+    return HTMLResponse(
+        html,
+        headers={"Content-Security-Policy": policy, **SECURITY_HEADERS},
     )
 
 
