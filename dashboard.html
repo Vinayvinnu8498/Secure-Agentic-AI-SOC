@@ -135,6 +135,18 @@ textarea{min-height:72px;resize:vertical}
 .event-marker.defender{background:var(--amber)}
 .evidence-limitation{margin-top:10px;font-size:12px;color:var(--muted)}
 
+.t{width:100%;border-collapse:separate;border-spacing:0;overflow:clip;font-size:13px}
+.t th,.t td{padding:9px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.t thead th{color:var(--muted);font-weight:500;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;background:var(--inset)}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:0}
+.t .ev-id{font-family:var(--mono);font-weight:500;color:var(--id)}
+.t .ev-time{font-family:var(--mono);white-space:nowrap}
+.t .ev-src{color:var(--muted)}
+.table-box{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.table-box .t{min-width:680px}
+.gaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.gaps li{padding:9px 12px;background:var(--inset);border-radius:6px;font-size:13px}
+
 /* copilot, review */
 .chat-log{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--inset);border-radius:8px}
 .chat-message{padding:8px 12px;border-radius:8px;font-size:13px;max-width:92%}
@@ -173,7 +185,7 @@ textarea{min-height:72px;resize:vertical}
 .footer{padding:16px 24px 28px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 .footer span{display:block;margin-top:4px}
 @media (max-width:720px){
-  .metrics,.pipeline,.result-grid,.workspace-connect-grid,.rem-grid,.review-buttons{grid-template-columns:1fr}
+  .metrics,.pipeline,.result-grid,.gaps,.workspace-connect-grid,.rem-grid,.review-buttons{grid-template-columns:1fr}
   .rail,.side{max-width:none}
   .topbar{position:static}
 }
@@ -244,6 +256,23 @@ textarea{min-height:72px;resize:vertical}
             </div>
             <div class="info-note" id="pipeline-outcome">Run a case to see the workflow outcome. Individual tool calls and evidence-gate traces are not exposed by this API response.</div>
     </section>
+    <section class="panel panel-pad" id="evidence-timeline" aria-labelledby="timeline-heading" hidden>
+      <div class="section-title">
+        <div><span class="section-overline">Admitted evidence</span><h2 id="timeline-heading">Evidence timeline</h2></div>
+        <span class="pill blue">What the AI was allowed to read</span>
+      </div>
+      <p class="section-caption" id="timeline-status">Run an investigation to load its evidence.</p>
+      <div class="table-box" id="timeline-table-box" hidden>
+        <table class="t">
+          <thead><tr><th scope="col" style="width:16%">Time (UTC)</th><th scope="col" style="width:11%">Evidence</th><th scope="col" style="width:15%">Source</th><th scope="col" style="width:16%">Event</th><th scope="col" style="width:42%">Detail</th></tr></thead>
+          <tbody id="timeline-rows"></tbody>
+        </table>
+      </div>
+      <div id="timeline-gaps-box" hidden>
+        <h3>What we can't tell yet</h3>
+        <ul class="gaps" id="timeline-gaps"></ul>
+      </div>
+    </section>
             <section class="panel evidence-window" id="case-evidence-preview" aria-label="SOC-LAB-001 evidence summary">
               <div class="evidence-header"><div><span class="context-eyebrow">REGISTERED REPLAY SUMMARY</span><strong>Historical fixture metadata (not current run)</strong></div><span class="pill">UTC · NOV 22, 2026</span></div>
               <div class="timeline-events">
@@ -295,6 +324,7 @@ textarea{min-height:72px;resize:vertical}
   <aside class="side" aria-label="Decision and status">
     <section class="panel panel-pad" aria-label="Sign-in">
       <div class="section-title"><div><span class="section-overline">Identity</span><h2>Sign-in</h2></div></div>
+      <p class="state-line" id="signin-mode" role="status">Checking sign-in mode…</p>
           <div class="workspace-connect" id="sso-panel" hidden>
             <label class="form-label">Single sign-on (Keycloak, local lab)</label>
             <div class="workspace-inline"><button class="button small" type="button" id="sso-sign-in">Sign in with Keycloak</button><button class="button small" type="button" id="sso-sign-out" hidden>Sign out</button></div>
@@ -618,6 +648,7 @@ function resetCaseUI() {
   originalReviewReport = null; correctedPreview = null;
   byId("correction-editor").hidden = true;
   byId("soc-result-box").hidden = true;
+  byId("evidence-timeline").hidden = true;
   renderPlanner(null, false);
   byId("review-active").hidden = true;
   byId("review-preview").hidden = true;
@@ -680,6 +711,49 @@ function renderInvestigation(data, mcpRequested, agenticRequested = false) {
   }
   addCopilotMessage(data.alert_id + " returned status: " + friendlyStatus(data.analysis_status) + ". No action was executed: " + (data.action_executed === false ? "yes" : "check result") + ".", "assistant");
 }
+// ---------------- Evidence timeline (P8 1b) ----------------
+// Owner-only API; returns only evidence that passed validation and the injection scan.
+function resetTimeline(message) {
+  byId("timeline-rows").replaceChildren();
+  byId("timeline-gaps").replaceChildren();
+  byId("timeline-table-box").hidden = true;
+  byId("timeline-gaps-box").hidden = true;
+  byId("timeline-status").textContent = message;
+}
+function shortTime(value) {
+  const match = /T(\d\d:\d\d(:\d\d)?)/.exec(value || "");
+  return match ? match[1] : (value || "—");
+}
+async function loadEvidenceTimeline(threadId, token) {
+  byId("evidence-timeline").hidden = false;
+  resetTimeline("Loading admitted evidence…");
+  try {
+    const r = await authorizedFetch("/alerts/agent/investigations/" + encodeURIComponent(threadId) + "/evidence", token);
+    if (r.status === 409) { resetTimeline("This run was quarantined, so its evidence is not shown. The reason is in the investigation result."); return; }
+    if (!r.ok) { resetTimeline(authError(r.status, "Evidence timeline")); return; }
+    const data = await r.json();
+    if (!data || !Array.isArray(data.events)) throw new Error("bad");
+    const rows = data.events.map(ev => {
+      const tr = document.createElement("tr");
+      const cells = [["td", shortTime(ev.time), "ev-time"], ["th", ev.event_id, "ev-id"], ["td", ev.source || "—", "ev-src"], ["td", (ev.type || "—").replace(/_/g, " "), ""], ["td", ev.details || "—", ""]];
+      for (const [tag, text, cls] of cells) {
+        const cell = document.createElement(tag);
+        if (tag === "th") cell.scope = "row";
+        if (cls) cell.className = cls;
+        cell.textContent = text;
+        tr.appendChild(cell);
+      }
+      return tr;
+    });
+    byId("timeline-rows").replaceChildren(...rows);
+    byId("timeline-table-box").hidden = rows.length === 0;
+    const gaps = (Array.isArray(data.known_gaps) ? data.known_gaps : []).map(g => textEl("li", g));
+    byId("timeline-gaps").replaceChildren(...gaps);
+    byId("timeline-gaps-box").hidden = gaps.length === 0;
+    byId("timeline-status").textContent = rows.length + " admitted event" + (rows.length === 1 ? "" : "s") + (data.truncated ? " (list shortened)" : "") + ". Each AI statement must cite one of these IDs.";
+  } catch (_) { resetTimeline("Evidence timeline could not be loaded."); }
+}
+
 async function investigateAlert() {
   const button = byId("soc-investigate");
   const token = consumeToken("soc-token");
@@ -703,6 +777,7 @@ async function investigateAlert() {
     const data = await response.json();
     if (!data || typeof data.thread_id !== "string" || typeof data.alert_id !== "string" || typeof data.analysis_status !== "string" || typeof data.workflow_status !== "string" || typeof data.action_executed !== "boolean") throw new Error("Unexpected API response");
     renderInvestigation(data, mcp, agentic);
+    await loadEvidenceTimeline(data.thread_id, token);
   } catch (_) { setMessage("soc-result", "Investigation could not complete. Check FastAPI, MCP (if selected), and Ollama.", "bad"); }
   finally { investigationBusy = false; button.disabled = false; }
 }
@@ -1321,6 +1396,8 @@ async function loadSignInOptions() {
     const r = await fetch("/auth/config", {cache:"no-store", credentials:"omit"});
     if (!r.ok) return;
     const result = await r.json();
+    byId("signin-mode").textContent = result.mode === "local" ? "Local token mode: Keycloak sign-in is not enabled on this server."
+      : result.oidc ? "Keycloak sign-in enabled (mode: " + result.mode + ")." : "Sign-in settings problem on the server.";
     if (!result.oidc) {
       if (result.mode !== "local") { byId("sso-panel").hidden = false; ssoStatus("Keycloak sign-in is misconfigured on the server; ask the operator."); byId("sso-sign-in").hidden = true; }
       return;
@@ -1329,7 +1406,7 @@ async function loadSignInOptions() {
     byId("sso-panel").hidden = false;
     if (result.mode === "oidc") { byId("paste-connect").hidden = true; byId("paste-caption").hidden = true; }
     await completeSignIn();
-  } catch (e) { /* the page still works with pasted local tokens */ }
+  } catch (e) { byId("signin-mode").textContent = "Could not read the sign-in mode."; /* pasted local tokens still work */ }
 }
 byId("sso-sign-in").addEventListener("click", startSignIn);
 byId("sso-sign-out").addEventListener("click", signOut);

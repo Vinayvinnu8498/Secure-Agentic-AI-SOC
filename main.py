@@ -852,6 +852,32 @@ def preview_pending_review(
     }
 
 
+@app.get("/alerts/agent/investigations/{thread_id}/evidence")
+def investigation_evidence_timeline(
+    thread_id: str,
+    response: Response,
+    reviewer: ReviewerContext = Depends(get_authenticated_reviewer),
+):
+    """Evidence timeline for the investigation's owner (P8 1b).
+
+    Only evidence that passed validation and the injection scan; a quarantined
+    run has none. Five fields per event, size-limited, never cached.
+    """
+    from evidence_timeline import project_timeline
+
+    response.headers["Cache-Control"] = "no-store, private"
+    require_owned_review(thread_id, reviewer)
+    state = soc_graph.get_state({"configurable": {"thread_id": thread_id}}).values or {}
+    if state.get("guardrail_blocked") is not False:
+        raise HTTPException(status_code=409, detail="No admitted evidence for this investigation")
+    try:
+        timeline = project_timeline(state.get("validated_evidence_case"))
+    except ValueError:
+        raise HTTPException(status_code=409, detail="No admitted evidence for this investigation")
+    alert = state.get("alert") if isinstance(state.get("alert"), dict) else {}
+    return {"thread_id": thread_id, "alert_id": alert.get("alert_id"), **timeline}
+
+
 # --------------------------------------------------
 # Validated human correction preview (no graph changes)
 # --------------------------------------------------
