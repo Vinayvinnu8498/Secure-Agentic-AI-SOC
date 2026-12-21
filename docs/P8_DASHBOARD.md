@@ -116,4 +116,33 @@ signed out.
 - Also seen: the readiness pill read "degraded" for a moment at page load while `/health/ready` reported all checks ok
   seconds later. Likely a short time limit on the model check while Ollama is busy; open, small.
 
-Not yet: "AI chose" line live on the owner's laptop after an API restart; quarantine view (1d).
+1c committed as `f449b16` (2026-12-21) after the live check below; pre-push scan CLEAN (106 commits).
+
+### 1c live re-check after the API restart (2026-12-21, Claude in the owner's Chrome)
+
+- `/ai/transparency` now answered "Report focus": the new code was running.
+- New SOC-001 agent run: same trace (authentication, then device, then `sufficient_evidence`).
+- The review panel showed "AI chose to lead with: 'Repeated failed logins and a successful login may indicate
+  unauthorized access; …' (1 of 3 allowed options)". Three, not four: the agent did not collect the file event, so the
+  rules offered no file-access option. The option count follows the admitted evidence.
+- No sideways page scroll with the report loaded: the overflow fix is installed.
+- Only viewed; no decision was made by Claude.
+
+## 1d — Quarantine view (built 2026-12-21)
+
+Owner's choice (2026-12-21): quarantine view only. The injection test case (`CASE-001-PI-01`) stays in the tests: the
+evidence gateway approves only SOC-001, and making the attack case runnable would change that security boundary.
+
+- When a run is quarantined, a red "Quarantined" panel appears at the top of the case: each reason in plain English
+  with its code, any evidence-problem counts, and "Report: none produced · Evidence: not shown · Action executed
+  (from the API) · Analyst review: required".
+- Built only from the API's fixed reason codes and counts, never model text. A test checks that every code
+  `build_safe_diagnostics` can return (16) has an explanation.
+- The mock-up's "AI analysis: not run" was dropped: some quarantines happen after the model answered.
+
+Checked in the build workspace with a real run (no faked data): SOC-001 was quarantined with
+`EVIDENCE_INTEGRITY_FAILED` because this workspace has no model; the panel explained it as "the model's answer was
+missing or could not be verified", action executed No, no page errors, page fits at 1,280 px.
+
+A live quarantine on the owner's laptop can be produced honestly by running SOC-001 with Ollama stopped (the model
+call fails and the run must fail closed).
