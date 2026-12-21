@@ -550,6 +550,10 @@ function setPill(id, message, tone = "") {
   el.className = "pill" + (tone ? " " + tone : "");
 }
 function tidy(value) { return typeof value === "string" ? value.trim() : ""; }
+function runStatus(data) {
+  // workflow_status says the graph finished; analysis_status says how. Show the outcome a reader cares about.
+  return data && data.analysis_status === "quarantined" ? "Quarantined" : friendlyStatus(data && data.workflow_status);
+}
 function friendlyStatus(status) {
   return ({awaiting_human_review:"Awaiting review",completed:"Completed",human_rejected:"Rejected",human_approved:"Approved",quarantined:"Quarantined",unverified:"Unverified"})[status] || (status || "—");
 }
@@ -818,7 +822,7 @@ function renderInvestigation(data, mcpRequested, agenticRequested = false) {
     diagnostics: data.diagnostics && typeof data.diagnostics === "object" ? data.diagnostics : null
   };
   byId("metric-priority").textContent = data.priority || "—";
-  byId("metric-workflow").textContent = friendlyStatus(data.workflow_status);
+  byId("metric-workflow").textContent = runStatus(data);
   byId("metric-action").textContent = data.action_executed === false ? "No" : "Reported yes";
   byId("result-thread").textContent = data.thread_id;
   byId("result-priority").textContent = data.priority || "—";
@@ -831,7 +835,7 @@ function renderInvestigation(data, mcpRequested, agenticRequested = false) {
   byId("copilot-thread").value = data.thread_id;
   // A final API status is not evidence that every configured node ran.
   byId("pipeline").querySelectorAll(".pipeline-step").forEach(step => { step.dataset.state = "idle"; });
-  byId("pipeline-outcome").textContent = "API reported: " + friendlyStatus(data.workflow_status) + ". This does not provide per-node telemetry; MCP mode " + (mcpRequested ? "was requested." : "was not requested.");
+  byId("pipeline-outcome").textContent = "API reported: " + (data.analysis_status === "quarantined" ? "workflow finished, outcome quarantined" : friendlyStatus(data.workflow_status)) + ". This does not provide per-node telemetry; MCP mode " + (mcpRequested ? "was requested." : "was not requested.");
   setPill("mcp-label", mcpRequested ? "Preflight requested" : "Not requested", mcpRequested ? "blue" : "");
   renderQuarantine(data);
   if (data.analysis_status === "quarantined") {
@@ -1067,7 +1071,7 @@ async function submitReview(decision, useCorrection = false) {
     latestInvestigation.analysis_status = data.analysis_status;
     latestInvestigation.workflow_status = data.workflow_status;
     latestInvestigation.action_executed = false;
-    byId("metric-workflow").textContent = friendlyStatus(data.workflow_status);
+    byId("metric-workflow").textContent = runStatus(data);
     byId("metric-action").textContent = "No";
     byId("result-status").textContent = friendlyStatus(data.analysis_status);
     byId("result-action").textContent = "None executed";

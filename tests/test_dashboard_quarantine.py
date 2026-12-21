@@ -43,3 +43,17 @@ def test_view_is_cleared_for_each_new_run():
     assert "function resetCaseUI() {\r\n  renderQuarantine(null);" in PAGE or \
            "function resetCaseUI() {\n  renderQuarantine(null);" in PAGE
     assert SCRIPT.count("renderQuarantine(data);") == 1
+
+
+def test_a_quarantined_run_is_never_shown_as_completed():
+    # Found 2026-12-21 live: the status box said "Completed" while the case was quarantined.
+    helper = SCRIPT.split("function runStatus(data) {")[1].split("\n}")[0]
+    assert 'data.analysis_status === "quarantined" ? "Quarantined"' in helper
+    assert 'byId("metric-workflow").textContent = friendlyStatus(data.workflow_status)' not in SCRIPT
+    assert "workflow finished, outcome quarantined" in SCRIPT
+
+
+def test_model_readiness_check_allows_a_busy_cpu_model():
+    import inspect
+    import health
+    assert inspect.signature(health.check_local_model).parameters["timeout"].default == 3.0

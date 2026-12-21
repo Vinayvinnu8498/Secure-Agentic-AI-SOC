@@ -146,3 +146,40 @@ missing or could not be verified", action executed No, no page errors, page fits
 
 A live quarantine on the owner's laptop can be produced honestly by running SOC-001 with Ollama stopped (the model
 call fails and the run must fail closed).
+
+1d committed as `de6e692` (2026-12-21); pre-push scan CLEAN (107 commits).
+
+### 1d live run on the owner's laptop (2026-12-21, Claude in the owner's Chrome)
+
+- First attempt: the owner closed the Ollama window, but `/health/ready` still reported `local_model: ok` and the
+  run reached review normally. Closing the window had left Ollama's background process running. No decision was
+  made on that run.
+- The owner then stopped every Ollama process (`Get-Process ollama* | Stop-Process`; nothing left running).
+- SOC-001 run: **fail closed**. The red Quarantined panel showed `EVIDENCE_INTEGRITY_FAILED` ("the model's answer
+  was missing or could not be verified"), Report none produced, Evidence not shown, Action executed No, Analyst
+  review required. The decision gate said the case was not at the review checkpoint.
+- Seen and fixed: the status box and the workflow line said "Completed" for this quarantined run. They now say
+  "Quarantined" / "workflow finished, outcome quarantined".
+
+## Step 1 closing record (2026-12-21)
+
+**Built and checked live on the owner's laptop:** new analyst-console look (1a), evidence timeline (1b), agent trace
+and honest AI labels (1c), quarantine view (1d). Commits `f60cb36`, `d823274`, `f449b16`, `de6e692`.
+
+**Fixed along the way, each found by looking at the real page:** hidden buttons showing (Sign out), page wider than
+the window with a report loaded, Detail column cut on a scaled desktop, "Completed" shown for a quarantined run.
+
+**Corrected:** the product described the report as AI-written. The model only picks which evidence-backed option
+leads; the rules write the text. The panel and the review now say so.
+
+**Readiness flicker:** the page sometimes read "degraded" for a moment while `/health/ready` reported all checks ok
+seconds later. The model check uses `127.0.0.1` (not the Windows IPv6 delay seen with Keycloak), so the likely cause
+is a CPU-only Ollama answering slowly while busy. The optional check's limit is raised from 1.5 s to 3 s. Cause not
+proven; to be watched.
+
+**Still open after step 1:**
+- No Content-Security-Policy (next: P8 step 2).
+- The injection attack case is not runnable from the dashboard (owner's choice; it stays in the tests).
+- The intermittent Windows test failure from 21 Dec (P6 snapshot test) stays open.
+- Keycloak runs in development mode only.
+

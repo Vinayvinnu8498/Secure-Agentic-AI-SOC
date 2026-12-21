@@ -100,7 +100,9 @@ def check_disk_space(environ=None):
         return False
 
 
-def check_local_model(timeout=1.5):
+def check_local_model(timeout=3.0):
+    # 3 s, not 1.5 s: a CPU-only Ollama busy loading or running a model answered slowly enough that the page
+    # flickered to "degraded" while the model was working (seen 2026-12-21). Optional check only.
     try:
         with urlopen(OLLAMA_TAGS, timeout=timeout) as response:  # noqa: S310 - fixed loopback URL
             return response.status == 200
