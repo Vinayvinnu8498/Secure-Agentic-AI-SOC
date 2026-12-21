@@ -775,6 +775,15 @@ def require_owned_review(
 # Step 198C - Protected Review Preview
 # --------------------------------------------------
 
+def describe_ai_choice(contract, focus_id) -> dict | None:
+    """The model's only contribution to an evidence report: which allowed focus leads it (P8 1c)."""
+    choices = contract.choices()
+    chosen = choices.get(focus_id)
+    if chosen is None or not isinstance(chosen.text, str):
+        return None
+    return {"hypothesis": chosen.text, "option_count": len(choices)}
+
+
 @app.get("/alerts/agent/review/{thread_id}/preview")
 def preview_pending_review(
     thread_id: str,
@@ -825,6 +834,7 @@ def preview_pending_review(
     # but cannot be approved or edited into the current policy.
     approval_allowed = True
     correction_options = []
+    ai_choice = None
     try:
         current_focus = validate_current_review_report(state)
         if (state.get("use_evidence_case") is True
@@ -837,6 +847,7 @@ def preview_pending_review(
                 {"focus": focus, "corrected_report": render_claim_report(contract, focus)}
                 for focus in contract.choices() if focus != current_focus
             ]
+            ai_choice = describe_ai_choice(contract, current_focus)
     except (ValueError, TypeError, KeyError):
         approval_allowed = False
 
@@ -848,6 +859,7 @@ def preview_pending_review(
         "allowed_decisions": ["approve", "reject"] if approval_allowed else ["reject"],
         "approval_block_reason": None if approval_allowed else "REINVESTIGATION_REQUIRED",
         "correction_options": correction_options,
+        "ai_choice": ai_choice,
         "action_executed": False,
     }
 

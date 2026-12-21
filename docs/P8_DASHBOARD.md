@@ -57,3 +57,63 @@ quarantine message with no rows. The table drawing was then checked in a browser
 fed to the page (a drawing test, not a live run): 5 rows, 4 gaps, no page errors, phone width scrolls sideways.
 
 Not yet: a live run with admitted evidence on the owner's laptop.
+
+1b committed as `d823274` (2026-12-21); pre-push scan CLEAN (105 commits).
+
+### 1b live run on the owner's laptop (2026-12-21)
+
+- Keycloak sign-in as analyst1 (top bar: "analyst1 · security_analyst · Keycloak"), Ollama and the MCP gateway running.
+- SOC-001 run reached analyst review. The evidence timeline showed the 5 admitted events (EV-001 to EV-005) and the
+  4 known gaps from the real run.
+- The protected report matched the timeline: 5 observations each citing its own event, one hedged hypothesis citing
+  EV-001 to EV-003, ATT&CK candidate T1110, gaps and read-only next steps.
+- Seen on the owner's desktop: the Detail column needed sideways scrolling (the phone-width rule also applied on a
+  scaled desktop). Fixed in 1c.
+
+## 1c — Agent trace view and honest AI labels (built 2026-12-21)
+
+**Correction found while building 1c (owner's question: is the report really AI-written?).** In the evidence report
+path the model does not write the report. The rules compile a claim contract of evidence-supported options from the
+admitted evidence; the model only picks which option leads (`analyze_bounded_evidence_case_with_ollama`,
+`evidence_claim_contract.render_claim_report`). For SOC-001 there are 4 options; the 21 Dec run chose
+"authentication follow-up". Three places described this wrongly and are corrected:
+- the AI transparency panel said "Alert analysis: Drafts an analysis of a validated alert" → now "Report focus", with
+  the role stated exactly;
+- the same panel said "Investigation steps: none (rules decide)" with no exception → true for Microsoft investigations
+  only; SOC-001's optional evidence selection does use the model, within limits, and is now its own row;
+- the dashboard said "AI-generated content", "View protected AI report", "Reject AI report" → reworded; the review
+  panel now states "AI chose to lead with: … (1 of N allowed options)" from the API (`ai_choice` in the preview).
+
+**Trace view.** When "Bounded agentic evidence selection" is on, the page shows each step the AI chose (category and
+event IDs), the stop reason checked by policy, the coverage (successful sign-in seen, activity after sign-in seen,
+still needed), and the rules the agent cannot break. Each rule was checked against `soc_graph.py`, and a test ties
+the list to the code. The mock-up's "gateway checked role and case grant" on every step was dropped: in this path the
+gateway is used only when the MCP option is on. The model's own reasoning text is never shown.
+
+**Fixes.** `[hidden]` now always wins over a style's display (found by Claude in the owner's Chrome: Sign out showed
+while signed out). The timeline's minimum width applies only on small screens.
+
+Checked in the build workspace: 1,956 tests pass; the trace drawing was checked in a browser with a realistic API
+answer (a drawing test, not a live run): 2 steps, stop "enough evidence", no page errors; Sign out hidden while
+signed out.
+
+### 1c live run on the owner's laptop (2026-12-21), checked by Claude in the owner's Chrome
+
+- Owner signed in to Keycloak as analyst1 in the tab; Claude never typed the password.
+- SOC-001 with bounded agentic evidence selection, Ollama and the MCP gateway running. Real trace: step 1 AI chose
+  `authentication` (EV-001, EV-002, EV-003); step 2 AI chose `device` (EV-004); stop `sufficient_evidence`
+  (successful sign-in seen, activity after sign-in seen, still needed: none). EV-005 (file) was not collected, and the
+  timeline correctly showed 4 admitted events. The mock-up's example run happened to match this real run.
+- Sign out was hidden while signed out (the `[hidden]` fix works in the owner's Chrome).
+- The "AI chose to lead with" line did not appear. Claude checked `/ai/transparency` in the same Chrome and found the
+  API still answering "Alert analysis": the API had not been restarted after the zip was installed, so the old Python
+  code was running while the new page was served. Not a 1c defect; to be re-checked after a restart.
+- **New defect found:** with the report loaded, the page was wider than the window. Reproduced in the workspace with
+  the real SOC-001 report from `render_claim_report` (page 1,365 px in a 1,280 px window). Cause: the "Cited evidence
+  IDs" labels could not shrink or wrap. Fixed: labels stack under their text and wrap; the side column may shrink.
+  After the fix the page fits at 1,024, 1,280 and 1,440 px, and the "AI chose to lead with … (1 of 4 allowed
+  options)" line showed with the new API code.
+- Also seen: the readiness pill read "degraded" for a moment at page load while `/health/ready` reported all checks ok
+  seconds later. Likely a short time limit on the model check while Ollama is busy; open, small.
+
+Not yet: "AI chose" line live on the owner's laptop after an API restart; quarantine view (1d).

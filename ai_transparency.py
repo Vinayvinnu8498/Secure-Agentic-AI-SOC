@@ -22,16 +22,24 @@ def _load(name):
 
 def ai_in_use():
     return [
-        {"feature": "Alert analysis", "model": "local Ollama model (llama3.2)",
-         "role": "Drafts an analysis of a validated alert.",
+        {"feature": "Report focus", "model": "local Ollama model (llama3.2)",
+         "role": "Picks which evidence-supported hypothesis the report leads with, from options the rules "
+                 "prepared. The report text itself is written by rules from the admitted evidence.",
          "guardrails": ["prompt-injection inspection of the evidence before the model",
-                        "privacy masking before the model", "schema-checked output; invalid output is quarantined",
+                        "privacy masking before the model",
+                        "the answer must be one of the allowed options, or the case is quarantined",
+                        "the finished report is re-checked against the evidence",
                         "human review required before use"]},
+        {"feature": "Evidence selection (SOC-001 lab, optional)", "model": "local Ollama model (llama3.2)",
+         "role": "When switched on, picks the next kind of evidence to fetch and when to stop.",
+         "guardrails": ["at most 3 evidence steps", "only approved categories, never twice",
+                        "cannot finish before collecting evidence; an early stop is corrected by policy",
+                        "a malformed choice quarantines the case", "can only choose evidence, never act"]},
         {"feature": "Report copilot", "model": "local Ollama model (llama3.2)",
          "role": "Answers questions about a report a human already approved.",
          "guardrails": ["only approved, unchanged reports", "the question is handled as untrusted text",
                         "every answer is marked not verified", "cannot trigger any action"]},
-        {"feature": "Investigation steps", "model": "none (rules decide)",
+        {"feature": "Microsoft investigation steps", "model": "none (rules decide)",
          "role": "Chooses evidence to fetch and when to stop.",
          "guardrails": ["deterministic policy", "model adviser is shadow-only and cannot change a decision"]},
     ]

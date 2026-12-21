@@ -19,6 +19,7 @@
   --mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{scroll-behavior:smooth;scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
 a{color:var(--id)}a:hover{color:#B9D2FF}
@@ -43,7 +44,7 @@ p{margin:0}
 .console{display:flex;flex-wrap:wrap;gap:20px;align-items:flex-start;padding:20px 24px}
 .rail{flex:1 1 230px;max-width:270px;display:flex;flex-direction:column;gap:16px}
 .center{flex:999 1 560px;min-width:0;display:flex;flex-direction:column;gap:16px}
-.side{flex:1 1 320px;max-width:400px;display:flex;flex-direction:column;gap:16px}
+.side{flex:1 1 320px;max-width:400px;min-width:0;display:flex;flex-direction:column;gap:16px}
 .below{display:flex;flex-direction:column;gap:16px;padding:0 24px 24px}
 .rail-label{font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
 .nav{display:flex;flex-direction:column;gap:2px}
@@ -111,8 +112,8 @@ textarea{min-height:72px;resize:vertical}
 .value-with-action{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .report-section{margin-top:14px}
 .report-section h3{margin:0 0 8px;font-size:13.5px}
-.report-entry{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}
-.report-entry small{flex:none;font-family:var(--mono);font-size:12px;color:var(--id)}
+.report-entry{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-bottom:1px solid var(--line)}
+.report-entry small{font-family:var(--mono);font-size:12px;color:var(--id);overflow-wrap:anywhere}
 .report-section ul{margin:0;padding-left:18px;color:var(--soft)}
 .disclosure{margin-top:12px;font-size:12.5px;color:var(--muted)}
 .disclosure pre{max-height:240px;overflow:auto;padding:10px;background:var(--inset);border-radius:8px;font-family:var(--mono);font-size:12px;color:var(--soft)}
@@ -143,9 +144,26 @@ textarea{min-height:72px;resize:vertical}
 .t .ev-time{font-family:var(--mono);white-space:nowrap}
 .t .ev-src{color:var(--muted)}
 .table-box{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
-.table-box .t{min-width:680px}
 .gaps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
 .gaps li{padding:9px 12px;background:var(--inset);border-radius:6px;font-size:13px}
+
+.trace{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.trace-step{display:flex;gap:14px}
+.trace-rail{display:flex;flex-direction:column;align-items:center;width:28px;flex:none}
+.trace-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:12px;background:var(--ai-bg);border:2px solid var(--ai);color:var(--ai-soft)}
+.trace-line{flex:1;width:2px;min-height:14px;background:var(--line)}
+.trace-card{flex:1;margin-bottom:12px;padding:12px 14px;background:var(--inset);border:1px solid var(--line);border-radius:10px}
+.trace-card .trace-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}
+.trace-ai{color:var(--ai-soft)}
+.trace-ids{font-family:var(--mono);font-size:12px;color:var(--id)}
+.trace-ok{margin-top:6px;font-size:12px;color:var(--ok-soft)}
+.trace-stop{padding:12px 14px;border-radius:10px;border:1px solid #24503A;background:#13201A}
+.trace-stop.short{border-color:#5A4214;background:#211A0C}
+.trace-stop .trace-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-bottom:8px}
+.coverage{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.coverage li{padding:9px 12px;background:rgba(0,0,0,.18);border-radius:6px;font-size:13px}
+.rules{margin:0;padding:12px 14px 12px 32px;border:1px dashed var(--line-2);border-radius:10px;font-size:12.5px;color:var(--soft)}
+.ai-choice{margin-bottom:10px;padding:10px 12px;background:var(--ai-bg);border-radius:8px;font-size:13px;color:var(--ai-soft)}
 
 /* copilot, review */
 .chat-log{max-height:280px;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:10px;background:var(--inset);border-radius:8px}
@@ -185,7 +203,8 @@ textarea{min-height:72px;resize:vertical}
 .footer{padding:16px 24px 28px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 .footer span{display:block;margin-top:4px}
 @media (max-width:720px){
-  .metrics,.pipeline,.result-grid,.gaps,.workspace-connect-grid,.rem-grid,.review-buttons{grid-template-columns:1fr}
+  .table-box .t{min-width:680px}
+  .metrics,.pipeline,.result-grid,.gaps,.coverage,.workspace-connect-grid,.rem-grid,.review-buttons{grid-template-columns:1fr}
   .rail,.side{max-width:none}
   .topbar{position:static}
 }
@@ -256,6 +275,26 @@ textarea{min-height:72px;resize:vertical}
             </div>
             <div class="info-note" id="pipeline-outcome">Run a case to see the workflow outcome. Individual tool calls and evidence-gate traces are not exposed by this API response.</div>
     </section>
+    <section class="panel panel-pad" id="agent-trace" aria-labelledby="trace-heading" hidden>
+      <div class="section-title">
+        <div><span class="section-overline">Agent trace</span><h2 id="trace-heading">How the agent investigated this case</h2></div>
+        <span class="pill" id="trace-pill">Agentic mode</span>
+      </div>
+      <p class="section-caption" id="trace-summary">The AI picks the next kind of evidence; code-enforced rules decide whether it may. Only checked facts are shown here, never the model's own reasoning text.</p>
+      <ol class="trace" id="trace-steps"></ol>
+      <div class="trace-stop" id="trace-stop" hidden>
+        <div class="trace-head"><strong id="trace-stop-title">Stop checked by policy</strong><span class="mono" id="trace-stop-code"></span></div>
+        <ul class="coverage" id="trace-coverage"></ul>
+      </div>
+      <h3>Rules the agent cannot break</h3>
+      <ul class="rules" aria-label="Rules the agent cannot break">
+        <li>At most 3 evidence steps</li>
+        <li>Only approved categories, never twice</li>
+        <li>Cannot finish before collecting evidence; an early stop is corrected by policy</li>
+        <li>A malformed choice quarantines the case</li>
+        <li>Can only choose evidence, never take an action</li>
+      </ul>
+    </section>
     <section class="panel panel-pad" id="evidence-timeline" aria-labelledby="timeline-heading" hidden>
       <div class="section-title">
         <div><span class="section-overline">Admitted evidence</span><h2 id="timeline-heading">Evidence timeline</h2></div>
@@ -299,7 +338,6 @@ textarea{min-height:72px;resize:vertical}
                 <div><div class="field-label">Evidence guardrail</div><div class="field-value" id="result-guardrail">—</div></div>
                 <div><div class="field-label">Containment</div><div class="field-value" id="result-action">—</div></div>
               </div>
-              <section class="report-section" id="planner-result" hidden><h3>Backend-reported evidence selection</h3><p id="planner-summary" class="form-help"></p><div id="planner-selections"></div></section>
               <details class="disclosure"><summary>View safe API metadata / diagnostics</summary><pre id="soc-details"></pre></details>
             </div>
           </section>
@@ -342,13 +380,14 @@ textarea{min-height:72px;resize:vertical}
               <label class="form-label" for="review-token">Analyst JWT (optional when connected above)</label>
               <input id="review-token" class="input" type="password" placeholder="Paste reviewer JWT" autocomplete="off" autocapitalize="off" spellcheck="false">
               <p class="form-help">Use a connected analyst role or paste a temporary JWT for this one request.</p>
-              <div class="action-row" style="margin-top:13px"><button id="fetch-review" type="button" class="button">View protected AI report</button></div>
+              <div class="action-row" style="margin-top:13px"><button id="fetch-review" type="button" class="button">View protected report</button></div>
               <p id="review-message" class="status-text" role="status" aria-live="polite"></p>
             </div>
             <div id="review-preview" hidden>
-              <div class="warning-note">AI-generated content is <b>unverified</b>. Evidence IDs indicate citations, not proof that every hypothesis is supported. Check assumptions before deciding.</div>
+              <div class="ai-choice" id="review-ai-choice" hidden></div>
+              <div class="warning-note">Report text is written by rules from the admitted evidence; the AI only chose which supported hypothesis leads. It is <b>unverified</b>. Evidence IDs indicate citations, not proof that every hypothesis is supported. Check assumptions before deciding.</div>
               <div id="report-sections" class="review-content"></div>
-              <div class="review-buttons"><button id="review-reject" class="button danger" type="button">Reject AI report</button><button id="review-approve" class="button" type="button">Approve original report</button></div>
+              <div class="review-buttons"><button id="review-reject" class="button danger" type="button">Reject report</button><button id="review-approve" class="button" type="button">Approve original report</button></div>
               <div id="correction-editor" class="correction-editor" hidden>
                 <div class="subhead"><div><strong>Analyst report correction</strong><p>Only SOC-001. Original evidence observations and MITRE candidates stay read-only.</p></div><span class="pill amber">Needs validation</span></div>
                 <div id="correction-hypotheses"></div>
@@ -626,20 +665,52 @@ function updateInvestigationMode() {
   setPill("investigation-mode", selectedCase === "SOC-LAB-001" ? "Historical evidence replay" :
     (agentic ? "Bounded agentic" : "Full evidence") + (mcp ? " + MCP preflight" : ""), agentic || mcp ? "blue" : "");
 }
+const STOP_TEXT = {
+  sufficient_evidence: ["Stopped: enough evidence", false],
+  hard_limit_sufficient: ["Stopped at the 3-step limit, with enough evidence", false],
+  hard_limit_insufficient: ["Stopped at the 3-step limit, evidence still missing", true],
+};
 function renderPlanner(planner, requested) {
-  const panel = byId("planner-result"), list = byId("planner-selections");
+  const panel = byId("agent-trace"), list = byId("trace-steps");
   panel.hidden = !requested;
   list.replaceChildren();
+  byId("trace-coverage").replaceChildren();
+  byId("trace-stop").hidden = true;
   if (!requested) return;
   if (!planner || planner.trace_available !== true || !Array.isArray(planner.selections)) {
-    byId("planner-summary").textContent = "Agentic mode requested; no validated selection trace returned.";
+    setPill("trace-pill", "No trace", "amber");
+    byId("trace-summary").textContent = "Agentic mode was requested, but no validated selection trace was returned.";
     return;
   }
-  byId("planner-summary").textContent = "Recorded selection steps: " + String(planner.steps) +
-    " · Termination: " + String(planner.termination_reason || "not reported") +
-    ". Selection trace only, not complete node telemetry or proof of compromise.";
-  for (const selection of planner.selections) {
-    appendReportEntry(list, String(selection.category), selection.event_ids);
+  setPill("trace-pill", String(planner.steps) + " of 3 steps", "blue");
+  byId("trace-summary").textContent = "The AI picked each kind of evidence below; each pick was accepted by policy before it ran. Only checked facts are shown, never the model's own reasoning text.";
+  planner.selections.forEach((selection, index) => {
+    const li = textEl("li", "", "trace-step");
+    const rail = textEl("div", "", "trace-rail");
+    rail.append(textEl("span", String(index + 1), "trace-dot"));
+    if (index < planner.selections.length - 1 || planner.termination_reason) rail.append(textEl("span", "", "trace-line"));
+    const card = textEl("div", "", "trace-card");
+    const head = textEl("div", "", "trace-head");
+    const label = textEl("span", "");
+    label.append(textEl("span", "AI chose · ", "trace-ai"), textEl("strong", String(selection.category)));
+    const ids = Array.isArray(selection.event_ids) ? selection.event_ids.join(" ") : "";
+    head.append(label, textEl("span", ids || "no events returned", "trace-ids"));
+    card.append(head, textEl("div", "✓ Accepted by policy: approved category, not repeated", "trace-ok"));
+    li.append(rail, card);
+    list.appendChild(li);
+  });
+  const stop = STOP_TEXT[planner.termination_reason];
+  if (stop && planner.coverage) {
+    byId("trace-stop").hidden = false;
+    byId("trace-stop").classList.toggle("short", stop[1]);
+    byId("trace-stop-title").textContent = stop[0];
+    byId("trace-stop-code").textContent = planner.termination_reason;
+    const c = planner.coverage;
+    const needed = Array.isArray(c.needed_categories) && c.needed_categories.length ? c.needed_categories.join(", ") : "none";
+    byId("trace-coverage").replaceChildren(
+      textEl("li", (c.successful_login_observed ? "✓ " : "✕ ") + "Successful sign-in seen"),
+      textEl("li", (c.post_login_context_observed ? "✓ " : "✕ ") + "Activity after sign-in seen"),
+      textEl("li", "Still needed: " + needed));
   }
 }
 function resetCaseUI() {
@@ -653,6 +724,7 @@ function resetCaseUI() {
   byId("review-active").hidden = true;
   byId("review-preview").hidden = true;
   byId("review-empty").hidden = false;
+  byId("review-ai-choice").hidden = true;
   byId("report-sections").replaceChildren();
   byId("review-token").value = "";
   byId("review-note").textContent = "No report is loaded into the page until an authenticated reviewer explicitly requests its preview.";
@@ -801,7 +873,7 @@ function renderReviewPreview(rawAnalysis) {
   let analysis = rawAnalysis;
   if (typeof rawAnalysis === "string") { try { analysis = JSON.parse(rawAnalysis); } catch (_) { analysis = null; } }
   if (!analysis || typeof analysis !== "object" || Array.isArray(analysis)) {
-    const section = makeReportSection("AI report (unparsed text)");
+    const section = makeReportSection("Report (unparsed text)");
     appendReportEntry(section, typeof rawAnalysis === "string" ? rawAnalysis : "Report format not recognized", []);
     return;
   }
@@ -890,6 +962,10 @@ async function fetchReview() {
     const data = await response.json();
     if (!data || data.thread_id !== latestInvestigation.investigation_id || data.analysis_status !== "unverified" || data.action_executed !== false || !Array.isArray(data.allowed_decisions) || !data.allowed_decisions.includes("reject")) throw new Error("Invalid preview contract");
     renderReviewPreview(data.ai_analysis);
+    const choice = data.ai_choice;
+    byId("review-ai-choice").hidden = !(choice && typeof choice.hypothesis === "string");
+    if (choice && typeof choice.hypothesis === "string")
+      byId("review-ai-choice").textContent = "AI chose to lead with: \u201c" + choice.hypothesis + "\u201d (1 of " + Number(choice.option_count) + " allowed options).";
     byId("review-preview").hidden = false;
     reviewLoaded = true;
     byId("review-approve").disabled = !data.allowed_decisions.includes("approve");
