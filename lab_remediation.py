@@ -149,13 +149,15 @@ class LabRemediationService:
             raise ValueError("Expected a canonical UUIDv4") from exc
 
     @staticmethod
-    def _proposal(db: sqlite3.Connection, proposal_id: str) -> sqlite3.Row:
+    def _proposal(db: sqlite3.Connection, proposal_id: str) -> dict:
+        # A plain dict, not sqlite3.Row: same column-name access, and the type is obvious to readers and
+        # static analysis (SonarQube read Row indexing as tuple indexing, python:S6663).
         row = db.execute(
             "SELECT * FROM lab_proposals WHERE proposal_id=?", (proposal_id,)
         ).fetchone()
         if row is None:
             raise LabConflict("Unknown remediation proposal")
-        return row
+        return dict(row)
 
     def _event(self, db: sqlite3.Connection, proposal_id: str, event: str,
                actor_id: str, target_version: int | None = None) -> None:
@@ -205,7 +207,7 @@ class LabRemediationService:
             return self._public_proposal(self._proposal(db, proposal_id))
 
     @staticmethod
-    def _public_proposal(row: sqlite3.Row) -> dict:
+    def _public_proposal(row) -> dict:
         return {field: row[field] for field in (
             "proposal_id", "case_id", "thread_id", "action_name", "target_id",
             "requested_by", "expected_version", "status", "approved_by",
@@ -255,10 +257,10 @@ class LabRemediationService:
             )
             if changed.rowcount != 1:
                 raise LabConflict("Target precondition changed; no action executed")
-            target = db.execute(
+            target = dict(db.execute(
                 "SELECT status,version FROM lab_targets WHERE target_id=?",
                 (row["target_id"],),
-            ).fetchone()
+            ).fetchone())
             if target["status"] != "disabled" or target["version"] != row["expected_version"] + 1:
                 raise RuntimeError("Post-execution verification failed")
             db.execute(
@@ -291,10 +293,10 @@ class LabRemediationService:
             )
             if changed.rowcount != 1:
                 raise LabConflict("Target changed; rollback denied")
-            target = db.execute(
+            target = dict(db.execute(
                 "SELECT status,version FROM lab_targets WHERE target_id=?",
                 (row["target_id"],),
-            ).fetchone()
+            ).fetchone())
             if target["status"] != "active" or target["version"] != row["executed_version"] + 1:
                 raise RuntimeError("Rollback verification failed")
             db.execute(

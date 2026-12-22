@@ -1,7 +1,6 @@
 # P8 step 3 — Local Jenkins + SonarQube pipeline
 
-Status: **built 2026-12-21; files checked in the build workspace only.** Jenkins and SonarQube could not be
-downloaded there, so the first real run is on the owner's laptop.
+Status: **working on the owner's laptop (first green run 2026-12-22, build #2).** Committed `28a4c56`.
 
 ## What it is
 
@@ -35,9 +34,17 @@ Tokens are typed only into Jenkins, SonarQube and GitHub screens. Never paste th
 2. `docker compose --profile ci up -d --build jenkins sonarqube` — first time downloads about 2 GB and builds.
 3. `python scripts\ci_lab.py check` — repeat until both say PASS (SonarQube can take 2–3 minutes).
 4. **SonarQube** `http://127.0.0.1:9000`: log in `admin` / `admin`; it forces a new password.
-   - My Account → Security → generate a **Global Analysis** token. Copy it for step 6.
-   - Administration → Configuration → Webhooks → Create: name `jenkins`,
-     URL `http://jenkins:8080/sonarqube-webhook/` (lets Jenkins learn the quality-gate result).
+   - `http://127.0.0.1:9000/account/security` → generate a **Global Analysis** token. Copy it for step 6.
+   - Find this project's Docker network range:
+     `docker network inspect secure-ai-soc_default --format "{{(index .IPAM.Config 0).Subnet}}"`.
+     In `http://127.0.0.1:9000/admin/settings?category=security`, add **only that range** under "Allowed
+     addresses" for webhooks. Keep "Enable local webhooks validation" **on**. (SonarQube blocks webhooks to private
+     addresses by default, and `jenkins` is a private Docker address.)
+   - `http://127.0.0.1:9000/admin/webhooks` → Create: name `jenkins`,
+     URL `http://jenkins:8080/sonarqube-webhook/`. The dialog can be taller than the window and hide its Create
+     button: press **Enter** in the URL field to submit.
+   - If the network is ever recreated (`docker compose down`), its range may change: the quality-gate step then
+     waits until its timeout. Update the allowed range.
 5. **GitHub**: Settings → Developer settings → Fine-grained tokens → Generate: only this repository,
    permission **Contents: Read-only**, a short expiry (for example 30 days).
 6. **Jenkins** `http://127.0.0.1:8090`, log in as `soc-ci-admin`. Manage Jenkins → Credentials → System →
@@ -57,8 +64,36 @@ Tokens are typed only into Jenkins, SonarQube and GitHub screens. Never paste th
 - Fix: this project's Jenkins is published on `127.0.0.1:8090` instead. Inside Docker it still listens on 8080, so the
   SonarQube webhook URL `http://jenkins:8080/sonarqube-webhook/` is unchanged. The other program was left alone.
 
+## Laptop runs 2–3 (2026-12-21/22)
+
+- SonarQube set up by the owner (new admin password, analysis token). Webhook validation kept on; allowed address
+  `172.23.0.0/16` (this project's Docker network only) and the webhook created by Claude in the owner's Chrome with
+  the owner's explicit approval. The owner's dialog could not be submitted because its Create button was below the
+  window; Enter submitted it.
+- Credentials `github-read` (fine-grained, this repository only, Contents read-only, 30 days) and `sonar-token`
+  were entered by the owner in Jenkins. Claude never saw either token.
+- Build #1: **failed** — "Jenkinsfile not found". The step 3 files were not yet pushed (Jenkins reads the Jenkinsfile
+  from GitHub). The GitHub credential worked. Fixed by committing `28a4c56` first.
+- Build #2: **SUCCESS** in about 6 minutes. Secret scan CLEAN (110 commits); **1,979 passed**; coverage and JUnit
+  reports imported by SonarQube; analysis successful; **quality gate OK** (answer received 9 s after analysis, so
+  the webhook works). On a first analysis the default gate has no earlier baseline, so OK there proves little.
+
+## First SonarQube findings and what was done (2026-12-22)
+
+Measured on build #2: 21,484 lines, 1,979 tests, coverage 82.3%, duplication 0.1%, 2 code smells, 0 security
+hotspots, **1 vulnerability (security rating D)**, **20 bugs (reliability rating C)**.
+
+- **Vulnerability `docker:S6470`, `Dockerfile` line 23, `COPY . .`.** No secret was in the image: `.dockerignore`
+  excluded them, and tests check that list. But a deny-list misses any new sensitive file someone forgets to add.
+  **Fixed:** the image now copies an allow-list (`*.py`, `dashboard.html`, `Data/`); `.dockerignore` stays as a
+  second layer. Computed contents: 106 Python files, `dashboard.html`, 3 synthetic case files. A test forbids a
+  whole-folder copy.
+- **20 bugs `python:S6663`, `lab_remediation.py`.** False positives: rows are `sqlite3.Row`, which supports column
+  names; SonarQube read them as tuples. **Cleaned up** rather than muted: rows read by `_proposal` and the two
+  post-change target checks are converted to plain dicts. Same behaviour (1,980 tests pass).
+- Next pipeline run should confirm the ratings; recorded when it happens.
+
 ## Honest limits
 
-- Not yet run anywhere: the first laptop run may need fixes (plugin versions, SonarQube start-up time).
 - If the quality gate step waits until its 10-minute timeout, the webhook in step 4 is missing or wrong.
 - The local lab tests are slow on a busy laptop; stop Ollama and Keycloak while the pipeline runs if needed.

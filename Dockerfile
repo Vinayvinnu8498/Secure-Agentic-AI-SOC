@@ -20,7 +20,11 @@ RUN groupadd --system --gid 10001 soc \
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY . .
+# Only what the service runs: an allow-list, not the whole folder (SonarQube docker:S6470).
+# .dockerignore still applies as a second layer.
+COPY *.py ./
+COPY dashboard.html ./
+COPY Data/ ./Data/
 RUN mkdir -p /data/state /app/logs \
  && chown -R soc:soc /data /app/logs \
  && chmod -R a-w /app/*.py /app/Data /app/dashboard.html

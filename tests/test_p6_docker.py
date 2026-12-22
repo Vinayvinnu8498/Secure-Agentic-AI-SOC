@@ -13,7 +13,14 @@ IGNORE = [line.strip() for line in (ROOT / ".dockerignore").read_text(encoding="
 
 def test_image_runs_as_an_unprivileged_user_with_a_readiness_healthcheck():
     assert re.search(r"^USER soc$", DOCKERFILE, re.M)
-    assert DOCKERFILE.index("USER soc") > DOCKERFILE.index("COPY . .")
+    assert DOCKERFILE.index("USER soc") > DOCKERFILE.index("COPY *.py ./")
+
+
+def test_image_copies_an_allow_list_not_the_whole_folder():
+    # SonarQube docker:S6470 (2026-12-21): a whole-folder copy relies only on .dockerignore.
+    copies = re.findall(r"^COPY (.+)$", INSTRUCTIONS, re.M)
+    assert copies == ["requirements.txt .", "*.py ./", "dashboard.html ./", "Data/ ./Data/"]
+    assert not re.search(r"^COPY \.\s", INSTRUCTIONS, re.M)
     assert "/health/ready" in DOCKERFILE and "HEALTHCHECK" in DOCKERFILE
     assert "SOC_SECRET_STORE=off" in DOCKERFILE
 
