@@ -91,6 +91,12 @@ hotspots, **1 vulnerability (security rating D)**, **20 bugs (reliability rating
 - **20 bugs `python:S6663`, `lab_remediation.py`.** False positives: rows are `sqlite3.Row`, which supports column
   names; SonarQube read them as tuples. **Cleaned up** rather than muted: rows read by `_proposal` and the two
   post-change target checks are converted to plain dicts. Same behaviour (1,980 tests pass).
+- Laptop rebuild of the allow-list image (2026-12-22, commit `f7e3eec`): built; `/app` held only the Python
+  files, `dashboard.html`, `Data/`, `logs/` and `requirements.txt`; `import main, mcp_server` OK.
+  **It also held `start_soc_lab.py`**, the owner's untracked local launcher: a `*.py` copy takes every root
+  `.py` file in the folder, tracked or not. (The old `COPY . .` copied it too.) Now listed in `.dockerignore`,
+  with a test. Jenkins is not affected (it builds from git), but local builds were.
+- Container start test: not yet done (port 8765 was still held by the API running outside Docker).
 - Next pipeline run should confirm the ratings; recorded when it happens.
 
 ## Honest limits

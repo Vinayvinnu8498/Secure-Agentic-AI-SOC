@@ -21,6 +21,11 @@ def test_image_copies_an_allow_list_not_the_whole_folder():
     copies = re.findall(r"^COPY (.+)$", INSTRUCTIONS, re.M)
     assert copies == ["requirements.txt .", "*.py ./", "dashboard.html ./", "Data/ ./Data/"]
     assert not re.search(r"^COPY \.\s", INSTRUCTIONS, re.M)
+
+
+def test_untracked_local_launcher_stays_out_of_the_image():
+    # Found on the laptop rebuild (2026-12-22): COPY *.py also takes untracked root files.
+    assert "start_soc_lab.py" in IGNORE
     assert "/health/ready" in DOCKERFILE and "HEALTHCHECK" in DOCKERFILE
     assert "SOC_SECRET_STORE=off" in DOCKERFILE
 

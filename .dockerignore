@@ -26,6 +26,9 @@ logs
 backups
 soc-backup-*
 
+# Local-only helpers that are not in git (the *.py copy would otherwise pick them up)
+start_soc_lab.py
+
 # Not needed at run time
 tests
 docs
