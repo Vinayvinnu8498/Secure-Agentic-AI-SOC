@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 import json
 import shutil
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -36,7 +37,7 @@ def append(settings, count):
 
 
 def backup(original, target):
-    with sqlite3.connect(original) as source, sqlite3.connect(target) as destination:
+    with closing(sqlite3.connect(original)) as source, closing(sqlite3.connect(target)) as destination:
         source.backup(destination)
 
 
@@ -61,7 +62,7 @@ def test_rotation_and_exact_head_survive_reopen_and_route_through_audit_writer(s
     for n in range(8):
         audit_log.write_audit_event("tool_access_allowed", "success", actor_id=f"fixture-actor-{n}")
     assert not audit_log.AUDIT_LOG_PATH.exists()
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         assert connection.execute("SELECT segment, COUNT(*) FROM audit_events_v2 GROUP BY segment").fetchall() == [
             (1, 3), (2, 3), (3, 2),
         ]
@@ -95,7 +96,7 @@ def test_exact_head_rejects_tail_and_rotation_truncation_at_verify_and_append(se
     monkeypatch.setattr("segmented_audit_integrity.SEGMENT_EVENTS", 3)
     initialize_segmented_integrity(settings)
     append(settings, 5)
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         connection.execute(delete)
     with pytest.raises(AuditIntegrityError, match="trusted head"):
         verify_integrity(settings)
@@ -113,7 +114,7 @@ def test_complete_scan_detects_historical_deletion_corruption_and_replay(setting
     monkeypatch.setattr("segmented_audit_integrity.SEGMENT_EVENTS", 3)
     initialize_segmented_integrity(settings)
     append(settings, 7)
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         connection.execute(sql)
     with pytest.raises(AuditIntegrityError, match="verification failed|authentication failed"):
         verify_integrity(settings)
@@ -155,7 +156,7 @@ def test_unsigned_and_cross_stream_head_changes_are_rejected(settings):
     append(settings, 2)
     with pytest.raises(AuditIntegrityError, match="authority is unavailable"):
         verify_integrity(replace(settings, stream="other-scope"))
-    with sqlite3.connect(settings.head_path) as connection:
+    with closing(sqlite3.connect(settings.head_path)) as connection, connection:
         connection.execute("UPDATE audit_head_v2 SET sequence = 1")
     with pytest.raises(AuditIntegrityError, match="authority authentication failed"):
         verify_integrity(settings)
@@ -211,7 +212,7 @@ def test_wal_and_v1_configuration_cannot_bypass_the_two_store_integrity(settings
     legacy = replace(settings, head_path=None, head_key=None)
     with pytest.raises(AuditIntegrityError, match="Unexpected audit integrity storage schema"):
         verify_integrity(legacy)
-    with sqlite3.connect(settings.head_path) as connection:
+    with closing(sqlite3.connect(settings.head_path)) as connection, connection:
         assert connection.execute("PRAGMA journal_mode = WAL").fetchone() == ("wal",)
     with pytest.raises(AuditIntegrityError, match="requires rollback journals"):
         verify_integrity(settings)

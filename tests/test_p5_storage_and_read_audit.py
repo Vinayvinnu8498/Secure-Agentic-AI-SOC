@@ -5,6 +5,7 @@ import base64
 import hashlib
 import json
 import os
+from contextlib import closing
 import sqlite3
 import time
 from typing import TypedDict
@@ -104,14 +105,14 @@ def test_apply_removes_only_affected_threads_and_proves_clean(legacy_store):
 
     database, backup_dir = legacy_store
     original_counts = None
-    with sqlite3.connect(database) as connection:
+    with closing(sqlite3.connect(database)) as connection, connection:
         original_counts = cleanup._row_counts(connection)
     report = cleanup.cleanup(database, backup_dir=backup_dir, apply=True, vacuum=True)
     assert report["applied"] is True and report["rescan_totals"].get("credential", 0) == 0
     assert report["rescan_raw_file_credential_matches"] == 0
     backup = backup_dir / report["backup_file"]
     assert hashlib.sha256(backup.read_bytes()).hexdigest() == report["backup_sha256"]
-    with sqlite3.connect(backup) as connection:
+    with closing(sqlite3.connect(backup)) as connection, connection:
         assert cleanup._row_counts(connection) == original_counts
     receipt = (backup_dir / report["receipt_file"]).read_text(encoding="utf-8")
     assert SECRET not in receipt and LEAK not in receipt

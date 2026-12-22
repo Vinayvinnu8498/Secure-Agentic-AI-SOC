@@ -49,6 +49,17 @@ def test_jenkins_image_is_pinned_and_checks_the_scanner_download():
     assert "allowsSignup: false" in CASC and "allowAnonymousRead: false" in CASC
 
 
+def test_ci_tests_the_python_version_the_app_ships_with():
+    # Found in Jenkins build #3 (2026-12-22): Debian trixie's python3 is 3.13; the app image and GitHub CI use 3.12.
+    app_from = re.search(r"^FROM python:(\d+\.\d+)-", (ROOT / "Dockerfile").read_text(encoding="utf-8"), re.M)
+    ci_from = re.search(r"^FROM python:(\d+\.\d+)-slim-trixie AS py312$", DOCKERFILE, re.M)
+    assert app_from and ci_from and app_from.group(1) == ci_from.group(1) == "3.12"
+    assert "COPY --from=py312 /usr/local/ /usr/local/" in DOCKERFILE
+    assert "python3.12 -m venv --clear .venv-ci" in JENKINSFILE
+    assert "sys.version_info[:2] == (3, 12)" in JENKINSFILE
+    assert "python3 -m venv" not in JENKINSFILE
+
+
 def test_ci_services_are_opt_in_local_and_separate_from_old_data():
     assert CI_SERVICES.count('profiles: ["ci"]') == 2
     assert re.search(r"image: sonarqube:\d+\.\d+\.\d+\.\d+-community", CI_SERVICES)

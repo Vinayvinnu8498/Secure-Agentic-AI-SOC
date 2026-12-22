@@ -24,8 +24,10 @@ pipeline {
     stage('Install') {
       steps {
         sh '''
-          python3 -m venv .venv-ci
+          # 3.12, the version the app ships with. --clear drops a venv left from an older Python.
+          python3.12 -m venv --clear .venv-ci
           . .venv-ci/bin/activate
+          python -c "import sys; assert sys.version_info[:2] == (3, 12), sys.version; print(sys.version)"
           python -m pip install -q -r requirements.txt -r ci/requirements-ci.txt
         '''
       }

@@ -15,7 +15,7 @@ import os
 import re
 import sqlite3
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterator, Literal
@@ -70,7 +70,8 @@ class LabRemediationService:
         self._clock = clock
         # executescript manages its own transaction; run schema setup before
         # entering our explicit BEGIN IMMEDIATE write transactions.
-        with sqlite3.connect(str(self.path), timeout=15) as db:
+        # closing(): 'with db' alone commits but never closes the connection.
+        with closing(sqlite3.connect(str(self.path), timeout=15)) as db, db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS lab_targets (
                     target_id TEXT PRIMARY KEY,

@@ -5,6 +5,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import format_datetime
 import json
 import os
+from contextlib import closing
 import sqlite3
 import time
 from unittest.mock import patch
@@ -137,7 +138,7 @@ def test_forged_authority_row_and_missing_configuration_fail_closed(authority_en
     progress.check_progress(_state(0), investigation_id=case, advance=True)
     progress.check_progress(_state(1), investigation_id=case, advance=True)
     path = progress.configured_authority().path
-    with sqlite3.connect(path) as connection:
+    with closing(sqlite3.connect(path)) as connection, connection:
         connection.execute("UPDATE progress_heads_v1 SET retrieval_count = 0")
     with pytest.raises(ValueError, match="authentication"):
         progress.check_progress(_state(1), investigation_id=case, advance=True)

@@ -117,13 +117,23 @@ hotspots, **1 vulnerability (security rating D)**, **20 bugs (reliability rating
 Locally verified: Jenkins runs scan → tests → coverage → SonarQube → quality gate from GitHub on every manual
 build, and the first findings are fixed, not muted. Open, and **not** claimed done:
 
-- **Python version mismatch.** CI runs Python **3.13** (from the Jenkins image's Debian); the laptop and Docker
-  image run **3.12**. Tests pass on both, but CI is not testing the exact version that ships.
-- **1,869 `ResourceWarning: unclosed database` lines in CI.** Python 3.13 warns when a `sqlite3` connection is
-  never closed; 3.12 does not, which is why the laptop shows 1 warning. Real (connections closed only by garbage
-  collection), harmless today, makes the CI log ~1.2 MB. Worth fixing with explicit `close()`.
+- Python version mismatch and 1,869 unclosed-database warnings: found here, being fixed in the next section.
 - 2 code smells left. Builds start by hand (no GitHub webhook: Jenkins is on localhost only). Both local only.
 - Webhook allowed-address range tied to the current Docker network (see setup step 4).
+
+## CI follow-up fixes (2026-12-22, built in the build workspace; laptop check pending)
+
+- **CI now runs Python 3.12**, the version the app image and GitHub CI use. The Jenkins image copies Python from
+  the official `python:3.12-slim-trixie` image (same Debian release as Jenkins) and checks at build time that
+  `ssl`, `sqlite3`, `ctypes`, `venv` and friends import. The pipeline makes its venv with `python3.12 --clear`
+  and fails if the version is not 3.12. A test checks the app image and CI use the same minor version.
+- **Unclosed database connections fixed.** Cause, measured with a connection tracker over the whole suite: 1,870
+  connections never closed (matches the CI count). 1,796 came from one line, `PersistentInvestigationOwners`
+  setup in `persistent_state.py`; 36 from `LabRemediationStore` setup; the rest from tests. All used
+  `with sqlite3.connect(...) as db:`, which commits but **does not close**. Now `closing(...)`. After the fix:
+  **4** left, all checkpointers created by tests (production closes its per-request ones in `finally`; the one in
+  `soc_graph.py` lives for the whole process). A static test forbids the bad pattern in application code.
+- Not yet proven: the Jenkins image builds on the laptop with the new Python, and build #4 shows the drop.
 
 ## Honest limits
 

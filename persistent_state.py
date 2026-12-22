@@ -87,7 +87,8 @@ class PersistentInvestigationOwners(MutableMapping[str, str]):
     def __init__(self, path: Path | None = None):
         self.path = path or state_database_path()
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as connection:
+        # closing(): 'with connection' only commits; it does not close (Python 3.13 warns about the leak).
+        with closing(self._connect()) as connection, connection:
             connection.execute(
                 "CREATE TABLE IF NOT EXISTS investigation_owners ("
                 "thread_id TEXT PRIMARY KEY NOT NULL, "

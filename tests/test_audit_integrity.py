@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 import asyncio
 import json
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import subprocess
 import sys
@@ -35,7 +36,7 @@ def test_integrity_uses_a_separate_sink_and_restarts(settings):
     first = record()
     second = record("second-operator")
     assert not audit_log.AUDIT_LOG_PATH.exists()
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         rows = connection.execute("SELECT event_json FROM audit_chain_v1 ORDER BY sequence").fetchall()
     assert [json.loads(row[0]) for row in rows] == [first, second]
     head = verify_integrity(settings)
@@ -54,7 +55,7 @@ def test_integrity_serializes_competing_database_writers(settings):
     with ThreadPoolExecutor(max_workers=4) as pool:
         list(pool.map(lambda n: record(f"fixture-{n}"), range(16)))
     assert verify_integrity(settings)["sequence"] == 16
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         rows = connection.execute("SELECT event_json FROM audit_chain_v1 ORDER BY sequence").fetchall()
     assert {json.loads(row[0])["actor_id"] for row in rows} == {f"fixture-{n}" for n in range(16)}
 
@@ -69,14 +70,14 @@ def test_integrity_serializes_competing_database_writers(settings):
 def test_modified_removed_reordered_or_replayed_rows_block_further_writes(settings, statement):
     for _ in range(3):
         record()
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         connection.execute(statement)
         count = connection.execute("SELECT COUNT(*) FROM audit_chain_v1").fetchone()[0]
     with pytest.raises(AuditIntegrityError, match="verification failed"):
         verify_integrity(settings)
     with pytest.raises(AuditIntegrityError, match="verification failed"):
         record()
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         assert connection.execute("SELECT COUNT(*) FROM audit_chain_v1").fetchone()[0] == count
     assert not audit_log.AUDIT_LOG_PATH.exists()
 
@@ -99,7 +100,7 @@ def test_independently_retained_prefix_detects_truncation(settings, tmp_path, mo
     record()
     assert verify_integrity(anchored)["sequence"] == 4
     assert json.loads(marker.read_text(encoding="utf-8")) == retained
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         connection.execute("DELETE FROM audit_chain_v1 WHERE sequence >= 3")
     assert verify_integrity(settings)["sequence"] == 2
     with pytest.raises(AuditIntegrityError, match="anchor is ahead"):
@@ -139,7 +140,7 @@ def test_unexpected_schema_and_cap_are_rejected(settings, monkeypatch):
     record()
     with pytest.raises(AuditIntegrityError, match="segment is full"):
         record()
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         connection.execute("CREATE TABLE foreign_data (id INTEGER)")
     with pytest.raises(AuditIntegrityError, match="Unexpected.*schema"):
         verify_integrity(settings)
@@ -162,7 +163,7 @@ def test_microsoft_gateway_rejects_access_before_provider_when_audit_corrupt(set
     from review_service import ReviewerContext
 
     record()
-    with sqlite3.connect(settings.path) as connection:
+    with closing(sqlite3.connect(settings.path)) as connection, connection:
         connection.execute("UPDATE audit_chain_v1 SET event_json = '{}' WHERE sequence = 1")
     scope_start = datetime.now(timezone.utc) - timedelta(minutes=5)
     scope_end = scope_start + timedelta(minutes=4)
