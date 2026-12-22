@@ -121,7 +121,7 @@ build, and the first findings are fixed, not muted. Open, and **not** claimed do
 - 2 code smells left. Builds start by hand (no GitHub webhook: Jenkins is on localhost only). Both local only.
 - Webhook allowed-address range tied to the current Docker network (see setup step 4).
 
-## CI follow-up fixes (2026-12-22, built in the build workspace; laptop check pending)
+## CI follow-up fixes (2026-12-22, commit `58969c5`, verified on the laptop)
 
 - **CI now runs Python 3.12**, the version the app image and GitHub CI use. The Jenkins image copies Python from
   the official `python:3.12-slim-trixie` image (same Debian release as Jenkins) and checks at build time that
@@ -133,7 +133,14 @@ build, and the first findings are fixed, not muted. Open, and **not** claimed do
   `with sqlite3.connect(...) as db:`, which commits but **does not close**. Now `closing(...)`. After the fix:
   **4** left, all checkpointers created by tests (production closes its per-request ones in `finally`; the one in
   `soc_graph.py` lives for the whole process). A static test forbids the bad pattern in application code.
-- Not yet proven: the Jenkins image builds on the laptop with the new Python, and build #4 shows the drop.
+- Laptop check of a possible slowdown: one full laptop run took 26.5 min (usually ~3 min). An A/B on
+  `tests/test_microsoft_runtime.py` (the heaviest user of the changed code) gave old 14.93 s, new 13.69 s, so
+  the change did not cause it; the laptop was slow for another reason.
+- Jenkins image rebuilt on the laptop: built, import checks passed, `python3.12 --version` = **3.12.16**.
+- **Build #4: SUCCESS** (about 11.8 min). Log shows `python3.12 -m venv --clear` and coverage on
+  `python 3.12.16`; secret scan CLEAN; **1,983 passed, 30 skipped, 1 warning** (a deprecation notice inside
+  FastAPI's own telemetry code, not ours); **0** "unclosed database" lines (build #3: 1,869); log 30 KB (build #3:
+  1.25 MB); quality gate OK. SonarQube: bugs 0, vulnerabilities 0, hotspots 0, code smells 2, coverage 82.3%.
 
 ## Honest limits
 
