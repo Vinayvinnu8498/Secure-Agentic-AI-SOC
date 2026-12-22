@@ -96,8 +96,34 @@ hotspots, **1 vulnerability (security rating D)**, **20 bugs (reliability rating
   **It also held `start_soc_lab.py`**, the owner's untracked local launcher: a `*.py` copy takes every root
   `.py` file in the folder, tracked or not. (The old `COPY . .` copied it too.) Now listed in `.dockerignore`,
   with a test. Jenkins is not affected (it builds from git), but local builds were.
-- Container start test: not yet done (port 8765 was still held by the API running outside Docker).
-- Next pipeline run should confirm the ratings; recorded when it happens.
+- Rebuilt after the fix: `start_soc_lab.py` gone from `/app`.
+- Container start test (laptop, 2026-12-22): after stopping the API that was running outside Docker, `mcp` and
+  `api` started; `/health/ready` answered `degraded` with only `local_model: failed` and `mcp_gateway: ok`. That
+  matches the known Docker limit in `docs/P6_DOCKER.md` (Ollama on `127.0.0.1` is not reachable from inside a
+  container). Proven: start-up and readiness checks. **Not proven:** a full investigation run inside the container.
+- Side finding: the API outside Docker showed `degraded` because `mcp_gateway` was failed — the MCP gateway was not
+  running next to it. Likely explanation for at least some earlier "degraded" readings; not proven for all.
+
+## Laptop run 4 — build #3 (2026-12-22)
+
+- Started by Claude in the owner's Chrome after the owner signed in to Jenkins. Commit `8c02031`.
+- **SUCCESS** in about 8.7 minutes. Secret scan CLEAN; **1,981 passed, 30 skipped**; coverage report imported;
+  analysis successful; quality gate OK (now judged against the build #2 baseline).
+- SonarQube after build #3: **bugs 0 (reliability A)**, **vulnerabilities 0 (security A)**, security hotspots 0,
+  code smells 2 (maintainability A), coverage 82.3%, duplication 0.1%, 21,486 lines, 1,981 tests.
+
+## Step 3 status: closed for its scope
+
+Locally verified: Jenkins runs scan → tests → coverage → SonarQube → quality gate from GitHub on every manual
+build, and the first findings are fixed, not muted. Open, and **not** claimed done:
+
+- **Python version mismatch.** CI runs Python **3.13** (from the Jenkins image's Debian); the laptop and Docker
+  image run **3.12**. Tests pass on both, but CI is not testing the exact version that ships.
+- **1,869 `ResourceWarning: unclosed database` lines in CI.** Python 3.13 warns when a `sqlite3` connection is
+  never closed; 3.12 does not, which is why the laptop shows 1 warning. Real (connections closed only by garbage
+  collection), harmless today, makes the CI log ~1.2 MB. Worth fixing with explicit `close()`.
+- 2 code smells left. Builds start by hand (no GitHub webhook: Jenkins is on localhost only). Both local only.
+- Webhook allowed-address range tied to the current Docker network (see setup step 4).
 
 ## Honest limits
 
