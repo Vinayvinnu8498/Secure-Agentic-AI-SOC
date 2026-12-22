@@ -1,0 +1,10 @@
+# Coverage for the Jenkins pipeline (P8 step 3): measure the application, not tests or tooling.
+[run]
+source = .
+omit =
+    tests/*
+    evaluations/*
+    scripts/*
+    .venv*/*
+    ci/*
+    docs/*

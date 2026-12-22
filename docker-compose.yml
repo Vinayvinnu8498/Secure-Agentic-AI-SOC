@@ -59,6 +59,43 @@ services:
     security_opt: ["no-new-privileges:true"]
     restart: "no"
 
+  # P8 step 3: this project's own CI. Starts only with --profile ci.
+  # Separate volumes (soc_*), so the owner's older Jenkins/SonarQube data is never touched.
+  # Jenkins is on 127.0.0.1:8090 (8080 is taken by the owner's other Jenkins).
+  jenkins:
+    profiles: ["ci"]
+    build: ./ci/jenkins
+    image: secure-ai-soc-jenkins:local
+    env_file: .env.ci
+    ports:
+      # 8090 outside: the owner's other Jenkins already uses 8080 on this computer.
+      - "127.0.0.1:8090:8080"
+    volumes:
+      - soc_jenkins_home:/var/jenkins_home
+    security_opt: ["no-new-privileges:true"]
+    depends_on: [sonarqube]
+    restart: "no"
+
+  sonarqube:
+    profiles: ["ci"]
+    image: sonarqube:26.12.0.136340-community
+    environment:
+      # Development settings so the WSL2 kernel setting (vm.max_map_count) is not needed.
+      SONAR_SEARCH_JAVAADDITIONALOPTS: "-Dnode.store.allow_mmap=false"
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "127.0.0.1:9000:9000"
+    volumes:
+      - soc_sonar_data:/opt/sonarqube/data
+      - soc_sonar_extensions:/opt/sonarqube/extensions
+      - soc_sonar_logs:/opt/sonarqube/logs
+    security_opt: ["no-new-privileges:true"]
+    restart: "no"
+
 volumes:
   soc-data:
   soc-logs:
+  soc_jenkins_home:
+  soc_sonar_data:
+  soc_sonar_extensions:
+  soc_sonar_logs:

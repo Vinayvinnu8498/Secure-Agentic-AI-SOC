@@ -1,0 +1,44 @@
+# P8 step 3: Jenkins Configuration as Code. Secrets are not in this file:
+# the admin password comes from .env.ci (git-ignored); the GitHub and SonarQube
+# tokens are added by the owner in Jenkins' own Credentials screen.
+jenkins:
+  systemMessage: "Secure Agentic AI SOC - local CI (lab)"
+  numExecutors: 1
+  securityRealm:
+    local:
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_USER}"
+          password: "${JENKINS_ADMIN_PASSWORD}"
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      allowAnonymousRead: false
+unclassified:
+  location:
+    url: "http://localhost:8090/"
+  sonarGlobalConfiguration:
+    buildWrapperEnabled: false
+    installations:
+      - name: "soc-sonarqube"
+        serverUrl: "http://sonarqube:9000"
+        credentialsId: "sonar-token"
+jobs:
+  - script: >
+      pipelineJob('secure-agentic-ai-soc') {
+        description('Secret scan, tests with coverage, SonarQube analysis and quality gate.')
+        definition {
+          cpsScm {
+            scm {
+              git {
+                remote {
+                  url('https://github.com/Vinayvinnu8498/Secure-Agentic-AI-SOC.git')
+                  credentials('github-read')
+                }
+                branch('*/milestone-207-unified-evidence')
+              }
+            }
+            scriptPath('Jenkinsfile')
+            lightweight(false)
+          }
+        }
+      }

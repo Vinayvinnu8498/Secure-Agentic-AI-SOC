@@ -26,3 +26,8 @@ lab_collections/
 # Evaluation tool installs and local leftovers
 node_modules/
 *.bak
+
+# P8 step 3: Jenkins pipeline test and coverage reports
+reports/
+.coverage
+.venv-ci/

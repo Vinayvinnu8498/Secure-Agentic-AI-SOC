@@ -40,3 +40,11 @@ docker-compose.yml
 
 # Keycloak lab realm (mounted by compose, not needed in the image)
 keycloak
+
+# P8 step 3: CI-only files and reports
+ci
+reports
+.coverage
+.venv-ci
+Jenkinsfile
+sonar-project.properties

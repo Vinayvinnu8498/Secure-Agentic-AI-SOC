@@ -1,6 +1,6 @@
 # P8 step 2 — Content-Security-Policy for the dashboard
 
-Status: **built 2026-12-21; checked in the build workspace; live check on the owner's laptop pending.**
+Status: **done 2026-12-21; committed `86959db`; verified live on the owner's laptop (Chrome, Windows 11).**
 
 Closes, for the dashboard, the gap recorded in the P7 closing record: tokens in page memory could be read by any
 script that ran in the page, and there was no Content-Security-Policy.
@@ -41,6 +41,15 @@ plus `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame
 - My own test helper first failed because it evaluated a string as JavaScript; the policy refused it. Rewritten to
   poll from outside the page.
 - 6 new tests (`tests/test_dashboard_csp.py`).
+
+## Live check on the owner's laptop (2026-12-21, Claude in the owner's Chrome)
+
+- After an API restart, `/dashboard` carried the policy: `script-src` by SHA-256, no `unsafe-` sources,
+  `connect-src 'self' http://localhost:8180` (Keycloak sign-in on), `Referrer-Policy: no-referrer`.
+- The page's own script ran and its styles applied on Windows, so the CRLF handling is right in practice.
+- In the same tab: an injected `<script>` did not run, an injected `style` attribute was not applied, and a request to
+  an outside site was blocked.
+- The owner signed in with Keycloak under the policy: "analyst1 · security_analyst · Keycloak", address bar clean.
 
 ## Not covered
 
