@@ -74,3 +74,25 @@ Details in `docs/P8_CI.md`.
   per-line holdout detail on screen. Every run is saved with model digest, prompt hash and rule commit.
 - Scoring: rules alone vs rules OR AI; recall gain, exact one-sided McNemar, added false-alarm points, safety,
   median seconds; pass marks exactly as in the plan after amendment A5.
+
+## Attempt 1 (development, prompt `cmdline-1.0`, 2026-12-23, `2b69974`): not passed
+
+Rules alone 50% recall, 25% false alarms. Rules OR AI: **62.5% recall (+12.5 points, McNemar p = 0.031)**,
+**35% false alarms (+10 points; limit 5)**, median 12.7 s, 0 invented reasons. 63 answered, 17 refused.
+
+Analysis (development lines only):
+- 10 refusals: the model named real ATT&CK techniques that are not among the rule set's tags, so the validator
+  refused the whole answer, verdict included. Technique IDs are not scored.
+- 7 refusals: quoted reasons did not match exactly, mostly PowerShell lines with escaped quotes.
+- 4 added false alarms: a signed admin script with a hidden window, `Install-Module`, downloading a well-known
+  installer, a `diskpart` script.
+- Missed by both: log clearing, disabling Defender, `Unblock-File`, disabling web logging, and others.
+
+## Prompt for attempt 2 (`cmdline-2.0`)
+
+Only the prompt changed (as the plan allows); validator, masking, schema, baseline and pass mark are unchanged.
+Techniques: always `[]`. Reasons: one to three words, no quote characters. General guidance on attacker
+behaviour (unusual locations, LOLBins with non-standard files, hiding activity, credential theft, lateral
+movement, exfiltration) and on routine administration (maintenance, well-known software from normal sources,
+admin scripts folders; hidden window or `-Force` alone is not enough). No development line is copied. Risk:
+tuning on development data can overfit; the untouched holdout is the check.
