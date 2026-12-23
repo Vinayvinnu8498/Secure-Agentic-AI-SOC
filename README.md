@@ -15,14 +15,14 @@ rules allow. Anything that fails a check is quarantined, not shown.
 ## Architecture
 
 ```mermaid
-flowchart LR
-  A["Analyst browser<br/>dashboard with strict CSP"] -->|"sign-in: Keycloak OIDC + PKCE<br/>or local JWT"| B["SOC API<br/>FastAPI, role checks"]
-  B --> C["Agent<br/>LangGraph planner, max 3 evidence categories"]
+flowchart TD
+  A["Analyst browser<br/>dashboard, strict CSP"] -->|"Keycloak OIDC + PKCE, or local JWT"| B["SOC API<br/>FastAPI, role checks"]
+  B --> C["Agent: LangGraph planner<br/>max 3 evidence categories"]
   C -->|"60-second scoped token"| D["MCP evidence gateway<br/>per-case grants, bounded queries"]
   D --> E["Evidence sources<br/>synthetic cases, Microsoft Entra / Sentinel"]
-  D --> F["Admission checks<br/>integrity, privacy filter, injection gate"]
-  F -->|"fails"| Q["Quarantine<br/>fixed reason codes"]
-  F --> G["Claim contract<br/>allowed hypotheses from evidence"]
+  E --> F{"Admission checks<br/>integrity, privacy, injection"}
+  F -->|"fail"| Q["Quarantine<br/>fixed reason codes"]
+  F -->|"pass"| G["Claim contract<br/>allowed hypotheses only"]
   G --> H["Local model, Ollama<br/>picks one allowed option"]
   H --> I["Report written by rules<br/>then re-verified"]
   I --> J["Human review<br/>approve, reject, correct"]
