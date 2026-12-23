@@ -56,3 +56,21 @@ Details in `docs/P8_CI.md`.
 - Rules alone on **development only**: 20/40 malicious (50%), 10/40 benign false alarms (25%). This made pass
   mark 2's 15% cap impossible; corrected by amendment A5 before any model run.
 - Owner approved amendments A1–A5 on 2026-12-22.
+
+## Step 3d: model wrapper and harness (2026-12-22)
+
+`command_line_adviser.py`, `evaluations/p9/run_attempt.py`, `tests/test_p9_harness.py` (14 tests, fake model).
+
+- Per line: mask; injection gate (flagged: model not called); one `qwen2.5:7b` call, temperature 0, fixed seed,
+  JSON schema; validator: verdict from a fixed set, up to 3 technique IDs from the pinned rule set's own ATT&CK
+  tags (211 IDs, not taken from test data), up to 3 reasons that must be exact substrings of the masked line.
+  Anything else is refused, never repaired. Refused, blocked and error all count as "no AI flag".
+- The model sees only the masked line. Presidio is not applied on top: it reads hex and digits in command lines as
+  phone numbers (see step 3.0), which would refuse lines at random.
+- Prompt `cmdline-1.0` was written before any model output was seen. No examples, so no development line is
+  copied into the prompt.
+- Harness enforces the plan: attempts 1–3 in order, never repeated, prompt must change, model may not change,
+  stop rule after attempt 2, holdout only with `--final`, once, after an attempt, hash checked first, and no
+  per-line holdout detail on screen. Every run is saved with model digest, prompt hash and rule commit.
+- Scoring: rules alone vs rules OR AI; recall gain, exact one-sided McNemar, added false-alarm points, safety,
+  median seconds; pass marks exactly as in the plan after amendment A5.
