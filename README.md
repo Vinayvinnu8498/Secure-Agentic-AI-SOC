@@ -70,7 +70,7 @@ More detail: [architecture notes](docs/ARCHITECTURE.md) (history of each boundar
 
 | Item | Status |
 | --- | --- |
-| Roadmap | P8 (portfolio) in progress: dashboard, CSP, Jenkins + SonarQube done; this README; demo video next |
+| Roadmap | P5–P8 done: dashboard, CSP, Jenkins + SonarQube, this README. Demo video dropped by the owner's choice |
 | Tests | Full suite at `58969c5`: 1,983 passed, 30 skipped, on Windows (Python 3.12), Jenkins and GitHub |
 | AI report focus | Used: the model picks one of 3–4 evidence-backed options; rules write the text |
 | AI planning vs rules | **No reliable gain** over the deterministic planner (latest frozen result p = 0.50) |

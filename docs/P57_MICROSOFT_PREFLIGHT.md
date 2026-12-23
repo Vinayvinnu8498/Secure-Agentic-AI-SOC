@@ -27,7 +27,7 @@ workspace.
    Ports 8765 and 8766 must be free for the isolated SOC services.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
+Set-Location -LiteralPath "$HOME\Desktop\Secure-Agentic-AI-SOC"
 ollama list
 & .\invoke_p57_entra_audit.ps1
 ```
@@ -156,7 +156,7 @@ requested window and expiry. Use a short-lived reviewer API token for the case
 owner in the `security_analyst` or `incident_manager` role.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
+Set-Location -LiteralPath "$HOME\Desktop\Secure-Agentic-AI-SOC"
 
 $env:SOC_MICROSOFT_CONNECTORS_ENABLED = 'true'
 $env:SOC_MICROSOFT_TENANT_ID = Read-Host 'Approved directory tenant ID'

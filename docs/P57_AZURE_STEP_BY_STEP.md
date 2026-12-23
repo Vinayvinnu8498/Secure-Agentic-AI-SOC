@@ -52,7 +52,7 @@ Claude. A new secret is a credential change.
 Open PowerShell in the repository folder:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
+Set-Location -LiteralPath "$HOME\Desktop\Secure-Agentic-AI-SOC"
 & .\check_p57_azure_readiness.ps1
 ```
 
@@ -189,7 +189,7 @@ not your own admin account.
 3. Run:
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
+Set-Location -LiteralPath "$HOME\Desktop\Secure-Agentic-AI-SOC"
 & .\invoke_p57_sentinel_audit.ps1
 ```
 

@@ -237,7 +237,7 @@ dedicated PowerShell session. Proceed only after approval for the existing
 sample window.
 
 ```powershell
-Set-Location -LiteralPath 'C:\Users\vdommata1\Desktop\Secure-Agentic-AI-SOC'
+Set-Location -LiteralPath "$HOME\Desktop\Secure-Agentic-AI-SOC"
 $env:SOC_MICROSOFT_CONNECTORS_ENABLED = 'true'
 $env:SOC_MICROSOFT_TENANT_ID = $p57Tenant
 $env:SOC_MICROSOFT_CLIENT_ID = ([guid](Read-Host 'Approved application client ID')).ToString()
