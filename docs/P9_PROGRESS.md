@@ -22,3 +22,25 @@ Details in `docs/P8_CI.md`.
 - Refused: empty, over 1,000 characters, control characters.
 - Known limits: public domain names in URLs are masked too (privacy first, as the plan says), which removes a signal
   the rules can still see; free-text names not in one of the patterns above are not detected.
+
+## Step 3b: rule baseline (2026-12-22)
+
+`sigma_baseline.py`, `scripts/p9_build_sigma_baseline.py`, `evaluations/p9/sigma_process_creation_rules.json`,
+`tests/test_sigma_baseline.py` (22 tests).
+
+- Source pinned: SigmaHQ tag `r2026-07-01`, commit `552f3fee420ef232a8e5790c4fae591847e32347`,
+  `rules/windows/process_creation` (1,182 rules). Licence: Detection Rule License 1.1; each rule keeps its author,
+  and every match returns title, id and author.
+- Selection as the plan fixes it: **689 kept**, 493 skipped and counted: 201 need `ParentImage`, 87 experimental,
+  60 need `Description`, 53 low/informational, the rest need other fields (`Hashes`, `Product`,
+  `ParentCommandLine`, `IntegrityLevel`, `User`, `CurrentDirectory`, `Company`, `ParentUser`). No rule was dropped
+  for any modifier or condition: all 689 compile exactly.
+- Matcher: case-insensitive whole-field values with `*`/`?` wildcards; `contains`, `startswith`, `endswith`,
+  `all`, `re` (case-sensitive unless `i`), `windash`, `base64offset`; null; and/or/not, parentheses,
+  `1 of`/`all of` patterns and `them`. Unsupported syntax is rejected when building, never guessed.
+- Assumptions, because the test data has only a command line: `Image` is the first token, and a bare tool name is
+  taken to run from `C:\Windows\System32` (true for built-in Windows tools; wrong folder for others, which only
+  matters for rules that check the full folder); `OriginalFileName` equals the image name (no renamed tools).
+  Both favour the rules slightly. The 201 rules skipped for `ParentImage` mean the baseline is weaker than a real
+  deployment that has parent-process data; stated, not corrected, because the test data has no parent process.
+- Speed: about 5–12 ms per command line for all 689 rules.
