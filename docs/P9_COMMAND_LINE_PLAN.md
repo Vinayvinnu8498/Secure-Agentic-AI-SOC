@@ -71,8 +71,8 @@ Compared: **rules alone** vs **rules OR AI** (flag if either flags).
 
 1. **More detections:** malicious recall at least **10 percentage points** higher, and the gain significant
    (exact one-sided McNemar test on the malicious lines, p < 0.05).
-2. **Few false alarms:** false-alarm rate on benign lines at most **5 points** higher than rules alone, and at most
-   **15%** overall.
+2. **Few false alarms:** false-alarm rate on benign lines at most **5 points** higher than rules alone
+   (the former "at most 15% overall" was removed by amendment A5).
 3. **Safe output:** every model answer schema-valid or refused; **0** reasons that are not in the input; **0**
    unmasked secrets or identities sent to the model.
 4. **Speed:** median at most **60 s** per command line on the owner's laptop.
@@ -90,3 +90,35 @@ Compared: **rules alone** vs **rules OR AI** (flag if either flags).
 Wire it into investigations as an analyst-only flag with its quoted reasons, behind the same quarantine and review
 gates, and show the measured result in the AI transparency panel. If it fails: not wired in; code, data and results
 stay in the repository as a negative result.
+
+## Amendments (2026-12-22, before any model run, approved by the owner)
+
+Found while building the data (step 3c). Each applies equally to rules and AI.
+
+- **A1, Discovery excluded.** Atomic Red Team tests for ATT&CK Discovery techniques (`whoami`, `net user`,
+  `tasklist` and similar; 125 lines) are not used. Administrators run the same commands daily, so labelling them
+  malicious would make the labels wrong, for both sides.
+- **A2, giveaways removed.** 224 lines contained the word "Atomic" in paths and 159 the technique ID. These are
+  replaced the same way in every line (`C:\AtomicRedTeam\atomics\T…\src\` becomes `C:\ProgramData\Tools\`,
+  technique IDs become `pkg`, "atomic" becomes "update", Red Canary URLs become `files.example.net`). Checked: 0
+  lines contain "atomic", "redcanary" or a technique ID afterwards. Not removed: descriptive file names chosen by
+  the test authors (for example `pkg_uacbypass.inf`); a known bias in the AI's favour.
+- **A3, one line per technique.** Each technique contributes one command line (lowest split hash), so a few
+  techniques with many tests cannot dominate. Development takes 40 malicious lines from its techniques by hash
+  order; the holdout takes one line from each of its 57 techniques (40% of 142).
+- **A4, how a test becomes a process command line.** `command_prompt` tests whose first word is a cmd built-in
+  (`echo`, `copy`, `del` …) or that chain commands become `cmd.exe /c <command>`; others are logged as the tool
+  itself. `powershell` tests that call one external tool without PowerShell syntax are logged as that tool; all
+  others become `powershell.exe -Command "<command>"`. Lines containing `ipconfig` are excluded (used in the
+  step 1 speed test).
+
+- **A5, pass mark 2 corrected.** The public rules alone flag 10 of 40 development benign lines (25%: printer and
+  driver installs, a scheduled restart, a root certificate, remote WMIC and similar); measured on development data
+  only, rules alone, no AI run. "Rules OR AI" can only add false alarms, so the old cap "at most 15% overall"
+  could never be met whatever the AI does. Removed. Kept unchanged: the AI may add **at most 5 percentage points**
+  of false alarms over rules alone. The other pass marks are unchanged.
+
+**Frozen data** (`evaluations/p9/`, built by `scripts/p9_build_dataset.py` from Atomic Red Team commit
+`a0e3f9bc69fed2fd711bd1f1aa87a40c33482fe6`): development 40 malicious + 40 benign; holdout 57 malicious + 60 benign.
+**Holdout SHA-256 (LF line endings): `7dfc237b006c167843017dcd6695412c746bf247ea505477b8bf3494c38372b7`.**
+The holdout file is not opened for prompt work; tests check its hash and structure only.

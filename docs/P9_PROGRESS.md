@@ -44,3 +44,15 @@ Details in `docs/P8_CI.md`.
   Both favour the rules slightly. The 201 rules skipped for `ParentImage` mean the baseline is weaker than a real
   deployment that has parent-process data; stated, not corrected, because the test data has no parent process.
 - Speed: about 5–12 ms per command line for all 689 rules.
+
+## Step 3c: test data (2026-12-22)
+
+`scripts/p9_build_dataset.py`, `evaluations/p9/benign_command_lines.json` (152 implementer-written lines),
+`evaluations/p9/dataset_dev.json`, `evaluations/p9/dataset_holdout.json`, `tests/test_p9_dataset.py`.
+
+- Atomic Red Team commit `a0e3f9bc…` (MIT): 1,950 tests seen; 534 usable single Windows command lines after the
+  plan's filters and amendments A1–A4; 142 techniques, 57 to the holdout.
+- Development 40 + 40; holdout 57 + 60; holdout SHA-256 in the plan. `--check` rebuilds and compares.
+- Rules alone on **development only**: 20/40 malicious (50%), 10/40 benign false alarms (25%). This made pass
+  mark 2's 15% cap impossible; corrected by amendment A5 before any model run.
+- Owner approved amendments A1–A5 on 2026-12-22.
