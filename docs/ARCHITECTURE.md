@@ -296,6 +296,9 @@ Current P4 architecture: versioned validated evidence and eligibility policy; bo
 
 ## Component flow
 
+> **Historical (2026-12-01).** This diagram predates the claim contract: today the model only picks one
+> allowed report focus and rules write the report. The current diagram is in the [README](../README.md).
+
 ```mermaid
 flowchart TD
   UI[Dashboard V5.2] --> API[FastAPI]

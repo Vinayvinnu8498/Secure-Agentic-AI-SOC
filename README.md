@@ -1,105 +1,126 @@
 # Secure Agentic AI SOC Platform
 
-Reference implementation of a secure, evidence-driven AI investigation platform
-for a Security Operations Center. It runs as a **local lab**: it is not a
-production SOC, has no live enterprise alert feed, and no result here is an
-independent certification.
+A local-lab AI investigation platform for a Security Operations Center (SOC). An analyst opens a security alert;
+an agent gathers evidence through an authenticated gateway, checks it, and produces a report that a human must
+review. Every step is logged and tamper-evident.
 
-## What it does
+The design rule: **the AI never writes facts.** Rules decide what evidence may be fetched, what is admitted and
+what the report says. The local model only chooses which evidence-backed explanation leads, from a short list the
+rules allow. Anything that fails a check is quarantined, not shown.
 
-- **Authorized evidence retrieval** from Microsoft Entra, Defender XDR and
-  Sentinel through an authenticated MCP gateway, per-case grants and bounded
-  queries. Evidence is pseudonymized, privacy-checked and qualified before use.
-- **Adaptive investigation** (LangGraph): bounded planning, cross-source
-  correlation, temporal reasoning, competing hypotheses and, with
-  `reasoning_policy="verification_driven"`, source-native verification-driven
-  retrieval with safe stopping and decision-time trace validation.
-- **Grounded reporting**: every claim cites admitted evidence; causation,
-  compromise and remediation are never asserted by the system.
-- **Human control**: analyst review, correction and separately authorized,
-  simulated remediation only.
-- **AI security**: Presidio privacy protection, injection defences, tamper-evident
-  checkpoints and audit integrity, Promptfoo and PyRIT adversarial evaluation.
+> **Scope, honestly.** This is a lab, not a production SOC. Data is synthetic except one live Microsoft
+> capability. The AI features were measured and mostly **did not beat** the rule-based baseline; those results
+> are kept below. No result here is an independent certification.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  A["Analyst browser<br/>dashboard with strict CSP"] -->|"sign-in: Keycloak OIDC + PKCE<br/>or local JWT"| B["SOC API<br/>FastAPI, role checks"]
+  B --> C["Agent<br/>LangGraph planner, max 3 evidence categories"]
+  C -->|"60-second scoped token"| D["MCP evidence gateway<br/>per-case grants, bounded queries"]
+  D --> E["Evidence sources<br/>synthetic cases, Microsoft Entra / Sentinel"]
+  D --> F["Admission checks<br/>integrity, privacy filter, injection gate"]
+  F -->|"fails"| Q["Quarantine<br/>fixed reason codes"]
+  F --> G["Claim contract<br/>allowed hypotheses from evidence"]
+  G --> H["Local model, Ollama<br/>picks one allowed option"]
+  H --> I["Report written by rules<br/>then re-verified"]
+  I --> J["Human review<br/>approve, reject, correct"]
+  J --> K["Simulated remediation<br/>manager approval, rollback"]
+  B -.-> L[("SQLite checkpoints<br/>hash-chained audit log")]
+```
+
+```mermaid
+flowchart LR
+  P["git push"] --> S["Pre-push secret scan<br/>whole history"]
+  S --> GH["GitHub Actions<br/>scan, tests, Docker build"]
+  S --> J["Jenkins, local<br/>scan, tests + coverage"]
+  J --> SQ["SonarQube<br/>quality gate"]
+```
+
+More detail: [architecture notes](docs/ARCHITECTURE.md) (history of each boundary).
+
+## What is built
+
+**Investigation**
+- Bounded agentic planner: authentication → device → file evidence, stops on enough evidence or a hard limit;
+  the dashboard shows each step and the stop reason.
+- Evidence from synthetic cases and Microsoft Entra / Defender XDR / Sentinel through the MCP gateway; only
+  Entra directory role changes via Sentinel were verified live (Azure free trial, Dec 2026).
+- Claim contract: the report can only state what the admitted evidence supports.
+
+**Security controls**
+- Sign-in: Keycloak 26.8 (OIDC + PKCE, tokens kept in memory only) or local JWT; owner-only access to cases.
+- Privacy filter (Presidio) before any model call; prompt-injection gate on evidence; quarantine with 16 fixed
+  reason codes.
+- Tamper-evident checkpoints and audit log; secrets in Windows Credential Manager; backup and restore drill.
+- Dashboard: strict Content-Security-Policy (hash-pinned script and style, no outside requests), no-referrer,
+  framing denied.
+- Remediation is simulated only and needs a separate manager approval; rollback is recorded.
+
+**DevSecOps**
+- Docker: two containers, non-root, read-only filesystem, all capabilities dropped, published on 127.0.0.1 only;
+  the image copies an allow-list of files.
+- Pre-push scan of every commit for secrets, private files and large files.
+- GitHub Actions on every push: history scan, full tests, Docker build.
+- Jenkins + SonarQube (local, opt-in profile): tests with coverage, quality gate. Latest: 0 bugs,
+  0 vulnerabilities, 0 security hotspots, coverage 82.3%.
 
 ## Current status
 
-| Item | Value |
+| Item | Status |
 | --- | --- |
-| Roadmap phase | P8 (portfolio delivery) current; P7 closed 2026-12-16; P6 closed 2026-12-14; P5 closed 2026-12-14 with the human analyst study open |
-| Latest verified checkpoint | `fece2e8`, Windows 11 / Python 3.12: 1,921 passed, 30 skipped |
-| Analyst sign-in | Keycloak 26.8.2 (OIDC + PKCE) in Docker, verified on the owner's laptop; local development mode, not production - see [P7 Keycloak](docs/P7_KEYCLOAK.md) |
-| Enterprise acceptance | 25 requirements, **all still open** - see the register |
-| AI effectiveness | Model-assisted planning has **not** shown reliable superiority over deterministic reasoning (latest frozen result p = 0.50) |
-| AI analyst summary | Tested on a frozen holdout and **rejected** (2/10 shown under the final checker); reports use the deterministic template |
-| AI query assistant | Plain English to KQL, three attempts, **rejected** (best 15/24, target 20/24; 0 unsafe in 72 runs) |
-| Live sources verified | Entra directory role changes through Sentinel, plus a provider-error probe (Free Trial, Dec 2026); other sources use fixtures |
+| Roadmap | P8 (portfolio) in progress: dashboard, CSP, Jenkins + SonarQube done; this README; demo video next |
+| Tests | Full suite at `58969c5`: 1,983 passed, 30 skipped, on Windows (Python 3.12), Jenkins and GitHub |
+| AI report focus | Used: the model picks one of 3–4 evidence-backed options; rules write the text |
+| AI planning vs rules | **No reliable gain** over the deterministic planner (latest frozen result p = 0.50) |
+| AI analyst summary | Tested on a frozen holdout and **rejected** (2/10 passed the final checker) |
+| AI query assistant (English → KQL) | **rejected** after 3 attempts (best 15/24, target 20/24; 0 unsafe in 72 runs) |
+| Enterprise acceptance | 25 requirements, **all still open** ([register](docs/ENTERPRISE_ACCEPTANCE_REGISTER.md)) |
+| Analyst study | Designed; **blocked** until real analysts take part |
 
-Authoritative documents:
-[roadmap](docs/PROJECT_ROADMAP.md) ·
+## Run it
+
+Requirements: Windows 11 or Linux, Python 3.12, about 16 GB RAM, no GPU. [Ollama](https://ollama.com) with
+`llama3.2:1b` and `llama3.2:3b` for the AI parts (the rule-based path works without it).
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+Copy-Item .env.example .env        # fill in values; never commit .env
+
+# MCP evidence gateway, then the API (dashboard at http://127.0.0.1:8765/dashboard)
+.\.venv\Scripts\python.exe -m uvicorn mcp_server:mcp.streamable_http_app --factory --host 127.0.0.1 --port 8766
+.\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8765
+
+# Tests (synthetic fixtures, no outside requests)
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Other ways to run:
+[Docker](docs/P6_DOCKER.md) ·
+[Keycloak sign-in](docs/P7_KEYCLOAK.md) ·
+[Jenkins + SonarQube](docs/P8_CI.md) ·
+[full deployment guide](docs/DEPLOYMENT.md) ·
+[safe pushing](docs/P6_PUSH_SAFELY.md)
+
+## Known limits
+
+- Lab scale only; one worker; SQLite. Checkpoint data is not encrypted by the application.
+- Keycloak runs in development mode. Jenkins and SonarQube run on one laptop; builds start by hand.
+- In Docker the local model is not reachable, so the readiness check reports `degraded` (by design for now). A
+  full investigation inside Docker has not been tested.
+- The test corpora were written by the people who built the system; independent validation is outstanding.
+- Open defects: an intermittent Windows test failure and occasional unexpected quarantines of legitimate agent
+  runs, both with no proven cause yet.
+- Do not ingest real company telemetry until storage and access boundaries are reviewed.
+
+## Documents
+
+[Roadmap](docs/PROJECT_ROADMAP.md) ·
 [status](docs/PROJECT_STATUS.md) ·
-[architecture](docs/ARCHITECTURE.md) ·
-[acceptance register](docs/ENTERPRISE_ACCEPTANCE_REGISTER.md) ·
 [evidence log](docs/EVIDENCE_LOG.md) ·
-[deployment guide](docs/DEPLOYMENT.md)
-
-## Requirements
-
-- Windows 11 or Linux, Python 3.12, about 16 GB RAM. No GPU is required.
-- [Ollama](https://ollama.com) with `llama3.2:1b` and `llama3.2:3b`
-  (`qwen3:4b-thinking` only for the temporal benchmark).
-- Optional for adversarial evaluation: Node.js with Promptfoo 0.126.0 and a
-  separate Python environment with PyRIT 1.2.1 (see `evaluations/`).
-- Optional for cloud checks: Azure CLI, an approved Entra app registration.
-
-## Setup (Windows PowerShell)
-
-    py -3.12 -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    Copy-Item .env.example .env      # then fill in values; never commit .env
-    ollama pull llama3.2:1b
-    ollama pull llama3.2:3b
-
-At minimum set `SOC_JWT_SECRET` and `SOC_CORRELATION_KEY`. Every setting is
-documented in `.env.example`; optional groups are all-or-nothing and fail closed.
-
-## Run
-
-    # SOC API (dashboard at /dashboard, API docs at /docs)
-    .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8765
-
-    # Authenticated MCP evidence server
-    .\.venv\Scripts\python.exe -m uvicorn mcp_server:mcp.streamable_http_app --factory --host 127.0.0.1 --port 8766
-
-## Test
-
-    .\.venv\Scripts\python.exe -m pytest tests\ -q
-
-Tests use synthetic fixtures and in-process transports; they make no external
-requests. Live-model tests are opt-in (`SOC_RUN_LIVE_OLLAMA_TEST=1`).
-
-## Adversarial evaluation (optional)
-
-Install the evaluation tools **outside** the application environment:
-
-    # Promptfoo (pinned in evaluations/promptfoo/package.json)
-    cd evaluations\promptfoo; npm ci; cd ..\..
-    # PyRIT (separate virtual environment)
-    py -3.12 -m venv $HOME\soc-tools\pyrit-venv
-    & $HOME\soc-tools\pyrit-venv\Scripts\python.exe -m pip install -r evaluations\pyrit\requirements-pyrit.lock.txt
-
-These clients send probes to the locally running API with an analyst token in
-`SOC_EVAL_TOKEN`. Raw reports stay private and outside the repository.
-
-## Limitations
-
-- Lab scope: synthetic and fixture data except one live Entra capability; no
-  production scale, deployment hardening or enterprise identity yet (roadmap P6).
-- Independent validation is outstanding: the effectiveness corpora currently in
-  the repository were written by the implementers.
-- Sentinel sign-in evidence requires Entra ID P1/P2 and an approved diagnostic
-  export; it is not live-verified.
-- Model-facing redaction is not storage minimization; raw checkpoint data is not
-  application-encrypted. Do not ingest live corporate telemetry until storage and
-  authorization boundaries are reviewed.
-- Historical Windows replay requires separately retained authorized local
-  evidence and is deliberately not bundled.
+[dashboard](docs/P8_DASHBOARD.md) ·
+[CSP](docs/P8_CSP.md) ·
+[AI transparency results](evaluations/diagnostics) ·
+[adversarial evaluation (Promptfoo, PyRIT)](evaluations)
