@@ -9,8 +9,8 @@ what the report says. The local model only chooses which evidence-backed explana
 rules allow. Anything that fails a check is quarantined, not shown.
 
 > **Scope, honestly.** This is a lab, not a production SOC. Data is synthetic except one live Microsoft
-> capability. The AI features were measured and mostly **did not beat** the rule-based baseline; those results
-> are kept below. No result here is an independent certification.
+> capability. Four AI features were measured against rules on frozen tests: one **passed** (command-line
+> analysis, below) and three **did not**; all results are kept. No result here is an independent certification.
 
 ## Architecture
 
@@ -43,6 +43,9 @@ More detail: [architecture notes](docs/ARCHITECTURE.md) (history of each boundar
 ## What is built
 
 **Investigation**
+- AI command-line analysis (P9, evaluated, not yet wired in): a local 7B model reads one masked Windows command
+  line and flags attacker behaviour, quoting the exact fragments. On a pre-registered holdout of 57 unseen attack
+  techniques it lifted public Sigma rules from 32% to 79% of attacks caught, with no added false alarms.
 - Bounded agentic planner: authentication → device → file evidence, stops on enough evidence or a hard limit;
   the dashboard shows each step and the stop reason.
 - Evidence from synthetic cases and Microsoft Entra / Defender XDR / Sentinel through the MCP gateway; only
@@ -73,6 +76,7 @@ More detail: [architecture notes](docs/ARCHITECTURE.md) (history of each boundar
 | Roadmap | P5–P8 done: dashboard, CSP, Jenkins + SonarQube, this README. Demo video dropped by the owner's choice |
 | Tests | Full suite at `58969c5`: 1,983 passed, 30 skipped, on Windows (Python 3.12), Jenkins and GitHub |
 | AI report focus | Used: the model picks one of 3–4 evidence-backed options; rules write the text |
+| AI command-line analysis (P9) | **Passed** its pre-registered holdout: rules 18/57 → rules + AI 45/57 attacks caught (+47 points, p < 0.0001), false alarms 8/60 both; median 8 s on CPU. Lab data, implementer-written benign set ([record](docs/P9_PROGRESS.md)) |
 | AI planning vs rules | **No reliable gain** over the deterministic planner (latest frozen result p = 0.50) |
 | AI analyst summary | Tested on a frozen holdout and **rejected** (2/10 passed the final checker) |
 | AI query assistant (English → KQL) | **rejected** after 3 attempts (best 15/24, target 20/24; 0 unsafe in 72 runs) |

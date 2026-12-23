@@ -96,3 +96,37 @@ behaviour (unusual locations, LOLBins with non-standard files, hiding activity, 
 movement, exfiltration) and on routine administration (maintenance, well-known software from normal sources,
 admin scripts folders; hidden window or `-Force` alone is not enough). No development line is copied. Risk:
 tuning on development data can overfit; the untouched holdout is the check.
+
+## Attempt 2 (development, prompt `cmdline-2.0`, 2026-12-23, `28c8b3a`): development pass marks met
+
+Prompt committed first (`7d3dfea`), then run. Rules OR AI: 85% recall (+35 points, p = 0.00006), 27.5% false
+alarms (+2.5 points), median 9.5 s, 78 answered, 2 refused. Tuned on these lines, so inflated; attempt 3 was not
+used, to avoid more tuning; went straight to the holdout as the owner decided.
+
+## Final holdout (2026-12-23, `8730f51`): **PASSED**
+
+Model `qwen2.5:7b`, digest `845dbda0ea48ed74…`, prompt `cmdline-2.0` (sha256 `58003b83d827…`, identical to the
+committed file), rules commit `552f3fee…`. Holdout hash checked by the harness before the run.
+
+| | Rules alone | Rules OR AI | AI alone |
+| --- | --- | --- | --- |
+| Attacks caught (57 unseen techniques) | 18 (32%) | **45 (79%)** | 37 (65%) |
+| False alarms (60 benign lines) | 8 (13%) | **8 (13%)** | 1 (2%) |
+
+- Pass marks: +47.4 recall points, exact one-sided McNemar p = 7.5e-9 (27 extra catches, 0 lost); added false
+  alarms 0 points (the AI's one false alarm was a line the rules also flagged); 0 invented reasons; median 7.97 s.
+  113 answered, 4 refused (quote not exact).
+- **Sensitivity check, done after the result was fixed (analysis, not tuning):** 3 of the 27 extra catches are on
+  lines that name an attack tool or technique word (keyword list chosen by the implementer after the run, so
+  indicative only). Without those 3, the gain is still +42 points (24 catches, p = 6e-8). The result does not
+  depend on descriptive names, as far as this check can show.
+
+### What this does not show
+
+- The benign lines were written by the implementer (the plan's stated weakest point); an independent benign set
+  may be harder.
+- The rules were handicapped: 201 Sigma rules that need parent-process data could not run on command lines alone;
+  real deployments with full telemetry would catch more than 32%.
+- Atomic Red Team tests are lab simulations of techniques, not real intrusions; one model, CPU, one laptop.
+- The same person built every part of the test: this is a pre-registered result, not independent validation.
+- Not wired into investigations yet (step 6). Today the platform does not collect command lines.
