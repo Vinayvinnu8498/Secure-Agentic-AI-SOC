@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from collections import Counter
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -75,6 +76,26 @@ def _secret_field_name(normalized):
                                     "_credentials", "_connection_string", "_sas")))
 
 
+# Structural fields with a strict, system-generated format. Their digits can look like a phone number to the
+# privacy recognizer (about 1 in 750 random case IDs, e.g. "03023679-e489-..."), which made admission refuse
+# legitimate evidence at random (GitHub CI runs #19 and #25, 2026-12-22). Only an exact canonical UUIDv4 or an
+# exact ISO-8601 timestamp under these keys is passed through; any other value is still scanned as before.
+_STRUCTURAL_UUID_KEYS = frozenset({"case_id", "thread_id", "investigation_id"})
+_STRUCTURAL_TIME_KEYS = frozenset({"event_time", "ingested_at", "acquired_at"})
+_CANONICAL_UUID4 = re.compile(r"\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\Z")
+_ISO_TIMESTAMP = re.compile(r"\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})\Z")
+
+
+def _structural_value(key, item):
+    if not isinstance(item, str):
+        return False
+    if key in _STRUCTURAL_UUID_KEYS:
+        return bool(_CANONICAL_UUID4.match(item))
+    if key in _STRUCTURAL_TIME_KEYS:
+        return bool(_ISO_TIMESTAMP.match(item))
+    return False
+
+
 def _protect_alert_data(value, counts=None):
     """Build a model-only copy of JSON-compatible alert data."""
     if isinstance(value, str):
@@ -97,6 +118,8 @@ def _protect_alert_data(value, counts=None):
                 result[key] = "[REDACTED]"
                 if counts is not None:
                     counts["SENSITIVE_FIELD"] += 1
+            elif _structural_value(key, item):
+                result[key] = item
             else:
                 result[key] = _protect_alert_data(item, counts)
         return result

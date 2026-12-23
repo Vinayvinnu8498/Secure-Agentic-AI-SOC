@@ -160,3 +160,18 @@ build, and the first findings are fixed, not muted. Open, and **not** claimed do
   New test freezes the clock on a known bad value; it fails without the fix and passes with it.
 - Lesson recorded: a flaky test can be a real product bug. The earlier "repeated legitimate agentic quarantine"
   open item is **not** shown to have this cause; not claimed.
+
+## Second flaky run, same root cause class (2026-12-22)
+
+- GitHub **run #25** failed on a docs-only commit (`a393a89`): `test_process_mcp_adaptive_investigation` got
+  `insufficient_evidence` instead of `inconclusive`.
+- **Cause:** the random case ID. About **1 in 750** random IDs (measured: 4 of 3,000), e.g.
+  `03023679-e489-...`, contain digit groups the privacy recognizer reads as a phone number; admission then refused the
+  evidence. Reproduced exactly by forcing that ID into the test. In live use: about 1 in 750 investigations would
+  lose evidence at random. Whether this explains the older "occasional unexpected quarantine" item is **not proven**.
+- **Fix (`llm_client.py`):** under the structural keys `case_id`, `thread_id`, `investigation_id` an exact
+  lowercase UUIDv4 passes unscanned; under `event_time`, `ingested_at`, `acquired_at` an exact ISO-8601 timestamp
+  passes unscanned. Any other value under those keys, and every other field, is still scanned as before.
+- **Proof:** whole suite run with every test-generated case ID forced to an unlucky value: **34 failures without the
+  fix, 0 with it**. New `tests/test_structural_privacy_fields.py` (15 tests) fails 7 without the fix and passes with
+  it, and checks that non-matching values under those keys are still redacted. Full suite: 1,999 passed, 30 skipped.
