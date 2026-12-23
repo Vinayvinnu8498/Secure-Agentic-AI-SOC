@@ -115,6 +115,10 @@ Other ways to run:
   runs, both with no proven cause yet.
 - Do not ingest real company telemetry until storage and access boundaries are reviewed.
 
+## Licence
+
+No licence is granted: all rights reserved. You may read the code here; reuse needs the author's permission.
+
 ## Documents
 
 [Roadmap](docs/PROJECT_ROADMAP.md) ·
