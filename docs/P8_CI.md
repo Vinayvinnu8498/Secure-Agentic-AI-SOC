@@ -146,3 +146,17 @@ build, and the first findings are fixed, not muted. Open, and **not** claimed do
 
 - If the quality gate step waits until its 10-minute timeout, the webhook in step 4 is missing or wrong.
 - The local lab tests are slow on a busy laptop; stop Ollama and Keycloak while the pipeline runs if needed.
+
+## GitHub CI check and a real bug it caught (2026-12-22)
+
+- Checked in the owner's Chrome (read-only): GitHub Actions has run on every push, runs #1–#21. **20 green.**
+- **Run #19 failed** on a docs-only commit (`6c5d8ee`), 3 tests, all with "Sensitive evidence admission denied".
+  The same code passed in runs #18 and #20, so this was a flaky failure, and it was not ignored.
+- **Cause:** the Microsoft evidence path stamps each acquisition with the current time, including microseconds
+  (e.g. `...T00:20:06.984769`). The privacy filter sometimes reads those digits as a **phone number**; admission
+  then refuses the whole batch. Measured: 55 of 400 random times of day (about 1 in 7) were flagged; whole-second
+  times: 0 of 6,000. So about 1 in 7 **live** Microsoft acquisitions would have been refused at random.
+- **Fix:** acquisition and default ingestion times are whole seconds (`microsoft_evidence.py`, `safe_evidence.py`).
+  New test freezes the clock on a known bad value; it fails without the fix and passes with it.
+- Lesson recorded: a flaky test can be a real product bug. The earlier "repeated legitimate agentic quarantine"
+  open item is **not** shown to have this cause; not claimed.

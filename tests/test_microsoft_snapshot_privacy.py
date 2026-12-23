@@ -159,3 +159,25 @@ def test_adaptive_snapshot_restore_response_and_segmented_audit_are_minimized(
                os.environ["SOC_ADAPTIVE_CHECKPOINT_FRESHNESS_KEY"])
     for marker in secrets:
         assert not any(marker.encode() in surface for surface in (*durable, *exported))
+
+
+def test_acquisition_time_never_trips_the_privacy_filter(environment, monkeypatch):
+    # GitHub CI run #19 (2026-12-22): an acquisition time like ...T00:20:06.984769 was read as a phone number,
+    # so admission refused real evidence at random. Freeze "now" on such a value: retrieval must still succeed.
+    import microsoft_evidence
+
+    class FrozenClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return datetime(2026, 12, 22, 0, 20, 6, 984769, tzinfo=tz)
+
+    monkeypatch.setattr(microsoft_evidence, "datetime", FrozenClock)
+    monkeypatch.setenv("SOC_CORRELATION_KEY", bytes(range(32)).hex())
+    case = environment["thread_id"]
+    gateway = microsoft_runtime.build_microsoft_gateway(ACTOR, case)
+    payload = asyncio.run(gateway.retrieve(
+        ACTOR, case_id=case, capability="entra_signins", start=START, end=END, limit=5,
+    ))
+    record, = payload["qualified_evidence"]["records"]
+    assert record["ingested_at"].startswith("2026-12-22T00:20:06")
+    assert ".984769" not in json.dumps(payload)

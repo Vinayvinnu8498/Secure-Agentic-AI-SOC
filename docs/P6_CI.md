@@ -1,7 +1,8 @@
 # P6 task 4: automatic checks on GitHub (CI)
 
 `.github/workflows/ci.yml` runs on every push and pull request once the project is in a **private** GitHub
-repository. **Status: written and checked locally; it has not run on GitHub yet** (the project is not pushed).
+repository. **Status: running on GitHub on every push** (checked 2026-12-22: runs #1–#21, 20 green; #19 was a
+real flaky bug, see `docs/P8_CI.md`).
 
 | Job | What it does | About |
 | --- | --- | --- |

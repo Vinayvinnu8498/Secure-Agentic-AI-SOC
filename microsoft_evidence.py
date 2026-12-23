@@ -126,7 +126,9 @@ class AuthorizedMicrosoftEvidence:
         if result.get("capability") != capability:
             raise ValueError("Evidence capability mismatch")
 
-        acquired = datetime.now(timezone.utc)
+        # Whole seconds: microsecond digits (e.g. "06.984769") can look like a phone number to the privacy
+        # filter, which then refused about 1 in 7 live acquisitions at random (found by a GitHub CI flake, 2026-12-22).
+        acquired = datetime.now(timezone.utc).replace(microsecond=0)
         namespace, source_system, event_type = CAPABILITIES[capability]
 
         if capability in {"sentinel_signins", "sentinel_role_changes"}:

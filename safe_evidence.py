@@ -124,7 +124,8 @@ class EvidenceRecord(BaseModel):
     event_time: datetime
 
     ingested_at: datetime = Field(
-        default_factory=lambda: datetime.now(timezone.utc)
+        # Whole seconds, for the same reason as microsoft_evidence.acquired.
+        default_factory=lambda: datetime.now(timezone.utc).replace(microsecond=0)
     )
 
     case_id: str = Field(
