@@ -143,3 +143,19 @@ committed file), rules commit `552f3fee…`. Holdout hash checked by the harness
   and one fake password exist only to show masking; a test checks none survives intake.
 - Placeholders are numbered per command line, so `[HOST_1]` in two lines can be different hosts.
 - Not yet: API, dashboard, Defender capability (steps 6b–6d).
+
+## Step 6b: analyst command-line review API (2026-12-24)
+
+`command_line_review.py`, two routes in `main.py`, three audit event types in `audit_log.py`,
+`tests/test_command_line_review_api.py` (6 tests, fake model).
+
+- `GET /lab/command-line-review`: SOC-003 masked lines with Sigma results (title, id, author). No model call.
+- `POST /lab/command-line-review`: the same, plus local-model advice per line (60 s limit per line). Each line
+  shows `rules_flag`, the AI's flag and exact quoted reasons, and `review_flag` = rules OR AI. Ollama off or a
+  refused answer: "No AI opinion"; rule results are still shown. One review at a time (409 otherwise).
+- Both need an investigator role (viewer: 403), send `Cache-Control: no-store`, and write an audit event
+  (`command_line_review_viewed` / `_completed` / `_failed`). The response carries the measured holdout result and
+  states that the AI does not block, execute, close a case or change a rule result.
+- No raw private value appears in either response (tested).
+- Limit: this is an analyst tool attached to a lab case; the agentic planner does not request command-line
+  evidence by itself.

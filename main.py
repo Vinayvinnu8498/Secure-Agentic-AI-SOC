@@ -1278,6 +1278,42 @@ def rollback_lab_remediation(
     return result
 
 
+@app.get("/lab/command-line-review")
+def view_command_line_review(response: Response, reviewer: ReviewerContext = Depends(require_investigator)):
+    """P9: SOC-003 masked command lines with public Sigma rule results. No model call."""
+    import command_line_review
+
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        case = command_line_review.case_view()
+    except Exception:
+        write_audit_event(event_type="command_line_review_failed", outcome="failed", alert_id="SOC-003",
+                          actor_id=reviewer.user_id, tool_name="command_line_review")
+        raise HTTPException(status_code=503, detail="Command-line review unavailable")
+    write_audit_event(event_type="command_line_review_viewed", outcome="success", alert_id="SOC-003",
+                      actor_id=reviewer.user_id, tool_name="sigma_baseline")
+    return case
+
+
+@app.post("/lab/command-line-review")
+def run_command_line_review(response: Response, reviewer: ReviewerContext = Depends(require_investigator)):
+    """P9: add local-model advice to each SOC-003 line. Advice only; one review at a time."""
+    import command_line_review
+
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        case = command_line_review.review()
+    except command_line_review.ReviewBusy:
+        raise HTTPException(status_code=409, detail="A command-line review is already running")
+    except Exception:
+        write_audit_event(event_type="command_line_review_failed", outcome="failed", alert_id="SOC-003",
+                          actor_id=reviewer.user_id, tool_name="command_line_adviser")
+        raise HTTPException(status_code=503, detail="Command-line review unavailable")
+    write_audit_event(event_type="command_line_review_completed", outcome="completed", alert_id="SOC-003",
+                      actor_id=reviewer.user_id, tool_name="command_line_adviser")
+    return case
+
+
 @app.get("/lab/remediation/target")
 def get_lab_remediation_target(
     response: Response,
