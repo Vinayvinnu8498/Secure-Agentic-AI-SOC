@@ -196,7 +196,7 @@ Added PR-011 (`cmd.exe /c del ... winevt\Logs\Security.evtx`, deleting the Secur
 (an unknown program in `C:\Users\Public` connecting out to an IP on port 443 with a sleep interval). Chosen
 **after** the live check, because the public rules miss both (checked with the matcher), so the demo can show what
 the AI adds. This is a demo, not evidence; neither line is in the P9 test sets. Per-case limit raised from 10 to
-12 lines. Not yet re-run live.
+12 lines. Re-run live below.
 
 ## Step 6d: Defender command lines, off by default (2026-12-24)
 
@@ -210,3 +210,19 @@ the AI adds. This is a demo, not evidence; neither line is in the P9 test sets. 
 - Off unless `SOC_DEFENDER_COMMAND_LINES=on`.
 - **Not verified live** (no Defender for Endpoint data in the free trial) and **not wired into the MCP evidence
   gateway, grants or planner**: that would touch about 15 allow-lists for a path that cannot be checked here.
+
+## Live re-run with 12 lines (2026-12-24, commit `2b1ce2d`)
+
+Same setup as step 6e (owner signed in as `analyst1` in Claude's tab; API restarted with the new code after an
+old copy was found still holding port 8765). Result shown on the dashboard: **8 of 12 lines flagged for review
+(rules 6, AI 7, AI only 2, no AI opinion 0)**.
+
+- AI only: PR-011 (`del · /f · /q` on the Security event log file) and PR-012 (`odsync.exe · --connect ·
+  [IP_1]`), both shown as "Review (AI only)".
+- Same as before on the first 10 lines: AI flagged PR-003 to PR-007, missed PR-010 (`vssadmin delete shadows`,
+  caught by the rules), no flag on the 4 routine lines.
+- Reminder: PR-011 and PR-012 were chosen after the first live run because the rules miss them. This shows the
+  feature working as designed, not new evidence; the evidence is the holdout result.
+
+**P9 status: complete.** Passed the pre-registered holdout; available as an audited, analyst-only advice tool for
+the SOC-003 lab case; Defender path off by default and not verified live; the agentic planner does not use it.
