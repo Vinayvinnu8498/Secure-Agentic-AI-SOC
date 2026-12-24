@@ -189,3 +189,24 @@ the signing-in tab, so the owner signed in again in Claude's tab).
 - **Honest reading:** SOC-003 shows the plumbing and the safety, not the AI's added value: every attack-like line
   in it is one the rules already catch, so the AI adds no extra catch here and missed one the rules caught. The
   added value is the measured holdout result, not this demo.
+
+## SOC-003 addition (2026-12-24)
+
+Added PR-011 (`cmd.exe /c del ... winevt\Logs\Security.evtx`, deleting the Security event log file) and PR-012
+(an unknown program in `C:\Users\Public` connecting out to an IP on port 443 with a sleep interval). Chosen
+**after** the live check, because the public rules miss both (checked with the matcher), so the demo can show what
+the AI adds. This is a demo, not evidence; neither line is in the P9 test sets. Per-case limit raised from 10 to
+12 lines. Not yet re-run live.
+
+## Step 6d: Defender command lines, off by default (2026-12-24)
+
+`defender_command_lines.py`, `tests/test_defender_command_lines.py` (4 tests, fake rows), `.env.example`.
+
+- Fixed Advanced Hunting query: `DeviceProcessEvents`, bounded window (at most 1 day, at most 12 rows),
+  `ActionType == "ProcessCreated"`, projecting only Timestamp, ReportId and ProcessCommandLine. Device and
+  account columns are not requested.
+- Rows go through the same intake as SOC-003 (rules on raw, then mask, keep masked only); ReportId is reduced to
+  a short SHA-256 reference; unexpected columns are refused; unusable lines are counted and dropped.
+- Off unless `SOC_DEFENDER_COMMAND_LINES=on`.
+- **Not verified live** (no Defender for Endpoint data in the free trial) and **not wired into the MCP evidence
+  gateway, grants or planner**: that would touch about 15 allow-lists for a path that cannot be checked here.

@@ -14,7 +14,7 @@ import sigma_baseline
 from command_line_privacy import CommandLineMaskingError, mask_command_line
 
 SOC003_CASE = Path(__file__).resolve().parent / "Data" / "synthetic_case_003_processes.json"
-MAX_LINES_PER_CASE = 10
+MAX_LINES_PER_CASE = 12
 
 
 class CommandLineEvidenceError(ValueError):
@@ -46,7 +46,7 @@ def load_soc003_events():
         raise CommandLineEvidenceError("Unexpected SOC-003 case file")
     events = case["events"]
     if not 1 <= len(events) <= MAX_LINES_PER_CASE:
-        raise CommandLineEvidenceError("SOC-003 must have 1 to 10 process events")
+        raise CommandLineEvidenceError("SOC-003 must have 1 to 12 process events")
     out = []
     for event in events:
         if event.get("type") != "process_creation":

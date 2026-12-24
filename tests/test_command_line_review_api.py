@@ -13,7 +13,7 @@ import command_line_review
 import main
 from auth import JWT_ALGORITHM, JWT_AUDIENCE, JWT_ISSUER
 
-PRIVATE = ["Autumn2026!", "jdoe", "svc_backup", "fs-hr01", "203.0.113.50", "update-check.example.net", "nas02"]
+PRIVATE = ["Autumn2026!", "jdoe", "svc_backup", "fs-hr01", "203.0.113.50", "update-check.example.net", "nas02", "203.0.113.77"]
 
 
 @pytest.fixture
@@ -47,7 +47,7 @@ def test_view_needs_an_investigator_and_shows_only_masked_lines(api):
     r = client.get("/lab/command-line-review", headers=headers("analyst-a", "security_analyst"))
     assert r.status_code == 200 and r.headers["cache-control"] == "no-store"
     body = r.json()
-    assert body["alert_id"] == "SOC-003" and len(body["events"]) == 10 and "ai" in body
+    assert body["alert_id"] == "SOC-003" and len(body["events"]) == 12 and "ai" in body
     assert not any(value in r.text for value in PRIVATE)
     assert "does not block, execute" in body["ai"]["notice"]
     events = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
@@ -65,7 +65,7 @@ def test_review_adds_advice_without_changing_rule_results(api, monkeypatch):
     for event in body["events"]:
         assert event["review_flag"] == (event["rules_flag"] or event["ai"]["flag"])
         assert event["rules_flag"] == bool(event["rule_matches"])
-    assert body["summary"]["lines"] == 10 and body["summary"]["no_ai_opinion"] == 0
+    assert body["summary"]["lines"] == 12 and body["summary"]["no_ai_opinion"] == 0
     last = json.loads(audit.read_text(encoding="utf-8").splitlines()[-1])
     assert last["event_type"] == "command_line_review_completed"
 
@@ -77,7 +77,7 @@ def test_model_down_means_no_ai_opinion_and_rules_still_shown(api, monkeypatch):
         raise OSError("connection refused")
     monkeypatch.setattr(command_line_review.review, "__defaults__", (down,))
     body = client.post("/lab/command-line-review", headers=headers("analyst-a", "security_analyst")).json()
-    assert body["summary"]["no_ai_opinion"] == 10 and body["summary"]["ai_flagged"] == 0
+    assert body["summary"]["no_ai_opinion"] == 12 and body["summary"]["ai_flagged"] == 0
     assert body["summary"]["rules_flagged"] == 6
     assert all(e["ai"]["note"] == "No AI opinion" for e in body["events"])
 
