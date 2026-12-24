@@ -130,3 +130,16 @@ committed file), rules commit `552f3fee…`. Holdout hash checked by the harness
 - Atomic Red Team tests are lab simulations of techniques, not real intrusions; one model, CPU, one laptop.
 - The same person built every part of the test: this is a pre-registered result, not independent validation.
 - Not wired into investigations yet (step 6). Today the platform does not collect command lines.
+
+## Step 6a: command-line evidence intake and lab case SOC-003 (2026-12-24)
+
+`command_line_evidence.py`, `Data/synthetic_case_003_processes.json`, `tests/test_command_line_evidence.py`.
+
+- Intake: Sigma rules run on the raw line (they need the real text); then the line is masked and only the masked
+  text, mask counts and rule matches (title, id, author, level) are returned. The raw line is not returned or
+  stored. Unmaskable lines are refused.
+- SOC-003: a synthetic finance-workstation case with 10 process-creation events (6 attack-like, 4 routine),
+  hand-written for this step; a test checks none is in the P9 development or holdout sets. Fake names, hosts, IPs
+  and one fake password exist only to show masking; a test checks none survives intake.
+- Placeholders are numbered per command line, so `[HOST_1]` in two lines can be different hosts.
+- Not yet: API, dashboard, Defender capability (steps 6b–6d).
