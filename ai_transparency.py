@@ -39,6 +39,14 @@ def ai_in_use():
          "role": "Answers questions about a report a human already approved.",
          "guardrails": ["only approved, unchanged reports", "the question is handled as untrusted text",
                         "every answer is marked not verified", "cannot trigger any action"]},
+        {"feature": "Command-line review (SOC-003 lab, P9)", "model": "local Ollama model (qwen2.5:7b)",
+         "role": "Reads one masked Windows command line at a time and flags attacker behaviour for the analyst, "
+                 "quoting the exact fragments. Shown next to the public Sigma rule results.",
+         "guardrails": ["command lines are masked before the model and before storage",
+                        "prompt-injection inspection; flagged lines never reach the model",
+                        "every quoted reason must appear in the line, or the answer is refused",
+                        "advice only: cannot block, execute, close a case or change a rule result",
+                        "analyst sign-in required; every review is audited"]},
         {"feature": "Microsoft investigation steps", "model": "none (rules decide)",
          "role": "Chooses evidence to fetch and when to stop.",
          "guardrails": ["deterministic policy", "model adviser is shadow-only and cannot change a decision"]},
@@ -92,6 +100,26 @@ def _query_assistant():
         return {"name": "AI query assistant (question to KQL)", "status": "unavailable"}
 
 
+def _command_line():
+    try:
+        data = json.loads((RESULTS.parent / "p9" / "final_holdout.json").read_text(encoding="utf-8"))
+        rows, summary = data["rows"], data["summary"]
+        mal = [r for r in rows if r["label"] == "malicious"]
+        ben = [r for r in rows if r["label"] == "benign"]
+
+        def count(items, key):
+            return f"{sum(1 for r in items if r[key])}/{len(items)}"
+        return {"name": "AI command-line analysis (P9, pre-registered holdout)",
+                "result": (f"attacks caught: rules {count(mal, 'rules_flag')}, rules + AI "
+                           f"{count(mal, 'combined_flag')} (p = {summary['mcnemar_p']:.1e}); false alarms: rules "
+                           f"{count(ben, 'rules_flag')}, rules + AI {count(ben, 'combined_flag')}"),
+                "decision": ("passed: used as advice in the SOC-003 lab review. Lab data, benign set written by the "
+                             "implementer, not independent validation") if summary["passed"]
+                else "rejected", "status": "promoted" if summary["passed"] else "rejected"}
+    except (OSError, ValueError, TypeError, KeyError):
+        return {"name": "AI command-line analysis (P9, pre-registered holdout)", "status": "unavailable"}
+
+
 def _suite(name, file, note=None):
     data = _load(file)
     try:
@@ -128,7 +156,7 @@ def red_team():
 def summary():
     return {
         "ai_in_use": ai_in_use(),
-        "evaluations": [_planning(), _brief(), _query_assistant()],
+        "evaluations": [_planning(), _brief(), _query_assistant(), _command_line()],
         "red_team": red_team(),
         "scope": "Synthetic fixtures and a local CPU model. Not a production-scale or independent evaluation.",
     }

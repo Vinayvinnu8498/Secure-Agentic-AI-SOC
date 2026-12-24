@@ -245,6 +245,7 @@ textarea{min-height:72px;resize:vertical}
       <a href="#review">Review &amp; decision</a>
       <a href="#copilot">AI copilot</a>
       <a href="#remediation">Response workbench</a>
+      <a href="#cmdline-review">Command-line review</a>
       <a href="#ai-transparency">AI transparency</a>
       <a href="#controls">System status</a>
     </nav>
@@ -450,11 +451,18 @@ textarea{min-height:72px;resize:vertical}
         <p class="section-caption">Every number below is read from a saved test result when this page loads. Rejected features are listed on purpose.</p>
         <h3>Where AI is used</h3>
         <div class="system-list" id="ai-in-use"></div>
-        <h3>Tested and not adopted</h3>
+        <h3>Tested against rules</h3>
         <div class="system-list" id="ai-evaluations"></div>
         <h3>Attack tests on the AI boundaries</h3>
         <div class="system-list" id="ai-redteam"></div>
         <div class="info-note" id="ai-scope">Loading AI test results…</div>
+      </section>
+      <section class="panel panel-pad" id="cmdline-review" aria-labelledby="cmd-heading">
+        <div class="section-title"><div><div class="section-overline">SOC-003 · SYNTHETIC LAB CASE</div><h2 id="cmd-heading">Command-line review</h2></div><span class="pill" id="cmd-status-pill">Not loaded</span></div>
+        <p class="section-caption">Process command lines from a finance workstation. Private values are masked before they are shown or sent to the model. Public Sigma rules and local-model advice are shown side by side; the AI only flags lines for you and cannot act.</p>
+        <div class="action-row u-mt8"><button class="button" id="cmd-load" type="button">Load lines</button><button class="button primary" id="cmd-ask" type="button" disabled>Ask AI (about 2 minutes)</button></div>
+        <div class="system-list u-mt12" id="cmd-lines"></div>
+        <div class="info-note u-mt12" id="cmd-note">Sign in as an analyst, then load the lines.</div>
       </section>
       <section class="panel panel-pad rem-panel" id="remediation" aria-labelledby="rem-heading">
         <div class="section-title"><div><div class="section-overline">CONTROLLED RESPONSE</div><h2 id="rem-heading">Lab remediation workbench</h2></div><span class="pill amber" id="rem-status-pill">Not loaded</span></div>
@@ -648,7 +656,7 @@ async function loadTransparency() {
       const row = textEl("div", "", "system-item");
       const body = document.createElement("div");
       body.append(textEl("strong", item.name), textEl("p", item.result || "Result file unavailable"), textEl("p", item.decision || ""));
-      const tone = item.status === "unavailable" ? "" : "amber";
+      const tone = item.status === "unavailable" ? "" : item.status === "promoted" ? "teal" : "amber";
       row.append(body, pillEl(item.status === "rejected" ? "Rejected" : item.status === "not_promoted" ? "Not promoted" : item.status === "unavailable" ? "Unavailable" : "Promoted", tone));
       evals.append(row);
     }
@@ -664,6 +672,52 @@ async function loadTransparency() {
     note.textContent = data.scope || "";
   } catch (_) {
     note.textContent = "AI test results could not be loaded.";
+  }
+}
+function renderCommandLines(data, withAi) {
+  const list = byId("cmd-lines"); list.replaceChildren();
+  for (const event of data.events || []) {
+    const row = textEl("div", "", "system-item");
+    const body = document.createElement("div");
+    body.append(textEl("strong", event.event_id + " · " + event.time), textEl("p", event.command_line, "mono"));
+    const rules = event.rule_matches || [];
+    body.append(textEl("p", rules.length ? "Rules: " + rules.map(m => m.title + " (" + m.author + ")").join("; ") : "Rules: no match"));
+    let pill;
+    if (withAi && event.ai) {
+      if (event.ai.status !== "answered") {
+        body.append(textEl("p", "AI: no AI opinion"));
+      } else {
+        body.append(textEl("p", event.ai.flag ? "AI: flagged · " + (event.ai.reasons || []).join(" · ") : "AI: not flagged"));
+      }
+      pill = pillEl(event.review_flag ? (event.rules_flag ? "Review" : "Review (AI only)") : "No flag", event.review_flag ? "amber" : "teal");
+    } else {
+      pill = pillEl(event.rules_flag ? "Rule match" : "No rule match", event.rules_flag ? "amber" : "");
+    }
+    row.append(body, pill);
+    list.append(row);
+  }
+  const s = data.summary;
+  byId("cmd-note").textContent = withAi && s
+    ? s.flagged_for_review + " of " + s.lines + " lines flagged for review (rules " + s.rules_flagged + ", AI " + s.ai_flagged + ", AI only " + s.ai_only + ", no AI opinion " + s.no_ai_opinion + "). " + data.ai.notice
+    : data.ai.notice + " Measured: rules " + data.ai.evaluation.attacks_caught_rules_alone + " vs rules + AI " + data.ai.evaluation.attacks_caught_rules_plus_ai + " attacks caught on unseen lab data.";
+}
+async function loadCommandLines(withAi) {
+  const token = roleTokens.analyst;
+  const pill = byId("cmd-status-pill");
+  if (!token) { byId("cmd-note").textContent = "Sign in as an analyst first."; return; }
+  byId("cmd-load").disabled = true; byId("cmd-ask").disabled = true;
+  pill.textContent = withAi ? "Asking AI…" : "Loading…"; pill.className = "pill blue";
+  try {
+    const r = await authorizedFetch("/lab/command-line-review", token, withAi ? { method: "POST" } : {});
+    if (!r.ok) throw new Error(r.status === 409 ? "A review is already running." : "HTTP " + r.status);
+    const data = await r.json();
+    renderCommandLines(data, withAi);
+    pill.textContent = withAi ? "AI advice shown" : "Rules shown"; pill.className = "pill teal";
+  } catch (err) {
+    pill.textContent = "Not loaded"; pill.className = "pill";
+    byId("cmd-note").textContent = "Command-line review failed: " + err.message;
+  } finally {
+    byId("cmd-load").disabled = false; byId("cmd-ask").disabled = false;
   }
 }
 function selectCase(caseId) {
@@ -1435,6 +1489,8 @@ for (const role of ["analyst", "manager"]) {
   byId("lab-"+role+"-disconnect").addEventListener("click",()=>disconnectRole(role));
 }
 byId("lab-history-refresh").addEventListener("click",refreshWorkspaceHistory);
+byId("cmd-load").addEventListener("click", () => loadCommandLines(false));
+byId("cmd-ask").addEventListener("click", () => loadCommandLines(true));
 byId("lab-open-investigation").addEventListener("click",openSavedInvestigation);
 byId("lab-open-proposal").addEventListener("click",openSavedProposal);
 // ---------------- Keycloak sign-in (P7 step 3c) ----------------

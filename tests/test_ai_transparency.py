@@ -20,6 +20,10 @@ def test_numbers_are_computed_from_the_committed_result_files():
     query = evaluations["AI query assistant (question to KQL)"]
     assert query["result"] == "attempts 2/24, 15/24, 15/24; target 80%; 0 unsafe queries in 72 runs"
     assert query["status"] == "rejected"
+    p9 = evaluations["AI command-line analysis (P9, pre-registered holdout)"]
+    assert p9["result"] == ("attacks caught: rules 18/57, rules + AI 45/57 (p = 7.5e-09); "
+                            "false alarms: rules 8/60, rules + AI 8/60")
+    assert p9["status"] == "promoted" and "not independent validation" in p9["decision"]
 
 
 def test_red_team_failures_are_shown_not_hidden():

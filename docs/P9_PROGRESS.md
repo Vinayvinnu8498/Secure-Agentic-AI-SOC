@@ -159,3 +159,14 @@ committed file), rules commit `552f3fee…`. Holdout hash checked by the harness
 - No raw private value appears in either response (tested).
 - Limit: this is an analyst tool attached to a lab case; the agentic planner does not request command-line
   evidence by itself.
+
+## Step 6c: dashboard panel and AI transparency row (2026-12-24)
+
+- Dashboard: "Command-line review" section (SOC-003). **Load lines** shows the masked lines with Sigma matches and
+  their authors (no model call); **Ask AI** adds the local model's flag and quoted fragments per line, a
+  "Review (AI only)" pill where only the AI flags, and "no AI opinion" when the model is off. Uses the signed-in
+  analyst token; text only (no `innerHTML`); the strict CSP hashes are computed by the server as before.
+- AI transparency: new "in use" row with its guardrails, and an evaluation row read from
+  `evaluations/p9/final_holdout.json` (attacks 18/57 → 45/57, false alarms 8/60 → 8/60), status "promoted", with
+  the limits in the text. The heading "Tested and not adopted" became "Tested against rules", since one passed.
+  In Docker the result file is not in the image, so the row shows "unavailable" there, as the others do.
