@@ -170,3 +170,22 @@ committed file), rules commit `552f3fee…`. Holdout hash checked by the harness
   `evaluations/p9/final_holdout.json` (attacks 18/57 → 45/57, false alarms 8/60 → 8/60), status "promoted", with
   the limits in the text. The heading "Tested and not adopted" became "Tested against rules", since one passed.
   In Docker the result file is not in the image, so the row shows "unavailable" there, as the others do.
+
+## Step 6e: live check on the owner's laptop (2026-12-24, commit `ce55009`)
+
+Done by Claude in the owner's Chrome after the owner signed in as `analyst1` through Keycloak (the token stays in
+the signing-in tab, so the owner signed in again in Claude's tab).
+
+- **Load lines:** 10 masked SOC-003 lines; rule matches with authors on PR-003, 004, 005, 006, 007, 010; no rule
+  match on the 4 routine lines; no raw name, host, IP or password visible; no page overflow.
+- **Ask AI** (took about 4 minutes on CPU, not the 2 the button first said; the label now says "a few
+  minutes"): the AI flagged PR-003 (`powershell.exe · IEX · New-Object`), PR-004 (`certutil · http · Temp`),
+  PR-005 (`rundll32 · MiniDump`), PR-006 (`reg.exe · ProgramData`), PR-007 (`net use · \[HOST_1] · [SECRET_1]`);
+  it did **not** flag PR-010 (`vssadmin delete shadows`), which the rules caught; no flag on the 4 routine lines;
+  0 "no AI opinion".
+- Summary shown: 6 of 10 flagged for review (rules 6, AI 5, **AI only 0**).
+- AI transparency: the new "in use" row and the P9 result row (18/57 → 45/57, 8/60 → 8/60, limits, "Promoted")
+  render.
+- **Honest reading:** SOC-003 shows the plumbing and the safety, not the AI's added value: every attack-like line
+  in it is one the rules already catch, so the AI adds no extra catch here and missed one the rules caught. The
+  added value is the measured holdout result, not this demo.
