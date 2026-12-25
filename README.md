@@ -76,7 +76,7 @@ More detail: [architecture notes](docs/ARCHITECTURE.md) (history of each boundar
 
 | Item | Status |
 | --- | --- |
-| Roadmap | P5–P8 done: dashboard, CSP, Jenkins + SonarQube, this README. Demo video dropped by the owner's choice |
+| Roadmap | P5–P10 done (P10 on 2026-12-25). Demo video dropped by the owner's choice ([status](docs/PROJECT_STATUS.md)) |
 | Tests | Full suite at `58969c5`: 1,983 passed, 30 skipped, on Windows (Python 3.12), Jenkins and GitHub |
 | AI report focus | Used: the model picks one of 3–4 evidence-backed options; rules write the text |
 | Command-line agent (P10) | Working end to end on the owner's laptop with the real model: 8 of 12 SOC-003 lines flagged (2 by the AI only), report approved by the analyst. AI verdicts drive the next steps; policy picks the tools ([record](docs/P10_COMMAND_LINE_AGENT.md)) |

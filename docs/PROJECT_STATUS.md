@@ -254,7 +254,7 @@ Current checkpoint: P4 evaluation/regression complete within tested scope; 128C 
 
 Project: Secure Agentic AI SOC Platform
 
-Current phase: P8 - Portfolio delivery. P7 closed 2026-12-16 (AI transparency and Keycloak sign-in; query assistant rejected). P6 closed 2026-12-14 (Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02); P5 closed 2026-12-14 with the human analyst study open. See the closing records at the end of this file.
+Current phase: none open; P8, P9 and P10 closed 2026-12-22 to 2026-12-25 (see the closing record at the end of this file). P7 closed 2026-12-16 (AI transparency and Keycloak sign-in; query assistant rejected). P6 closed 2026-12-14 (Azure end-of-trial cleanup scheduled 2026-12-28 to 2027-01-02); P5 closed 2026-12-14 with the human analyst study open. See the closing records at the end of this file.
 Earlier sections are retained as dated history and are not the current state.
 
 Environment: Local security engineering lab.
@@ -278,7 +278,9 @@ This is not a production SOC deployment.
 | P5 | SOC and cloud integrations | Engineering complete 2026-12-14; human analyst study open (people unavailable) |
 | P6 | Deployment readiness | Complete 2026-12-14; Azure end-of-trial cleanup scheduled Dec 28 - Jan 2 |
 | P7 | Enterprise dashboard refinement | Complete 2026-12-16 (lab scope); no Content-Security-Policy yet, carried to P8 |
-| P8 | Portfolio delivery | Current |
+| P8 | Portfolio delivery | Complete 2026-12-22 (demo video dropped by the owner) |
+| P9 | AI command-line analysis | Passed its pre-registered holdout 2026-12-23; wired in as an analyst tool |
+| P10 | Bounded command-line agent | Complete 2026-12-25 (live run with a real model and an analyst decision) |
 
 ## Capability Status
 
@@ -311,9 +313,9 @@ This is not a production SOC deployment.
 | Microsoft Presidio | V | Five LLM pathways covered by executed tests; four runtime workflow types observed; standalone baseline tested automatically. |
 | Security evaluation metrics | P | Selected scenario results available; versioned corpus and comparative metrics pending P4. |
 | OWASP LLM security mapping | P | Comprehensive mapping and evaluation pending. |
-| Live Sentinel integration | N | No live connector verified. |
+| Live Sentinel integration | V | Live AuditLogs read verified 2026-12-09 (2 role events through authenticated MCP, paired deny); see P5.7 below. Free trial, not independent acceptance. |
 | Live Defender integration | N | Historical replay is not a live connector. |
-| Live Entra integration | N | No live connector verified. |
+| Live Entra integration | P | Entra directory audit (role changes) verified live through Sentinel 2026-12-09; sign-in logs not verified (needs P1/P2 licence). |
 | Docker | N | Deployment verification pending. |
 | GitHub Actions | N | CI verification pending. |
 | Dashboard V5.2 | P | Core workflows available; enterprise UX refinement pending. |
@@ -692,3 +694,19 @@ one new model task with checkable output (analyst question to a validated, read-
 **P8 plan (owner, 2026-12-16):** 1. dashboard redesign first (a design mock-up for approval before changing the page;
 demo case on open, investigation timeline, evidence view, less text), because the demo video depends on it;
 2. Content-Security-Policy; 3. Jenkins + SonarQube pipeline; 4. README and architecture diagram; 5. demo video.
+
+## Closing record: P8, P9, P10 (2026-12-22 to 2026-12-25)
+
+- **P8, portfolio delivery: complete.** Dashboard redesign, strict CSP, Jenkins + SonarQube (0 bugs, 0
+  vulnerabilities), README with architecture diagrams, repository made public after a history review. Demo video
+  dropped by the owner's choice. Records: `docs/P8_*.md`.
+- **P9, AI command-line analysis: passed.** Pre-registered plan, frozen holdout of 57 unseen ATT&CK techniques and
+  60 benign lines: rules alone 18/57, rules + AI 45/57 attacks caught (p = 7.5e-9), false alarms 8/60 both.
+  Limits: lab data, benign set written by the implementer, not independent validation. Record:
+  `docs/P9_PROGRESS.md`.
+- **P10, bounded command-line agent: complete.** The agent uses the P9 AI under policy (rules first, the rules'
+  misses to the AI first, escalation to nearby lines on an AI-only flag, fixed budget), writes a rule-based report
+  and waits for the analyst. Live run: 8 of 12 SOC-003 lines flagged, 2 only by the AI, approved by the analyst.
+  Record: `docs/P10_COMMAND_LINE_AGENT.md`.
+- **Still open:** independent validation, the analyst study, live Defender data, the 25 enterprise acceptance
+  requirements, production scale. Azure trial cleanup before 2027-01-04 (`docs/P6_AZURE_TRIAL_END.md`).

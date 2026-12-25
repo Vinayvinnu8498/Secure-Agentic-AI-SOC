@@ -199,7 +199,9 @@ A reproducible, demo-ready local AI security engineering portfolio showing secur
 | P5 | SOC/cloud integrations (CURRENT) | Verify historical Windows replay; assess live Sentinel, Defender and Entra integrations separately; Azure deployment optional. |
 | P6 | Deployment readiness | Reproducible dependencies, Docker, CI, safe configuration and regression execution. |
 | P7 | Dashboard refinement | Resolve known workflow usability defects without regressing verified security controls. |
-| P8 | Portfolio delivery | Accurate README, architecture diagrams, evidence-backed demo and LinkedIn showcase. |
+| P8 | Portfolio delivery (complete 2026-12-22) | Accurate README, architecture diagrams, evidence-backed demo and LinkedIn showcase. |
+| P9 | AI command-line analysis (passed 2026-12-23) | Pre-registered test of a local model against public Sigma rules on unseen attack techniques; wire in only if it passes. |
+| P10 | Bounded command-line agent (complete 2026-12-25) | Agent uses the P9 AI under policy, rule-written report, analyst decision, no actions. |
 
 ## Change control
 Before each action identify phase, requirement, existing implementation, reason and verification criterion. No new milestone numbering or phase changes without recording rationale. Update PROJECT_STATUS and EVIDENCE_LOG after each verified checkpoint. Do not equate test presence with passing tests or simulation with production integration. Do not commit secrets, raw personal telemetry, runtime databases, old patches or backup dashboards. Never delete working files without review.
