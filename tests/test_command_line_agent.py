@@ -91,3 +91,15 @@ def test_saved_state_holds_masked_text_only():
     history = json.dumps([snapshot.values for snapshot in graph.get_state_history(config)], default=str)
     for value in PRIVATE:
         assert value not in history, value
+
+
+def test_first_model_call_gets_a_longer_limit_for_model_loading(monkeypatch):
+    seen = []
+
+    def record(masked, timeout):
+        seen.append(timeout)
+        return fake(masked)
+    monkeypatch.setattr(agent.adviser, "call_ollama", record)
+    graph = agent.build_graph(MemorySaver())
+    graph.invoke({"owner": "analyst-a"}, {"configurable": {"thread_id": "warm"}})
+    assert seen[0] == agent.FIRST_CALL_TIMEOUT == 180 and set(seen[1:]) == {agent.CALL_TIMEOUT}

@@ -27,6 +27,8 @@ MAX_AI_CALLS = 12
 AI_BUDGET_SECONDS = 420.0
 RELATED_WINDOW_SECONDS = 30 * 60
 POLICY_VERSION = "cmdline-agent-1.0"
+FIRST_CALL_TIMEOUT = 180
+CALL_TIMEOUT = 60
 
 
 class AgentState(TypedDict, total=False):
@@ -182,7 +184,14 @@ def quarantine_node(state: AgentState) -> dict:
 
 
 def build_graph(checkpointer, ask=None):
-    ask = ask or (lambda masked: adviser.call_ollama(masked, timeout=60))
+    if ask is None:
+        # The first call of a run may include loading the model on a CPU (live check P10d: the first line got
+        # "no AI opinion" at a 60 s limit). Allow 180 s for the first call, 60 s after that.
+        calls = {"n": 0}
+
+        def ask(masked):
+            calls["n"] += 1
+            return adviser.call_ollama(masked, timeout=FIRST_CALL_TIMEOUT if calls["n"] == 1 else CALL_TIMEOUT)
     builder = StateGraph(AgentState)
     builder.add_node("load", load_node)
     builder.add_node("plan", plan_node)

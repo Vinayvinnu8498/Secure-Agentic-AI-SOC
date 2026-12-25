@@ -65,3 +65,26 @@ rule-written report (each flagged line, who flagged it, rule titles with authors
 **Reject** with a required reason. Status pill: running, waiting for your decision, approved, rejected,
 quarantined, interrupted, failed. Text only; uses the signed-in analyst token. An existing layout test caught a
 duplicate element id (`agent-trace`, already used by the P8 agent view); renamed to `cmd-agent-trace`.
+
+## P10d: live check on the owner's laptop (2026-12-25, commit `e81bc6e`)
+
+Real model (`qwen2.5:7b`, CPU). The owner signed in as `analyst1` in Claude's tab; Claude started the run, and
+entered the owner's decision only after the owner said "approve".
+
+- Trace: load (12 lines masked, rules flagged 6) → plan (the rules' 6 misses first) → PR-001 **no AI opinion** →
+  PR-002, PR-008, PR-009 not flagged → **PR-011 AI flagged** (`del · /f · /q`) → **escalate**: nearby PR-010 and
+  PR-012 moved to the front → PR-010 not flagged → **PR-012 AI flagged** (`odsync.exe · --connect · [IP_1]`) →
+  PR-003 to PR-007 AI flagged (agreeing with the rules) → report.
+- Report: "8 of 12 command lines need analyst review (2 flagged only by the AI). Priority high. Stop: all lines
+  reviewed." Flagged by: rules and AI (PR-003 to 007), rules only (PR-010), AI only (PR-011, PR-012).
+- Decision: **approved** by `analyst1`, reason "Log deletion and an unknown outbound program flagged; escalate the
+  host to IR." Trace ends `human_review · approved`. No action was taken on any system.
+- **Defect found:** PR-001, the first AI call of the run, got "no AI opinion": most likely the model load on CPU
+  exceeded the 60 s per-call limit (not proven; the API log was not inspected). It did not change the outcome
+  here (PR-001 is routine, and the report listed it as not reviewed by the AI), but a first line can matter.
+  **Fixed after the check:** the first call of a run now allows 180 s, later calls 60 s; a test checks it. The
+  fix has **not** yet been re-checked live.
+- The MCP gateway was down during this check; the command-line agent does not use it.
+
+**P10 status: complete** (agent, API, dashboard, live run with a real model and a human decision). Honest label
+unchanged: a bounded agent whose next steps are driven by AI judgements, under policy.
