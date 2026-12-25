@@ -32,7 +32,27 @@ production SOC, or a model that chooses tools.
 
 ## Steps
 
-- P10a: agent and tests (`tests/test_command_line_agent.py`, fake model). **This step.**
+- P10a: agent and tests (`tests/test_command_line_agent.py`, fake model). Done (`81411ee`).
 - P10b: API (start a run, read it, decide it; owner-bound; audited).
 - P10c: dashboard (run, trace, report, approve/reject).
 - P10d: live check on the owner's laptop.
+
+## P10b: API (2026-12-25)
+
+`command_line_agent_runs.py`, three routes in `main.py`, audit types in `audit_log.py`,
+`tests/test_command_line_agent_api.py` (6 tests).
+
+- `POST /lab/command-line-agent/runs` (202): starts a run in one background thread; one run at a time (409).
+- `GET /lab/command-line-agent/runs/{run_id}`: status, trace, report, decision. Only the analyst who started it;
+  anyone else, or a malformed id, gets 404 (existence is not revealed).
+- `POST /lab/command-line-agent/runs/{run_id}/decision`: `{"decision": "approve"|"reject", "reason": ...}`,
+  strict body (422 otherwise); only while waiting for a decision (409 otherwise).
+- Checkpoints go to the persistent state store (`cmdline-agent:<run_id>` threads). A run still in progress when
+  the API stopped is shown as **interrupted** and never resumed silently.
+- Audit: `command_line_agent_started` / `_completed` / `_quarantined` / `_failed` / `_decided`, using existing
+  outcomes only, tool name `command_line_agent`. Investigator role required; `Cache-Control: no-store`.
+- **Two bugs found and fixed while building this:**
+  - 6b audit events were stored with tool name `[invalid_tool_name]`, because the new tool names were never added
+    to the audit allow-list; the 6b test checked only the event type. Fixed, and the test now checks the tool name.
+  - A start-up race: reading a run in the first instant after starting it returned 404 (no checkpoint yet). Seen
+    once as a flaky test, reproduced on purpose by a new test that delays the first step, then fixed.

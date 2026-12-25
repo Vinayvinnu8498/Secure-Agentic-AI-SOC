@@ -123,6 +123,12 @@ class LabRemediationDecisionRequest(BaseModel):
     decision: Literal["approve", "reject"]
 
 
+class CommandLineAgentDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["approve", "reject"]
+    reason: str = Field(min_length=1, max_length=300)
+
+
 class CopilotQuestionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     question: str = Field(min_length=1, max_length=300)
@@ -1312,6 +1318,63 @@ def run_command_line_review(response: Response, reviewer: ReviewerContext = Depe
     write_audit_event(event_type="command_line_review_completed", outcome="completed", alert_id="SOC-003",
                       actor_id=reviewer.user_id, tool_name="command_line_adviser")
     return case
+
+
+def _agent_audit(event_type, outcome, actor_id, run_id=None):
+    write_audit_event(event_type=event_type, outcome=outcome, alert_id="SOC-003", thread_id=run_id,
+                      actor_id=actor_id, tool_name="command_line_agent")
+
+
+@app.post("/lab/command-line-agent/runs", status_code=202)
+def start_command_line_agent(response: Response, reviewer: ReviewerContext = Depends(require_investigator)):
+    """P10: start a bounded SOC-003 command-line agent run in the background. Advice only; no actions."""
+    import command_line_agent_runs as runs
+
+    response.headers["Cache-Control"] = "no-store"
+
+    def finished(run_id, view):
+        # Existing audit outcomes only: completed (report ready for review), denied (quarantined), failed.
+        event, outcome = {"awaiting_human_review": ("completed", "completed"),
+                          "quarantined": ("quarantined", "denied")}.get(view["status"], ("failed", "failed"))
+        _agent_audit("command_line_agent_" + event, outcome, reviewer.user_id, run_id)
+
+    try:
+        run_id = runs.start(reviewer.user_id, on_finish=finished)
+    except runs.RunBusy:
+        raise HTTPException(status_code=409, detail="A command-line agent run is already in progress")
+    _agent_audit("command_line_agent_started", "pending", reviewer.user_id, run_id)
+    return {"run_id": run_id, "status": "running"}
+
+
+@app.get("/lab/command-line-agent/runs/{run_id}")
+def read_command_line_agent(run_id: str, response: Response,
+                            reviewer: ReviewerContext = Depends(require_investigator)):
+    import command_line_agent_runs as runs
+
+    response.headers["Cache-Control"] = "no-store"
+    try:
+        return runs.view(run_id, reviewer.user_id)
+    except runs.RunNotFound:
+        raise HTTPException(status_code=404, detail="Run not found")
+
+
+@app.post("/lab/command-line-agent/runs/{run_id}/decision")
+def decide_command_line_agent(run_id: str, body: CommandLineAgentDecisionRequest, response: Response,
+                              reviewer: ReviewerContext = Depends(require_investigator)):
+    import command_line_agent_runs as runs
+
+    response.headers["Cache-Control"] = "no-store"
+    if not body.reason.strip():
+        raise HTTPException(status_code=422, detail="A reason is required")
+    try:
+        result = runs.decide(run_id, reviewer.user_id, body.decision, body.reason)
+    except runs.RunNotFound:
+        raise HTTPException(status_code=404, detail="Run not found")
+    except runs.RunNotDecidable:
+        raise HTTPException(status_code=409, detail="This run is not waiting for a decision")
+    _agent_audit("command_line_agent_decided", "success" if body.decision == "approve" else "denied",
+                 reviewer.user_id, run_id)
+    return result
 
 
 @app.get("/lab/remediation/target")

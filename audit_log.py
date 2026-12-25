@@ -77,6 +77,7 @@ ALLOWED_EVENTS = {
 }
 
 ALLOWED_EVENTS = ALLOWED_EVENTS | {'command_line_review_viewed', 'command_line_review_completed', 'command_line_review_failed'}
+ALLOWED_EVENTS = ALLOWED_EVENTS | {'command_line_agent_started', 'command_line_agent_completed', 'command_line_agent_quarantined', 'command_line_agent_failed', 'command_line_agent_decided'}
 ALLOWED_EVENTS = ALLOWED_EVENTS | {'microsoft_evidence_authorized', 'microsoft_evidence_requested', 'microsoft_evidence_failed', 'microsoft_evidence_completed', 'microsoft_evidence_denied'}
 
 
@@ -300,6 +301,8 @@ _AUDIT_TOOL_NAMES = frozenset({
 })
 
 _AUDIT_TOOL_NAMES = _AUDIT_TOOL_NAMES | {'lookup_microsoft_evidence'}
+# P9/P10 command-line review and agent. Missing until 2026-12-25: 6b events were logged as [invalid_tool_name].
+_AUDIT_TOOL_NAMES = _AUDIT_TOOL_NAMES | {'command_line_review', 'sigma_baseline', 'command_line_adviser', 'command_line_agent'}
 
 _PRIVACY_WORKFLOWS = frozenset({
     "standard_alert", "soc_copilot", "agentic_planner",

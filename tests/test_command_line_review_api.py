@@ -52,6 +52,7 @@ def test_view_needs_an_investigator_and_shows_only_masked_lines(api):
     assert "does not block, execute" in body["ai"]["notice"]
     events = [json.loads(line) for line in audit.read_text(encoding="utf-8").splitlines()]
     assert events[-1]["event_type"] == "command_line_review_viewed" and events[-1]["actor_id"] == "analyst-a"
+    assert events[-1]["tool_name"] == "sigma_baseline"  # was "[invalid_tool_name]" before 2026-12-25
 
 
 def test_review_adds_advice_without_changing_rule_results(api, monkeypatch):
@@ -67,7 +68,7 @@ def test_review_adds_advice_without_changing_rule_results(api, monkeypatch):
         assert event["rules_flag"] == bool(event["rule_matches"])
     assert body["summary"]["lines"] == 12 and body["summary"]["no_ai_opinion"] == 0
     last = json.loads(audit.read_text(encoding="utf-8").splitlines()[-1])
-    assert last["event_type"] == "command_line_review_completed"
+    assert last["event_type"] == "command_line_review_completed" and last["tool_name"] == "command_line_adviser"
 
 
 def test_model_down_means_no_ai_opinion_and_rules_still_shown(api, monkeypatch):
