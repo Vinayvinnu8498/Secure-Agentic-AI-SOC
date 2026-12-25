@@ -26,3 +26,13 @@ def test_page_stays_safe_for_the_strict_csp():
     assert "innerHTML" not in PAGE and "insertAdjacentHTML" not in PAGE
     assert PAGE.count("<script") == 1 and PAGE.count("<style") == 1
     assert " style=" not in PAGE and "onclick=" not in PAGE
+
+
+def test_agent_controls_poll_and_decide_with_a_reason():
+    for element in ("agent-status-pill", "agent-run", "cmd-agent-trace", "agent-summary", "agent-flagged",
+                    "agent-decision", "agent-reason", "agent-approve", "agent-reject"):
+        assert f'id="{element}"' in PAGE, element
+    assert 'authorizedFetch("/lab/command-line-agent/runs", token, { method: "POST" })' in PAGE
+    assert '"/lab/command-line-agent/runs/" + agentRunId + "/decision"' in PAGE
+    assert 'if (!reason)' in PAGE and "setTimeout(pollAgent, 3000)" in PAGE
+    assert "It takes no action." in PAGE

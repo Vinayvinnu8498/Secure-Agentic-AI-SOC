@@ -56,3 +56,12 @@ production SOC, or a model that chooses tools.
     to the audit allow-list; the 6b test checked only the event type. Fixed, and the test now checks the tool name.
   - A start-up race: reading a run in the first instant after starting it returned 404 (no checkpoint yet). Seen
     once as a flaky test, reproduced on purpose by a new test that delays the first step, then fixed.
+
+## P10c: dashboard (2026-12-25)
+
+In the "Command-line review" section, a "Let the agent triage it" block: **Run agent** starts a run; the page
+polls every 3 s and shows each step (load, plan, review per line with the AI's quotes, escalate, report), then the
+rule-written report (each flagged line, who flagged it, rule titles with authors, AI quotes) and **Approve** /
+**Reject** with a required reason. Status pill: running, waiting for your decision, approved, rejected,
+quarantined, interrupted, failed. Text only; uses the signed-in analyst token. An existing layout test caught a
+duplicate element id (`agent-trace`, already used by the P8 agent view); renamed to `cmd-agent-trace`.

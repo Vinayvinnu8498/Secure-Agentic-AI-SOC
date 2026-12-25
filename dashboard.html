@@ -463,6 +463,17 @@ textarea{min-height:72px;resize:vertical}
         <div class="action-row u-mt8"><button class="button" id="cmd-load" type="button">Load lines</button><button class="button primary" id="cmd-ask" type="button" disabled>Ask AI (about 5 minutes)</button></div>
         <div class="system-list u-mt12" id="cmd-lines"></div>
         <div class="info-note u-mt12" id="cmd-note">Sign in as an analyst, then load the lines.</div>
+        <div class="section-title u-mt16"><div><div class="section-overline">P10 · BOUNDED AGENT</div><h3 id="agent-heading">Let the agent triage it</h3></div><span class="pill" id="agent-status-pill">Not started</span></div>
+        <p class="section-caption">The agent runs the rules on every line, sends the lines the rules missed to the AI first, looks at nearby lines when only the AI flags one, and stops within 12 AI calls or 7 minutes. Its report is written by rules and waits for your decision. It takes no action.</p>
+        <div class="action-row"><button class="button primary" id="agent-run" type="button">Run agent (about 5 minutes)</button></div>
+        <div class="system-list u-mt12" id="cmd-agent-trace"></div>
+        <div class="info-note u-mt12" id="agent-summary" hidden></div>
+        <div class="system-list u-mt12" id="agent-flagged"></div>
+        <div id="agent-decision" hidden>
+          <label class="form-label u-mt12" for="agent-reason">Reason for your decision (required)</label>
+          <textarea id="agent-reason" maxlength="300" placeholder="For example: confirmed log deletion and an unknown outbound program; escalate to the host owner"></textarea>
+          <div class="action-row"><button class="button primary" id="agent-approve" type="button">Approve report</button><button class="button danger" id="agent-reject" type="button">Reject report</button></div>
+        </div>
       </section>
       <section class="panel panel-pad rem-panel" id="remediation" aria-labelledby="rem-heading">
         <div class="section-title"><div><div class="section-overline">CONTROLLED RESPONSE</div><h2 id="rem-heading">Lab remediation workbench</h2></div><span class="pill amber" id="rem-status-pill">Not loaded</span></div>
@@ -718,6 +729,90 @@ async function loadCommandLines(withAi) {
     byId("cmd-note").textContent = "Command-line review failed: " + err.message;
   } finally {
     byId("cmd-load").disabled = false; byId("cmd-ask").disabled = false;
+  }
+}
+let agentRunId = null;
+function renderAgent(run) {
+  const pill = byId("agent-status-pill");
+  const labels = {running: ["Running…", "blue"], awaiting_human_review: ["Waiting for your decision", "amber"],
+    approved: ["Approved", "teal"], rejected: ["Rejected", "red"], quarantined: ["Quarantined", "red"],
+    interrupted: ["Interrupted", "red"], failed: ["Failed", "red"]};
+  const [text, tone] = labels[run.status] || [run.status, ""];
+  pill.textContent = text; pill.className = "pill " + tone;
+  const trace = byId("cmd-agent-trace"); trace.replaceChildren();
+  for (const step of run.trace || []) {
+    const row = textEl("div", "", "system-item");
+    const body = document.createElement("div");
+    body.append(textEl("strong", step.step + (step.line ? " · " + step.line : "")), textEl("p", step.result));
+    if (step.reasons && step.reasons.length) body.append(textEl("p", "AI quoted: " + step.reasons.join(" · "), "mono"));
+    row.append(body); trace.append(row);
+  }
+  const flagged = byId("agent-flagged"); flagged.replaceChildren();
+  const summary = byId("agent-summary");
+  if (run.report) {
+    summary.hidden = false;
+    summary.textContent = run.report.summary + " Stop: " + run.report.stop_reason + ". " + run.report.limits;
+    for (const item of run.report.flagged) {
+      const row = textEl("div", "", "system-item");
+      const body = document.createElement("div");
+      body.append(textEl("strong", item.event_id + " · flagged by " + item.flagged_by), textEl("p", item.command_line, "mono"));
+      if (item.rules.length) body.append(textEl("p", "Rules: " + item.rules.join("; ")));
+      if (item.ai_quotes.length) body.append(textEl("p", "AI quoted: " + item.ai_quotes.join(" · ")));
+      row.append(body, pillEl(item.flagged_by === "AI only" ? "AI only" : "Review", "amber"));
+      flagged.append(row);
+    }
+  } else if (run.status === "quarantined") {
+    summary.hidden = false; summary.textContent = "Quarantined: " + run.quarantine_reason + ". No report was produced.";
+  } else { summary.hidden = true; }
+  byId("agent-decision").hidden = !run.awaiting_decision;
+  if (run.decision) { summary.hidden = false; summary.textContent += " Your decision: " + run.decision.decision + " (" + run.decision.reason + ")."; }
+}
+async function pollAgent() {
+  const token = roleTokens.analyst;
+  if (!token || !agentRunId) return;
+  try {
+    const r = await authorizedFetch("/lab/command-line-agent/runs/" + agentRunId, token);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    const run = await r.json();
+    renderAgent(run);
+    if (run.status === "running") { setTimeout(pollAgent, 3000); } else { byId("agent-run").disabled = false; }
+  } catch (err) {
+    byId("agent-status-pill").textContent = "Error"; byId("agent-status-pill").className = "pill red";
+    byId("agent-run").disabled = false;
+  }
+}
+async function startAgent() {
+  const token = roleTokens.analyst;
+  if (!token) { byId("cmd-note").textContent = "Sign in as an analyst first."; return; }
+  byId("agent-run").disabled = true;
+  try {
+    const r = await authorizedFetch("/lab/command-line-agent/runs", token, { method: "POST" });
+    if (!r.ok) throw new Error(r.status === 409 ? "An agent run is already in progress." : "HTTP " + r.status);
+    agentRunId = (await r.json()).run_id;
+    renderAgent({status: "running", trace: []});
+    setTimeout(pollAgent, 1500);
+  } catch (err) {
+    byId("agent-status-pill").textContent = "Not started"; byId("agent-status-pill").className = "pill";
+    byId("cmd-note").textContent = "Agent run failed to start: " + err.message;
+    byId("agent-run").disabled = false;
+  }
+}
+async function decideAgent(decision) {
+  const token = roleTokens.analyst;
+  const reason = byId("agent-reason").value.trim();
+  if (!token || !agentRunId) return;
+  if (!reason) { byId("agent-summary").hidden = false; byId("agent-summary").textContent = "Write a reason before deciding."; return; }
+  byId("agent-approve").disabled = true; byId("agent-reject").disabled = true;
+  try {
+    const r = await authorizedFetch("/lab/command-line-agent/runs/" + agentRunId + "/decision", token,
+      { method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({decision, reason}) });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    byId("agent-reason").value = "";
+    renderAgent(await r.json());
+  } catch (err) {
+    byId("agent-summary").hidden = false; byId("agent-summary").textContent = "Decision not saved: " + err.message;
+  } finally {
+    byId("agent-approve").disabled = false; byId("agent-reject").disabled = false;
   }
 }
 function selectCase(caseId) {
@@ -1491,6 +1586,9 @@ for (const role of ["analyst", "manager"]) {
 byId("lab-history-refresh").addEventListener("click",refreshWorkspaceHistory);
 byId("cmd-load").addEventListener("click", () => loadCommandLines(false));
 byId("cmd-ask").addEventListener("click", () => loadCommandLines(true));
+byId("agent-run").addEventListener("click", startAgent);
+byId("agent-approve").addEventListener("click", () => decideAgent("approve"));
+byId("agent-reject").addEventListener("click", () => decideAgent("reject"));
 byId("lab-open-investigation").addEventListener("click",openSavedInvestigation);
 byId("lab-open-proposal").addEventListener("click",openSavedProposal);
 // ---------------- Keycloak sign-in (P7 step 3c) ----------------
